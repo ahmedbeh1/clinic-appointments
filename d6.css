@@ -32,3 +32,7 @@
 .switch input{width:18px;height:18px;accent-color:var(--primary)}
 .user-row{grid-template-columns:1fr 110px auto}
 .user-row select{min-height:36px;font-size:.82rem;padding:4px 8px}
+
+/* الأيقونات على الأزرار اللي ليها أيقونة بس */
+.mini::before,.btn-wa::before{display:none}
+.mini[data-status="arrived"]::before,.mini[data-status="done"]::before,.mini[data-action="noshow.open"]::before,.mini[data-action="msg.open"]::before,.mini[data-action="msg.patient"]::before,.mini[data-action="appt.open"]::before,.btn-wa::before{display:inline-block}
