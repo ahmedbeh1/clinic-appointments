@@ -121,14 +121,12 @@
     var m = App.pending.reminder;
     if (!m) return;
     var text = (document.getElementById('rem-text') || {}).value || m.text;
-    App.store.addMessage({
+    App.logOpened({
       patientId: m.patient ? m.patient.id : m.appt.patientId,
       appointmentId: m.appt.id,
       kind: 'reminder',
-      channel: 'whatsapp',
-      text: text,
-      by: App.state.role
-    }).catch(function () {});
+      text: text
+    }).then(function (row) { App.askSent(row); }).catch(function () {});
   };
 
   /* ------------------------- زر التذكير على الكارت ------------------------- */
