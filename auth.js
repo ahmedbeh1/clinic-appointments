@@ -99,8 +99,7 @@
       '<div class="lock-card">' +
         '<div class="lock-brand">' +
           '<span class="lock-mark" aria-hidden="true">' +
-            '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">' +
-            '<path d="M12 2.6l2.7 6.3 6.8.6-5.2 4.5 1.6 6.7L12 17.1l-5.9 3.6 1.6-6.7L2.5 9.5l6.8-.6z"/></svg>' +
+            '<img src="mark-white.svg" alt="" width="28" height="28">' +
           '</span>' +
           '<div><strong>ستارز دنتال</strong><span>مواعيد العيادة</span></div>' +
         '</div>' +
