@@ -1,0 +1,289 @@
+/* =========================================================================
+   supa.js — طبقة السيرفر (Supabase): تسجيل دخول الموظفين + قراءة/كتابة البيانات
+   المفتاح المستخدم هو publishable (بيتوزع في الصفحة عادي)، والحماية على RLS:
+   مفيش قراءة ولا كتابة غير لمستخدم مسجّل دخول.
+   ========================================================================= */
+(function (global) {
+  'use strict';
+
+  var CFG = global.EYADA_SUPA || {};
+  var TOKEN_KEY = 'eyada_supa_token';
+  var REFRESH_KEY = 'eyada_supa_refresh';
+
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+
+  var SUPA = {
+    enabled: !!CFG.enabled && !!CFG.url && !!CFG.key,
+    url: String(CFG.url || '').replace(/\/+$/, ''),
+    key: String(CFG.key || ''),
+    domain: CFG.emailDomain || 'starsdental.app',
+
+    token: function () { return get(TOKEN_KEY); },
+    email: function () { return get('eyada_supa_email'); },
+
+    signOut: function () {
+      set(TOKEN_KEY, ''); set(REFRESH_KEY, ''); set('eyada_supa_email', '');
+    },
+
+    /* دخول: اسم المستخدم + كلمة السر → توكن من Supabase Auth */
+    signIn: function (username, password) {
+      var email = String(username || '').trim().toLowerCase();
+      if (email.indexOf('@') < 0) email = email + '@' + SUPA.domain;
+      return fetch(SUPA.url + '/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
+        body: JSON.stringify({ email: email, password: password })
+      }).then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) {
+            var msg = (j && (j.error_description || j.msg || j.error)) || '';
+            throw new Error(/invalid/i.test(msg) ? 'بيانات الدخول غلط' : (msg || 'مش عارف أدخل'));
+          }
+          set(TOKEN_KEY, j.access_token);
+          set(REFRESH_KEY, j.refresh_token || '');
+          set('eyada_supa_email', email);
+          return { email: email, token: j.access_token };
+        });
+      });
+    },
+
+    /* REST على PostgREST */
+    rest: function (path, opts) {
+      opts = opts || {};
+      var headers = {
+        apikey: SUPA.key,
+        Authorization: 'Bearer ' + (SUPA.token() || SUPA.key),
+        'Content-Type': 'application/json'
+      };
+      if (opts.headers) Object.assign(headers, opts.headers);
+      if (opts.prefer) headers.Prefer = opts.prefer;
+      return fetch(SUPA.url + '/rest/v1/' + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      }).then(function (r) {
+        if (r.status === 204) return null;
+        return r.text().then(function (t) {
+          var data = null;
+          try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
+          if (!r.ok) {
+            var err = new Error((data && (data.message || data.hint)) || ('HTTP ' + r.status));
+            err.status = r.status;
+            throw err;
+          }
+          return data;
+        });
+      });
+    }
+  };
+
+  /* =========================================================================
+     SupaStore — نفس واجهة LocalStore بالظبط، بس على السيرفر
+     ========================================================================= */
+  function mapPatient(r) {
+    return { id: r.id, name: r.name || '', phone: r.phone || '', phoneKey: r.phone_key || '',
+      medicalAlert: r.medical_alert || '', notes: r.notes || '', createdAt: r.created_at || '' };
+  }
+  function unmapPatient(p) {
+    return { id: p.id, name: p.name || '', phone: p.phone || '', phone_key: p.phoneKey || '',
+      medical_alert: p.medicalAlert || '', notes: p.notes || '' };
+  }
+  function mapDoctor(r) {
+    return { id: r.id, name: r.name || '', title: r.title || '', color: r.color || '',
+      active: r.active !== false, hours: r.hours || {}, leave: r.leave || [] };
+  }
+  function unmapDoctor(d) {
+    return { id: d.id, name: d.name || '', title: d.title || '', color: d.color || '',
+      active: d.active !== false, hours: d.hours || {}, leave: d.leave || [] };
+  }
+  function mapAppt(r) {
+    return { id: r.id, patientId: r.patient_id || '', doctorId: r.doctor_id || '', date: r.date || '',
+      time: r.time || '', typeId: r.type_id || '', durationMin: r.duration_min || 30,
+      price: Number(r.price) || 0, status: r.status || 'booked', note: r.note || '',
+      paid: !!r.paid, walkin: !!r.walkin, rating: r.rating || 0, ratingNote: r.rating_note || '',
+      ratingAt: r.rating_at || '', needsAttention: !!r.needs_attention,
+      statusLog: r.status_log || [], createdBy: r.created_by || '', createdAt: r.created_at || '' };
+  }
+  function unmapAppt(a) {
+    return { id: a.id, patient_id: a.patientId || '', doctor_id: a.doctorId || '', date: a.date || null,
+      time: a.time || '', type_id: a.typeId || '', duration_min: a.durationMin || 30,
+      price: a.price || 0, status: a.status || 'booked', note: a.note || '',
+      paid: !!a.paid, walkin: !!a.walkin, rating: a.rating || null, rating_note: a.ratingNote || '',
+      rating_at: a.ratingAt || null, needs_attention: !!a.needsAttention,
+      status_log: a.statusLog || [], created_by: a.createdBy || '' };
+  }
+  function mapMsg(r) {
+    return { id: r.id, patientId: r.patient_id || '', appointmentId: r.appointment_id || '',
+      kind: r.kind || '', channel: r.channel || 'whatsapp', text: r.text || '', by: r.by || '',
+      sentAt: r.sent_at || '', state: r.state || 'sent', openedAt: r.opened_at || '',
+      replyAt: r.reply_at || '', replySource: r.reply_source || '' };
+  }
+  function unmapMsg(m) {
+    return { id: m.id, patient_id: m.patientId || '', appointment_id: m.appointmentId || '',
+      kind: m.kind || '', channel: m.channel || 'whatsapp', text: m.text || '', by: m.by || '',
+      sent_at: m.sentAt || new Date().toISOString(), state: m.state || 'sent',
+      opened_at: m.openedAt || null, reply_at: m.replyAt || null, reply_source: m.replySource || '' };
+  }
+  function uid(prefix) {
+    return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function SupaStore() { this.mode = 'supa'; }
+
+  SupaStore.prototype.init = function () { return Promise.resolve(); };
+
+  SupaStore.prototype.listPatients = function () {
+    if (!SUPA.token()) return Promise.resolve([]);
+    return SUPA.rest('patients?select=*&order=name.asc').then(function (rows) {
+      return (rows || []).map(mapPatient);
+    });
+  };
+  SupaStore.prototype.getPatient = function (id) {
+    if (!SUPA.token()) return Promise.resolve(null);
+    return SUPA.rest('patients?select=*&id=eq.' + encodeURIComponent(id)).then(function (rows) {
+      return rows && rows[0] ? mapPatient(rows[0]) : null;
+    });
+  };
+  SupaStore.prototype.patientsByPhone = function (key) {
+    if (!SUPA.token()) return Promise.resolve([]);
+    return SUPA.rest('patients?select=*&phone_key=eq.' + encodeURIComponent(key)).then(function (rows) {
+      return (rows || []).map(mapPatient);
+    });
+  };
+  SupaStore.prototype.savePatient = function (p) {
+    var row = unmapPatient(p);
+    if (!row.id) row.id = uid('pat');
+    return SUPA.rest('patients?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) {
+      return rows && rows[0] ? mapPatient(rows[0]) : Object.assign({}, p, { id: row.id });
+    });
+  };
+  SupaStore.prototype.deletePatient = function (id) {
+    return SUPA.rest('patients?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+  SupaStore.prototype.listDoctors = function () {
+    if (!SUPA.token()) return Promise.resolve([]);
+    return SUPA.rest('doctors?select=*&order=name.asc').then(function (rows) { return (rows || []).map(mapDoctor); });
+  };
+  SupaStore.prototype.saveDoctor = function (d) {
+    var row = unmapDoctor(d);
+    if (!row.id) row.id = uid('doc');
+    return SUPA.rest('doctors?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) { return rows && rows[0] ? mapDoctor(rows[0]) : d; });
+  };
+  SupaStore.prototype.deleteDoctor = function (id) {
+    return SUPA.rest('doctors?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+  SupaStore.prototype.listAppointments = function (q) {
+    q = q || {};
+    if (!SUPA.token()) return Promise.resolve([]);
+    var qs = ['select=*'];
+    if (q.date) qs.push('date=eq.' + q.date);
+    if (q.doctorId) qs.push('doctor_id=eq.' + encodeURIComponent(q.doctorId));
+    if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.status) qs.push('status=eq.' + encodeURIComponent(q.status));
+    if (q.statuses && q.statuses.length) qs.push('status=in.(' + q.statuses.join(',') + ')');
+    qs.push('order=date.asc,time.asc');
+    return SUPA.rest('appointments?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapAppt); });
+  };
+  SupaStore.prototype.getAppointment = function (id) {
+    if (!SUPA.token()) return Promise.resolve(null);
+    return SUPA.rest('appointments?select=*&id=eq.' + encodeURIComponent(id)).then(function (rows) {
+      return rows && rows[0] ? mapAppt(rows[0]) : null;
+    });
+  };
+  SupaStore.prototype.saveAppointment = function (a) {
+    var row = unmapAppt(a);
+    if (!row.id) row.id = uid('apt');
+    return SUPA.rest('appointments?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) { return rows && rows[0] ? mapAppt(rows[0]) : a; });
+  };
+  SupaStore.prototype.setAppointmentStatus = function (id, status, reason) {
+    var self = this;
+    return self.getAppointment(id).then(function (a) {
+      if (!a) return null;
+      a.status = status;
+      a.statusLog = (a.statusLog || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
+      return self.saveAppointment(a);
+    });
+  };
+  SupaStore.prototype.deleteAppointment = function (id) {
+    return SUPA.rest('appointments?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+  SupaStore.prototype.listMessages = function (q) {
+    q = q || {};
+    if (!SUPA.token()) return Promise.resolve([]);
+    var qs = ['select=*'];
+    if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
+    qs.push('order=sent_at.desc');
+    return SUPA.rest('messages?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapMsg); });
+  };
+  SupaStore.prototype.addMessage = function (m) {
+    var row = unmapMsg(m);
+    if (!row.id) row.id = uid('msg');
+    return SUPA.rest('messages?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) { return rows && rows[0] ? mapMsg(rows[0]) : m; });
+  };
+  SupaStore.prototype.deleteMessage = function (id) {
+    return SUPA.rest('messages?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+  SupaStore.prototype.getSettings = function () {
+    if (!SUPA.token()) return Promise.resolve({});
+    return SUPA.rest('settings?select=*&id=eq.app').then(function (rows) {
+      var d = (rows && rows[0] && rows[0].data) || {};
+      return Object.assign({ id: 'app' }, d);
+    });
+  };
+  SupaStore.prototype.saveSettings = function (patch) {
+    var self = this;
+    return self.getSettings().then(function (cur) {
+      var next = Object.assign({}, cur, patch);
+      delete next.id;
+      return SUPA.rest('settings?on_conflict=id', {
+        method: 'POST', body: [{ id: 'app', data: next }], prefer: 'resolution=merge-duplicates,return=representation'
+      }).then(function () { return Object.assign({ id: 'app' }, next); });
+    });
+  };
+
+  SupaStore.prototype.exportAll = function () {
+    var self = this;
+    return Promise.all([self.listPatients(), self.listDoctors(), self.listAppointments({}), self.listMessages({}), self.getSettings()])
+      .then(function (r) {
+        return { app: 'eyada-app', version: 1, exportedAt: new Date().toISOString(),
+          patients: r[0], doctors: r[1], appointments: r[2], messages: r[3], settings: r[4] };
+      });
+  };
+  SupaStore.prototype.importAll = function (data) {
+    var self = this;
+    if (!data || data.app !== 'eyada-app') return Promise.reject(new Error('ملف غير معروف'));
+    var counts = { patients: (data.patients || []).length, doctors: (data.doctors || []).length,
+      appointments: (data.appointments || []).length, messages: (data.messages || []).length };
+    return Promise.all([
+      SUPA.rest('messages?id=not.is.null', { method: 'DELETE' }),
+      SUPA.rest('appointments?id=not.is.null', { method: 'DELETE' }),
+      SUPA.rest('patients?id=not.is.null', { method: 'DELETE' }),
+      SUPA.rest('doctors?id=not.is.null', { method: 'DELETE' })
+    ]).then(function () {
+      var jobs = [];
+      (data.patients || []).forEach(function (p) { jobs.push(self.savePatient(p)); });
+      (data.doctors || []).forEach(function (d) { jobs.push(self.saveDoctor(d)); });
+      (data.appointments || []).forEach(function (a) { jobs.push(self.saveAppointment(a)); });
+      (data.messages || []).forEach(function (m) { jobs.push(self.addMessage(m)); });
+      jobs.push(self.saveSettings(data.settings || {}));
+      return Promise.all(jobs).then(function () { return counts; });
+    });
+  };
+
+  global.SUPA = SUPA;
+  global.SupaStore = SupaStore;
+})(typeof window !== 'undefined' ? window : globalThis);
