@@ -75,30 +75,20 @@
     var phone = phoneRaw ? '\u2066' + phoneRaw + '\u2069' : '';
     var url = googleUrl();
     var name = patientName || 'حضرتك';
-    if (rating >= minStars()) {
-      if (url) {
-        return [
-          'أهلاً ' + name + '،',
-          'شكراً لزيارتك ' + clinic + '. فرحنا إن تجربتك كانت كويسة.',
-          'لو عندك دقيقة، تقييمك على جوجل بيساعد ناس تانية تلاقينا:',
-          url,
-          '— ' + clinic
-        ].join('\n');
-      }
-      return [
-        'أهلاً ' + name + '،',
-        'شكراً لزيارتك ' + clinic + '. فرحنا إن تجربتك كانت كويسة.',
-        'لو حابب تقولنا أي حاجة تانية، إحنا موجودين' + (phone ? ' على ' + phone : '') + '.',
-        '— ' + clinic
-      ].join('\n');
+    var lines = ['أهلاً ' + name + '،', 'شكراً لزيارتك ' + clinic + '.'];
+    /* لينك جوجل بيروح لكل مريض — مش للمبسوطين بس */
+    if (url) {
+      lines.push('لو عندك دقيقة، تقييمك على جوجل بيساعد ناس تانية تلاقينا:');
+      lines.push(url);
+    } else if (phone) {
+      lines.push('لو حابب تقولنا أي حاجة تانية، إحنا موجودين على ' + phone + '.');
     }
-    return [
-      'أهلاً ' + name + '،',
-      'شكراً إنك قلتلنا رأيك في زيارتك ' + clinic + '.',
-      'معلش إن التجربة مكانتش أحسن حاجة — بناخد ملاحظتك بجدية، ومدير العيادة هيتواصل معاك' +
-        (phone ? ' على ' + phone : '') + '.',
-      '— ' + clinic
-    ].join('\n');
+    if (rating < 4) {
+      lines.push('ولو في أي حاجة ضايقتك، عايزين نعرفها — كلمنا' + (phone ? ' على ' + phone : '') +
+        '، ومدير العيادة هيتابع معاك.');
+    }
+    lines.push('— ' + clinic);
+    return lines.join('\n');
   }
 
   /* ------------------------------ شاشة التقييم ------------------------------ */
@@ -163,6 +153,7 @@
       appt.rating = rating;
       appt.ratingNote = note.trim();
       appt.ratingAt = E.nowISO ? E.nowISO() : new Date().toISOString();
+      appt.needsAttention = rating < 4; /* التقييم الواطي بيتسجل كملاحظة داخلية للعيادة */
       return App.store.saveAppointment(appt).then(function () {
         return App.store.getPatient(appt.patientId).then(function (p) {
           var text = requestText(rating, p ? p.name : '', appt);
@@ -172,11 +163,10 @@
           if (next) {
             next.innerHTML =
               '<div class="fb-outcome ' + (good ? 'fb-good' : 'fb-bad') + '">' +
-                (good
-                  ? (googleUrl()
-                      ? 'تقييم كويس — الرسالة هتحتوي لينك تقييم جوجل.'
-                      : 'تقييم كويس — بس لينك جوجل مش متسجل في الإعدادات، فالرسالة هتدعوه يكلم العيادة.')
-                  : 'تقييم مش كويس — الرسالة بتحوّله للعيادة مش لجوجل.') +
+                (googleUrl()
+                  ? 'الرسالة فيها لينك تقييم جوجل زي أي مريض تاني.'
+                  : 'لينك جوجل مش متسجل في الإعدادات — الرسالة هتدعوه يكلم العيادة.') +
+                (good ? '' : ' والتقييم ده اتسجل كملاحظة داخلية إن مدير العيادة يتابع معاه.') +
               '</div>' +
               '<div class="fb-actions">' +
                 '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fb-wa" ' +
@@ -201,14 +191,12 @@
   App.actions['fb.sent'] = function () {
     var m = App.pending.fb;
     if (!m) return;
-    App.store.addMessage({
+    App.logOpened({
       patientId: m.appt.patientId,
       appointmentId: m.appt.id,
       kind: 'review',
-      channel: 'whatsapp',
-      text: m.text,
-      by: App.state.role
-    }).catch(function () {});
+      text: m.text
+    }).then(function (row) { App.askSent(row); }).catch(function () {});
   };
 
   /* ------------------------------ قسم التقييمات ------------------------------ */
@@ -247,6 +235,7 @@
       return '<article class="rv-row' + ((+a.rating <= 2) ? ' rv-bad' : '') + '">' +
         '<div class="rv-main">' +
           '<div class="rv-top"><span class="rv-name">' + App.h(p ? p.name : 'مريض') + '</span>' +
+            (a.needsAttention ? '<span class="rv-flag">محتاج متابعة</span>' : '') +
             '<span class="rv-stars">' + stars(+a.rating) + '</span></div>' +
           '<div class="rv-meta">' + App.h(fmt(a.date)) + '</div>' +
           (a.ratingNote ? '<div class="rv-note">' + App.h(a.ratingNote) + '</div>' : '') +
@@ -291,7 +280,7 @@
     box.id = 'rv-notice';
     box.className = 'rv-notice';
     box.innerHTML = '<strong>لينك تقييم جوجل مش متسجل.</strong>' +
-      '<span>التقييمات الكويسة هتوجّه المريض يكلم العيادة لحد ما تحط لينك جوجل مابس في الإعدادات.</span>' +
+      '<span>لينك التقييم بيتبعت لكل مريض. من غير اللينك، الرسالة بتدعوه يكلم العيادة بدل ما يقيّم على جوجل.</span>' +
       '<button class="rv-notice-btn" data-action="rv.open.settings">ضيف اللينك</button>';
     main.insertBefore(box, main.firstChild);
   }
