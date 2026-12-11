@@ -1,0 +1,158 @@
+/* feat-settings.js — إعدادات العيادة: ساعات عمل لكل دكتور، إجازات، أنواع بلون، قوالب، مستخدمين */
+(function(g){
+'use strict';
+var E=g.Eyada,App=g.App,h=App.h;
+var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+function refresh(){var s=App.state;return Promise.all([App.store.getSettings(),App.store.listDoctors(),App.store.listPatients()])
+ .then(function(r){s.settings=r[0]||{};s.doctors=r[1]||[];s.patients=r[2]||[];s.role=s.settings.role||s.role;});}
+function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VISIT_TYPES;}
+function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours();}
+function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
+App.views.settings=function(s){
+ var users=(s.settings.users&&s.settings.users.length)?s.settings.users:[{id:'u1',name:'استقبال',role:'reception'}];
+ var tpl=E.tpls(s.settings),tps=types(s),hol=s.settings.holidays||[];
+ return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1><p class="sub">كل حاجة محفوظة على الجهاز ده</p></div></div>'+
+ '<section class="card"><h2 class="sec">بيانات العيادة</h2>'+
+  '<label class="field"><span>اسم العيادة (بيظهر في الرسايل)</span><input id="set-clinic" type="text" value="'+h(s.settings.clinicName||'')+'"></label>'+
+  '<label class="field"><span>رقم واتساب العيادة</span><input id="set-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(s.settings.clinicPhone||'')+'"></label>'+
+  '<label class="field"><span>العنوان</span><input id="set-address" type="text" placeholder="الشارع، المنطقة" value="'+h(s.settings.clinicAddress||'')+'"></label>'+
+  '<div class="field-row"><label class="field"><span>بداية العمل</span><input id="set-start" type="time" value="'+h(s.settings.workStart||'16:00')+'"></label>'+
+   '<label class="field"><span>نهاية العمل</span><input id="set-end" type="time" value="'+h(s.settings.workEnd||'22:00')+'"></label></div>'+
+  '<label class="field"><span>الفاصل بين المواعيد (دقيقة)</span><input id="set-step" type="number" min="5" step="5" value="'+(s.settings.slotStep||30)+'"></label>'+
+  '<button class="btn btn-primary btn-block" data-action="settings.save2">حفظ بيانات العيادة</button></section>'+
+ '<section class="card"><h2 class="sec">المستخدمين والأدوار</h2><div id="users-list">'+
+  users.map(function(u){return '<div class="edit-row user-row"><input type="text" value="'+h(u.name)+'" data-user-name="'+u.id+'">'+
+   '<select data-user-role="'+u.id+'">'+['reception','doctor'].map(function(r){
+    return '<option value="'+r+'"'+(u.role===r?' selected':'')+'>'+h(E.ROLES[r].label)+'</option>';}).join('')+'</select>'+
+   '<button class="mini" data-action="user.save" data-id="'+u.id+'">حفظ</button></div>';}).join('')+'</div>'+
+  '<div class="field-row"><input id="user-name" type="text" placeholder="اسم المستخدم"><button class="btn btn-ghost" data-action="user.add">إضافة</button></div>'+
+  '<div class="segmented" style="margin-top:10px">'+['reception','doctor'].map(function(r){
+    return '<button class="seg '+(s.role===r?'seg-active':'')+'" data-action="role.set" data-role="'+r+'">'+h(E.ROLES[r].label)+'</button>';}).join('')+'</div>'+
+  '<p class="hint">الدور الحالي على الجهاز ده (الأدوار تنظيمية، مفيش تسجيل دخول لسه).</p></section>'+
+ '<section class="card"><h2 class="sec">الدكاترة ومواعيد عملهم</h2><div id="doctor-list">'+
+  s.doctors.map(function(d){var hrs=hoursOf(d),on=Object.keys(hrs).filter(function(k){return hrs[k]&&hrs[k].on;}).length,lv=(d.leave||[]).length;
+   return '<div class="doc-row"><div class="doc-main"><b>'+h(d.name)+'</b><small>'+h(d.title||'')+' · '+on+' يوم عمل'+(lv?' · '+lv+' إجازة':'')+'</small></div>'+
+    '<button class="mini" data-action="doctor.hours" data-id="'+d.id+'">المواعيد</button></div>';}).join('')+'</div>'+
+  '<div class="field-row"><input id="doc-name" type="text" placeholder="اسم الدكتور"><button class="btn btn-ghost" data-action="doctor.add2">إضافة</button></div></section>'+
+ '<section class="card"><h2 class="sec">إجازات العيادة</h2><div id="holiday-list">'+
+  (hol.length?hol.map(function(x,i){return '<div class="edit-row"><span class="hint">'+h(E.formatDateAr(x.date,{withYear:true}))+' — '+h(x.reason||'إجازة')+
+   '</span><button class="mini" data-action="holiday.remove" data-i="'+i+'">حذف</button></div>';}).join(''):'<p class="hint">مفيش إجازات مسجلة.</p>')+'</div>'+
+  '<div class="field-row"><input id="holiday-date" type="date"><input id="holiday-reason" type="text" placeholder="السبب"><button class="btn btn-ghost" data-action="holiday.add">إضافة</button></div></section>'+
+ '<section class="card"><h2 class="sec">أنواع الزيارات (المدة والسعر واللون)</h2><div id="type-list">'+
+  tps.map(function(t){return '<div class="type-row"><input type="color" value="'+h(t.color||'#0d3b66')+'" data-type-color="'+t.id+'">'+
+   '<input type="text" value="'+h(t.name)+'" data-type-name="'+t.id+'">'+
+   '<input type="number" value="'+t.minutes+'" data-type-min="'+t.id+'">'+
+   '<input type="number" value="'+t.price+'" data-type-price="'+t.id+'">'+
+   '<button class="mini" data-action="type.save2" data-id="'+t.id+'">حفظ</button></div>';}).join('')+'</div>'+
+  '<div class="field-row three"><input id="type-name" type="text" placeholder="نوع جديد"><input id="type-min" type="number" placeholder="دقيقة"><input id="type-price" type="number" placeholder="جنيه"></div>'+
+  '<button class="btn btn-ghost btn-block" data-action="type.add2">إضافة نوع</button></section>'+
+ '<section class="card"><h2 class="sec">قوالب الرسايل</h2>'+
+  '<p class="hint">متغيّرات: {patient} {doctor} {date} {day} {time} {type} {clinic} {address}</p>'+
+  E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||'')+'</textarea></label>';}).join('')+
+  '<button class="btn btn-primary btn-block" data-action="tpl.save">حفظ القوالب</button></section>'+
+ '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">البيانات على الجهاز ده بس.</p>'+
+  '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>'+
+  '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة<input id="backup-file" type="file" accept="application/json" data-action="backup.import"></label></section>'+
+ '<section class="card danger-zone"><h2 class="sec">إعادة ضبط</h2><button class="btn btn-danger btn-block" data-action="data.reset">مسح وإعادة بيانات التجربة</button></section>'+
+ '<p class="foot-note">نسخة تجريبية · البيانات محلية · مفيش سيرفر لسه</p>';
+};
+App.actions['settings.save2']=function(){
+ var ph=(document.getElementById('set-phone')||{}).value||'',n=E.normalizePhone(ph);
+ App.store.saveSettings({clinicName:(document.getElementById('set-clinic')||{}).value||'العيادة',
+  clinicPhone:n.ok?n.display:ph,clinicAddress:(document.getElementById('set-address')||{}).value||'',
+  workStart:(document.getElementById('set-start')||{}).value||'16:00',
+  workEnd:(document.getElementById('set-end')||{}).value||'22:00',
+  slotStep:Number((document.getElementById('set-step')||{}).value)||30})
+ .then(refresh).then(function(){App.toast('اتحفظ');App.render();});
+};
+App.actions['user.add']=function(){
+ var nm=(document.getElementById('user-name')||{}).value||'';
+ if(!nm.trim()){App.toast('اكتب الاسم','bad');return;}
+ var us=(App.state.settings.users||[]).slice();us.push({id:'u'+Date.now().toString(36),name:nm.trim(),role:'reception'});
+ App.store.saveSettings({users:us}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
+};
+App.actions['user.save']=function(el){
+ var id=el.getAttribute('data-id'),us=(App.state.settings.users||[]).slice();
+ us.forEach(function(u){if(u.id!==id)return;var a=document.querySelector('[data-user-name="'+id+'"]'),b=document.querySelector('[data-user-role="'+id+'"]');
+  if(a)u.name=a.value;if(b)u.role=b.value;});
+ App.store.saveSettings({users:us}).then(refresh).then(function(){App.toast('اتحفظ');});
+};
+App.actions['doctor.add2']=function(){
+ var nm=(document.getElementById('doc-name')||{}).value||'';
+ if(!nm.trim()){App.toast('اكتب اسم الدكتور','bad');return;}
+ App.store.saveDoctor({name:nm.trim(),title:'',active:true,hours:E.defaultHours(),leave:[]}).then(refresh)
+  .then(function(){App.toast('اتضاف');App.render();});
+};
+App.actions['doctor.hours']=function(el){
+ var id=el.getAttribute('data-id'),d=docById(id);if(!d)return;
+ var hrs=hoursOf(d);App.pending.hoursDoctor=id;
+ App.openSheet('مواعيد عمل '+d.name,
+  DAYS.map(function(day,i){var x=hrs[i]||{on:false,from:'16:00',to:'22:00'};
+   return '<div class="hours-row"><label class="switch"><input type="checkbox" data-hours-on="'+i+'"'+(x.on?' checked':'')+'><span>'+day+'</span></label>'+
+    '<input type="time" data-hours-from="'+i+'" value="'+h(x.from||'16:00')+'"><span class="hint">لـ</span>'+
+    '<input type="time" data-hours-to="'+i+'" value="'+h(x.to||'22:00')+'">'+
+    '<div class="hours-break"><input type="time" data-hours-bf="'+i+'" value="'+h(x.breakFrom||'')+'"><input type="time" data-hours-bt="'+i+'" value="'+h(x.breakTo||'')+'"></div></div>';}).join('')+
+  '<p class="hint">سيب البريك فاضي لو مفيش. اليوم من غير علامة = إجازة.</p>'+
+  '<h3 class="sec">إجازات الدكتور</h3><div id="leave-list">'+((d.leave||[]).length?
+   (d.leave||[]).map(function(x,i){return '<div class="edit-row"><span class="hint">'+h(E.formatDateAr(x.date,{withYear:true}))+
+    '</span><button class="mini" data-action="leave.remove" data-i="'+i+'">حذف</button></div>';}).join(''):'<p class="hint">مفيش إجازات.</p>')+'</div>'+
+  '<div class="field-row"><input id="leave-date" type="date"><button class="btn btn-ghost" data-action="leave.add">إضافة إجازة</button></div>',
+  {footer:'<button class="btn btn-primary btn-block" data-action="hours.save">حفظ مواعيد العمل</button>'});
+};
+App.actions['hours.save']=function(){
+ var d=docById(App.pending.hoursDoctor);if(!d)return;
+ var hours={};
+ for(var i=0;i<7;i++){
+  var on=document.querySelector('[data-hours-on="'+i+'"]'),f=document.querySelector('[data-hours-from="'+i+'"]'),
+   t=document.querySelector('[data-hours-to="'+i+'"]'),bf=document.querySelector('[data-hours-bf="'+i+'"]'),bt=document.querySelector('[data-hours-bt="'+i+'"]');
+  hours[i]={on:!!(on&&on.checked),from:(f&&f.value)||'16:00',to:(t&&t.value)||'22:00',
+   breakFrom:(bf&&bf.value)||'',breakTo:(bt&&bt.value)||''};
+ }
+ d.hours=hours;
+ App.store.saveDoctor(d).then(refresh).then(function(){App.closeSheet();App.toast('مواعيد العمل اتحفظت');App.render();});
+};
+App.actions['leave.add']=function(){
+ var dt=(document.getElementById('leave-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
+ var d=docById(App.pending.hoursDoctor);if(!d)return;
+ d.leave=(d.leave||[]).concat([{date:dt,reason:'إجازة'}]);
+ App.store.saveDoctor(d).then(refresh).then(function(){App.toast('اتضافت');App.actions['doctor.hours']({getAttribute:function(){return d.id;}});});
+};
+App.actions['leave.remove']=function(el){
+ var i=Number(el.getAttribute('data-i')),d=docById(App.pending.hoursDoctor);if(!d)return;
+ d.leave=(d.leave||[]).filter(function(x,idx){return idx!==i;});
+ App.store.saveDoctor(d).then(refresh).then(function(){App.toast('اتشالت');App.actions['doctor.hours']({getAttribute:function(){return d.id;}});});
+};
+App.actions['holiday.add']=function(){
+ var dt=(document.getElementById('holiday-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
+ var rs=(document.getElementById('holiday-reason')||{}).value||'إجازة';
+ var l=(App.state.settings.holidays||[]).concat([{date:dt,reason:rs}]);
+ App.store.saveSettings({holidays:l}).then(refresh).then(function(){App.toast('اتضافت');App.render();});
+};
+App.actions['holiday.remove']=function(el){
+ var i=Number(el.getAttribute('data-i'));
+ var l=(App.state.settings.holidays||[]).filter(function(x,idx){return idx!==i;});
+ App.store.saveSettings({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();});
+};
+App.actions['type.save2']=function(el){
+ var id=el.getAttribute('data-id'),list=types(App.state).map(function(t){return Object.assign({},t);});
+ var t=list.filter(function(x){return x.id===id;})[0];if(!t)return;
+ var a=document.querySelector('[data-type-name="'+id+'"]'),b=document.querySelector('[data-type-min="'+id+'"]'),
+  c=document.querySelector('[data-type-price="'+id+'"]'),d=document.querySelector('[data-type-color="'+id+'"]');
+ if(a)t.name=a.value;if(b)t.minutes=Number(b.value)||t.minutes;if(c)t.price=Number(c.value)||0;if(d)t.color=d.value;
+ App.store.saveSettings({visitTypes:list}).then(refresh).then(function(){App.toast('اتحفظ');App.render();});
+};
+App.actions['type.add2']=function(){
+ var nm=(document.getElementById('type-name')||{}).value||'';
+ if(!nm.trim()){App.toast('اكتب اسم النوع','bad');return;}
+ var list=types(App.state).map(function(t){return Object.assign({},t);});
+ list.push({id:'vt_'+Date.now().toString(36),name:nm.trim(),
+  minutes:Number((document.getElementById('type-min')||{}).value)||30,
+  price:Number((document.getElementById('type-price')||{}).value)||0,color:'#0d3b66'});
+ App.store.saveSettings({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
+};
+App.actions['tpl.save']=function(){
+ var out={};E.MESSAGE_KINDS.forEach(function(k){var el=document.querySelector('[data-tpl="'+k.id+'"]');
+  if(el&&el.value.trim())out[k.id]=el.value.trim();});
+ App.store.saveSettings({templates:out}).then(refresh).then(function(){App.toast('القوالب اتحفظت');App.render();});
+};
+})(window);
