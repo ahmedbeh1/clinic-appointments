@@ -146,7 +146,8 @@
       b.setAttribute('data-action', 'reminder.open');
       b.setAttribute('data-id', id);
       b.setAttribute('type', 'button');
-      b.textContent = 'تذكير';
+      b.setAttribute('aria-label', 'تذكير المريض قبل الموعد');
+      b.setAttribute('title', 'تذكير المريض قبل الموعد');
       wa.parentNode.insertBefore(b, wa);
     }
   }
