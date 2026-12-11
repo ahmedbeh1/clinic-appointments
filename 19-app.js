@@ -1,0 +1,605 @@
+/* =========================================================================
+   app.js — قلب التطبيق: الحالة، الراوتر، شاشة اليوم، وشاشة الحجز
+   ========================================================================= */
+
+(function (global) {
+  'use strict';
+  var E = global.Eyada;
+
+  var App = {
+    store: null,
+    state: {
+      role: 'reception',
+      settings: {},
+      doctors: [],
+      patients: [],
+      date: E.todayKey(),
+      query: '',
+      busy: false
+    },
+    views: {},
+    actions: {},
+    pending: {}
+  };
+
+  /* ------------------------------ أدوات ------------------------------ */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function h(s) { return E.escapeHtml(s); }
+
+  function toast(msg, kind) {
+    var box = $('#toast');
+    if (!box) return;
+    box.textContent = msg;
+    box.className = 'toast show ' + (kind || '');
+    clearTimeout(box._t);
+    box._t = setTimeout(function () { box.className = 'toast'; }, 2600);
+  }
+
+  function openSheet(title, bodyHtml, opts) {
+    var sheet = $('#sheet');
+    sheet.innerHTML = '' +
+      '<div class="sheet-backdrop" data-action="sheet.close"></div>' +
+      '<div class="sheet-panel" role="dialog" aria-label="' + h(title) + '">' +
+      '<div class="sheet-head"><h2>' + h(title) + '</h2>' +
+      '<button class="icon-btn" data-action="sheet.close" aria-label="قفل">✕</button></div>' +
+      '<div class="sheet-body">' + bodyHtml + '</div>' +
+      (opts && opts.footer ? '<div class="sheet-foot">' + opts.footer + '</div>' : '') +
+      '</div>';
+    sheet.classList.remove('hidden');
+    document.body.classList.add('no-scroll');
+  }
+
+  function closeSheet() {
+    var sheet = $('#sheet');
+    sheet.classList.add('hidden');
+    sheet.innerHTML = '';
+    document.body.classList.remove('no-scroll');
+  }
+
+  /* ------------------------------ تحميل البيانات ------------------------------ */
+  function loadAll() {
+    var s = App.state;
+    return Promise.all([
+      App.store.getSettings(),
+      App.store.listDoctors(),
+      App.store.listPatients()
+    ]).then(function (res) {
+      s.settings = res[0] || {};
+      s.doctors = res[1] || [];
+      s.patients = res[2] || [];
+      s.role = s.settings.role || 'reception';
+    });
+  }
+
+  function seedIfEmpty() {
+    return App.store.getSettings().then(function (settings) {
+      if (settings && settings.seeded) return Promise.resolve(false);
+      var docA = { id: 'doc_demo_a', name: 'د. تجريبي أ', title: 'أسنان عام', color: '#0e7490', active: true };
+      var docB = { id: 'doc_demo_b', name: 'د. تجريبي ب', title: 'تقويم', color: '#7c3aed', active: true };
+      var today = E.todayKey();
+      var tomorrow = E.addDaysKey(today, 1);
+      var patients = [
+        { id: 'pat_demo_1', name: 'مريض تجريبي ١', phone: '010 0000 0001', phoneKey: '+201000000001',
+          medicalAlert: 'حساسية من البنسلين', notes: 'بيخاف من الإبرة', createdAt: E.nowISO() },
+        { id: 'pat_demo_2', name: 'مريض تجريبي ٢', phone: '010 0000 0002', phoneKey: '+201000000002',
+          medicalAlert: '', notes: '', createdAt: E.nowISO() },
+        { id: 'pat_demo_3', name: 'مريض تجريبي ٣ (ابن الأول)', phone: '010 0000 0001', phoneKey: '+201000000001',
+          medicalAlert: '', notes: 'طفل ٧ سنين', createdAt: E.nowISO() },
+        { id: 'pat_demo_4', name: 'مريض تجريبي ٤', phone: '010 0000 0004', phoneKey: '+201000000004',
+          medicalAlert: 'سكر', notes: '', createdAt: E.nowISO() }
+      ];
+      var appts = [
+        { id: 'apt_demo_1', patientId: 'pat_demo_1', doctorId: 'doc_demo_a', date: today, time: '17:00',
+          typeId: 'vt_filling', durationMin: 45, price: 400, status: 'confirmed', note: 'حشو ضرس يمين',
+          createdAt: E.nowISO(), statusLog: [{ status: 'booked', at: E.nowISO(), reason: '' }, { status: 'confirmed', at: E.nowISO(), reason: '' }] },
+        { id: 'apt_demo_2', patientId: 'pat_demo_2', doctorId: 'doc_demo_a', date: today, time: '18:00',
+          typeId: 'vt_new', durationMin: 30, price: 200, status: 'booked', note: '',
+          createdAt: E.nowISO(), statusLog: [{ status: 'booked', at: E.nowISO(), reason: '' }] },
+        { id: 'apt_demo_3', patientId: 'pat_demo_4', doctorId: 'doc_demo_b', date: today, time: '19:00',
+          typeId: 'vt_ortho', durationMin: 30, price: 600, status: 'arrived', note: 'شد تقويم',
+          createdAt: E.nowISO(), statusLog: [{ status: 'booked', at: E.nowISO(), reason: '' }, { status: 'arrived', at: E.nowISO(), reason: '' }] },
+        { id: 'apt_demo_4', patientId: 'pat_demo_3', doctorId: 'doc_demo_a', date: tomorrow, time: '17:30',
+          typeId: 'vt_clean', durationMin: 40, price: 500, status: 'booked', note: '',
+          createdAt: E.nowISO(), statusLog: [{ status: 'booked', at: E.nowISO(), reason: '' }] }
+      ];
+      var jobs = [];
+      jobs.push(App.store.saveDoctor(docA));
+      jobs.push(App.store.saveDoctor(docB));
+      patients.forEach(function (p) { jobs.push(App.store.savePatient(p)); });
+      appts.forEach(function (a) { jobs.push(App.store.saveAppointment(a)); });
+      jobs.push(App.store.addMessage({
+        patientId: 'pat_demo_1', appointmentId: 'apt_demo_1', kind: 'confirm',
+        channel: 'whatsapp', text: 'رسالة تأكيد تجريبية', sentAt: E.nowISO(), by: 'reception'
+      }));
+      jobs.push(App.store.saveSettings({
+        clinicName: 'عيادة تجريبية', clinicPhone: '010 0000 0000', role: 'reception',
+        workStart: '16:00', workEnd: '22:00', slotStep: 30, seeded: true,
+        visitTypes: E.DEFAULT_VISIT_TYPES
+      }));
+      return Promise.all(jobs).then(function () { return true; });
+    });
+  }
+
+  /* ------------------------------ الراوتر ------------------------------ */
+  function parseHash() {
+    var raw = (location.hash || '#/today').replace(/^#\/?/, '');
+    var parts = raw.split('/');
+    return { name: parts[0] || 'today', params: parts.slice(1) };
+  }
+
+  function go(hash) {
+    if (location.hash === '#' + hash) render();
+    else location.hash = hash;
+  }
+
+  function render() {
+    var route = parseHash();
+    var view = App.views[route.name] || App.views.today;
+    var root = $('#app');
+    root.innerHTML = view(App.state, route.params || []);
+    root.classList.remove('fade-in');
+    void root.offsetWidth;
+    root.classList.add('fade-in');
+    $$('.tabbar a').forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#/' + route.name);
+    });
+    window.scrollTo(0, 0);
+  }
+
+  App.go = go;
+  App.render = render;
+  App.toast = toast;
+  App.openSheet = openSheet;
+  App.closeSheet = closeSheet;
+  App.h = h;
+  App.$ = $;
+  App.$$ = $$;
+
+  /* ------------------------------ أفعال مشتركة ------------------------------ */
+  App.actions['sheet.close'] = function () { closeSheet(); };
+
+  App.actions['role.set'] = function (el) {
+    var role = el.getAttribute('data-role');
+    App.state.role = role;
+    return App.store.saveSettings({ role: role }).then(function () {
+      toast('الدور بقى: ' + (E.ROLES[role] ? E.ROLES[role].label : role));
+      render();
+    });
+  };
+
+  /* ------------------------------ شاشة اليوم ------------------------------ */
+  App.views.today = function (s) {
+    var date = s.date;
+    var dayLabel = E.relativeDayLabel(date);
+    var can = function (a) { return E.roleCan(s.role, a); };
+    var head = '' +
+      '<div class="page-head">' +
+        '<div class="page-title">' +
+          '<h1>مواعيد ' + h(dayLabel) + '</h1>' +
+          '<p class="sub">' + h(E.formatDateAr(date, { withYear: true })) + ' · ' +
+            h(E.ROLES[s.role] ? E.ROLES[s.role].label : '') + '</p>' +
+        '</div>' +
+        (can('book') ? '<button class="btn btn-primary" data-action="book.new">+ حجز</button>' : '') +
+      '</div>' +
+      '<div class="date-nav">' +
+        '<button class="icon-btn" data-action="day.shift" data-days="-1" aria-label="اليوم اللي قبله">‹</button>' +
+        '<button class="chip" data-action="day.today">النهاردة</button>' +
+        '<button class="icon-btn" data-action="day.shift" data-days="1" aria-label="اليوم اللي بعده">›</button>' +
+      '</div>';
+
+    return head + '<div id="today-list" class="list"><div class="skeleton">بنجهّز القايمة…</div></div>' +
+      '<div id="today-stats" class="stats"></div>';
+  };
+
+  // بيانات شاشة اليوم بتتحمّل بعد الرسم
+  function paintToday() {
+    var s = App.state;
+    if (parseHash().name !== 'today') return;
+    App.store.listAppointments({ date: s.date }).then(function (appts) {
+      var patientMap = {};
+      s.patients.forEach(function (p) { patientMap[p.id] = p; });
+      var doctorMap = {};
+      s.doctors.forEach(function (d) { doctorMap[d.id] = d; });
+
+      var counts = { total: appts.length, arrived: 0, done: 0, noshow: 0, waiting: 0 };
+      appts.forEach(function (a) {
+        if (a.status === 'arrived') counts.arrived++;
+        if (a.status === 'done') counts.done++;
+        if (a.status === 'no_show') counts.noshow++;
+        if (a.status === 'booked' || a.status === 'confirmed') counts.waiting++;
+      });
+
+      var stats = $('#today-stats');
+      if (stats) {
+        stats.innerHTML = '' +
+          statBox('كل المواعيد', counts.total) +
+          statBox('مستني', counts.waiting) +
+          statBox('وصل', counts.arrived) +
+          statBox('خلص', counts.done) +
+          (counts.noshow ? statBox('مجاش', counts.noshow) : '');
+      }
+
+      var list = $('#today-list');
+      if (!list) return;
+      if (!appts.length) {
+        list.innerHTML = '<div class="empty">مفيش مواعيد في اليوم ده.<br>' +
+          (E.roleCan(s.role, 'book') ? 'اضغط <b>+ حجز</b> تضيف موعد.' : '') + '</div>';
+        return;
+      }
+      list.innerHTML = appts.map(function (a) {
+        var p = patientMap[a.patientId] || { name: 'مريض محذوف', phone: '' };
+        var d = doctorMap[a.doctorId] || { name: '—' };
+        var vt = E.visitTypeById(s.settings.visitTypes, a.typeId);
+        var st = E.statusMeta(a.status);
+        var canMsg = E.roleCan(s.role, 'message');
+        var canSt = E.roleCan(s.role, 'changeStatus');
+        var phone = p.phone || '';
+        return '' +
+          '<article class="appt ' + st.cls + '">' +
+            '<div class="appt-time">' + h(E.formatTimeAr(a.time)) +
+              '<span class="dur">' + a.durationMin + 'د</span></div>' +
+            '<div class="appt-main">' +
+              '<div class="appt-name">' + h(p.name) + '</div>' +
+              '<div class="appt-meta">' + h(vt.name) + ' · ' + h(d.name) + ' · ' + a.price + ' ج</div>' +
+              (phone ? '<a class="appt-phone" href="tel:' + h(E.phoneKey(phone)) + '">' + h(phone) + '</a>' : '') +
+              (p.medicalAlert ? '<div class="alert-flag">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
+              (a.note ? '<div class="appt-note">' + h(a.note) + '</div>' : '') +
+            '</div>' +
+            '<div class="appt-side">' +
+              '<span class="badge ' + st.cls + '">' + h(st.label) + '</span>' +
+              '<div class="appt-actions">' +
+                (canSt && (a.status === 'booked' || a.status === 'confirmed') ?
+                  '<button class="mini" data-action="status.set" data-id="' + a.id + '" data-status="arrived">وصل</button>' : '') +
+                (canSt && a.status === 'arrived' ?
+                  '<button class="mini mini-ok" data-action="status.set" data-id="' + a.id + '" data-status="done">خلص</button>' : '') +
+                (canSt && (a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived') ?
+                  '<button class="mini" data-action="noshow.open" data-id="' + a.id + '">مجاش</button>' : '') +
+                (canMsg ? '<button class="mini mini-wa" data-action="msg.open" data-id="' + a.id + '">واتساب</button>' : '') +
+                '<button class="mini" data-action="appt.open" data-id="' + a.id + '">تفاصيل</button>' +
+              '</div>' +
+            '</div>' +
+          '</article>';
+      }).join('');
+    });
+  }
+
+  function statBox(label, value) {
+    return '<div class="stat"><span class="stat-num">' + value + '</span>' +
+      '<span class="stat-label">' + h(label) + '</span></div>';
+  }
+
+  App.afterRender = function () {
+    var route = parseHash();
+    if (route.name === 'today') paintToday();
+    if (route.name === 'patients') paintPatients();
+    if (route.name === 'patient') paintPatient(route.params[0]);
+    if (route.name === 'settings') paintSettings();
+  };
+
+  App.actions['day.shift'] = function (el) {
+    App.state.date = E.addDaysKey(App.state.date, Number(el.getAttribute('data-days')) || 0);
+    render();
+  };
+  App.actions['day.today'] = function () {
+    App.state.date = E.todayKey();
+    render();
+  };
+  App.actions['book.new'] = function () { go('/book'); };
+
+  /* ------------------------------ الحجز ------------------------------ */
+  App.views.book = function (s, params) {
+    var date = s.date || E.todayKey();
+    var types = s.settings.visitTypes && s.settings.visitTypes.length ? s.settings.visitTypes : E.DEFAULT_VISIT_TYPES;
+    var docs = s.doctors.length ? s.doctors : [{ id: '', name: 'مفيش دكاترة مسجلين' }];
+    var prePatient = params && params[0] ? s.patients.filter(function (p) { return p.id === params[0]; })[0] : null;
+    var prePhone = prePatient ? prePatient.phone : '';
+    var preName = prePatient ? prePatient.name : '';
+
+    return '' +
+      '<div class="page-head"><div class="page-title"><h1>حجز موعد</h1>' +
+        '<p class="sub">بيانات تجريبية — كل حاجة محفوظة على الموبايل نفسه</p></div></div>' +
+      '<form id="book-form" class="form" autocomplete="off" data-action="book.submit">' +
+        '<label class="field">' +
+          '<span>رقم التليفون (هو الهوية)</span>' +
+          '<input id="f-phone" name="phone" type="tel" inputmode="tel" dir="ltr" ' +
+            'placeholder="01xxxxxxxxx" value="' + h(prePhone) + '" required>' +
+          '<small id="phone-hint" class="hint">اكتب الرقم وأي حد من العيلة على نفس الرقم هيظهر</small>' +
+        '</label>' +
+        '<div id="family-box"></div>' +
+        '<label class="field">' +
+          '<span>اسم المريض</span>' +
+          '<input id="f-name" name="name" type="text" placeholder="الاسم بالكامل" value="' + h(preName) + '" required>' +
+        '</label>' +
+        '<label class="field">' +
+          '<span>تنبيه طبي (حساسية، ضغط، سكر…)</span>' +
+          '<input id="f-alert" name="medicalAlert" type="text" placeholder="اختياري" value="' + h(prePatient ? prePatient.medicalAlert || '' : '') + '">' +
+        '</label>' +
+        '<label class="field">' +
+          '<span>الدكتور</span>' +
+          '<select id="f-doctor" name="doctorId">' +
+            docs.map(function (d, i) {
+              return '<option value="' + h(d.id) + '"' + (i === 0 ? ' selected' : '') + '>' + h(d.name) +
+                (d.title ? ' — ' + h(d.title) : '') + '</option>';
+            }).join('') +
+          '</select>' +
+        '</label>' +
+        '<div class="field-row">' +
+          '<label class="field"><span>التاريخ</span>' +
+            '<input id="f-date" name="date" type="date" value="' + h(date) + '" required></label>' +
+          '<label class="field"><span>الساعة</span>' +
+            '<input id="f-time" name="time" type="time" value="" required></label>' +
+        '</div>' +
+        '<div class="field"><span>نوع الزيارة</span>' +
+          '<div class="chips" id="type-chips">' +
+            types.map(function (t, i) {
+              return '<button type="button" class="chip ' + (i === 0 ? 'chip-active' : '') + '" ' +
+                'data-action="book.type" data-id="' + h(t.id) + '">' + h(t.name) +
+                '<small>' + t.minutes + 'د · ' + t.price + 'ج</small></button>';
+            }).join('') +
+          '</div>' +
+          '<input type="hidden" id="f-type" name="typeId" value="' + h(types[0] ? types[0].id : '') + '">' +
+        '</div>' +
+        '<div id="slots-box" class="slots"></div>' +
+        '<label class="field"><span>ملاحظة</span>' +
+          '<input id="f-note" name="note" type="text" placeholder="اختياري"></label>' +
+        '<div class="form-foot">' +
+          '<div class="sum" id="book-sum"></div>' +
+          '<button class="btn btn-primary btn-block" type="submit">حفظ الموعد</button>' +
+        '</div>' +
+      '</form>';
+  };
+
+  App.actions['book.type'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var input = $('#f-type');
+    if (input) input.value = id;
+    $$('#type-chips .chip').forEach(function (c) { c.classList.toggle('chip-active', c === el); });
+    paintSlots();
+  };
+
+  function currentFormValues() {
+    return {
+      phone: ($('#f-phone') || {}).value || '',
+      name: ($('#f-name') || {}).value || '',
+      medicalAlert: ($('#f-alert') || {}).value || '',
+      doctorId: ($('#f-doctor') || {}).value || '',
+      date: ($('#f-date') || {}).value || E.todayKey(),
+      time: ($('#f-time') || {}).value || '',
+      typeId: ($('#f-type') || {}).value || '',
+      note: ($('#f-note') || {}).value || ''
+    };
+  }
+
+  // أقرب المواعيد الفاضية للدكتور في اليوم المختار
+  function paintSlots() {
+    var box = $('#slots-box');
+    var sum = $('#book-sum');
+    if (!box) return;
+    var s = App.state;
+    var v = currentFormValues();
+    var vt = E.visitTypeById(s.settings.visitTypes, v.typeId);
+    if (sum) {
+      sum.innerHTML = '<b>' + h(vt.name) + '</b> · ' + vt.minutes + ' دقيقة · ' + vt.price + ' ج';
+    }
+    var start = s.settings.workStart || '16:00';
+    var end = s.settings.workEnd || '22:00';
+    var step = Number(s.settings.slotStep) || 30;
+
+    App.store.listAppointments({ date: v.date, doctorId: v.doctorId }).then(function (appts) {
+      var busy = appts.filter(function (a) { return a.status !== 'cancelled'; });
+      var slots = [];
+      var cursor = start;
+      while (cursor < end) {
+        var cand = E.addMinutesToTime(cursor, vt.minutes);
+        var endTime = cand.dayShift === 0 ? cand.time : '23:59';
+        var clash = busy.some(function (a) {
+          var aEnd = E.addMinutesToTime(a.time, a.durationMin).time;
+          return (cursor < aEnd) && (a.time < endTime);
+        });
+        slots.push({ time: cursor, free: !clash });
+        cursor = E.addMinutesToTime(cursor, step).time;
+      }
+      var free = slots.filter(function (x) { return x.free; }).slice(0, 12);
+      box.innerHTML = free.length ?
+        '<span class="slots-label">مواعيد فاضية:</span>' + free.map(function (x) {
+          return '<button type="button" class="chip slot" data-action="book.slot" data-time="' + x.time + '">' +
+            h(E.formatTimeAr(x.time)) + '</button>';
+        }).join('') :
+        '<span class="hint">اليوم ده مليان للدكتور ده — جرّب يوم تاني أو اكتب وقت يدوي.</span>';
+    });
+  }
+
+  App.actions['book.slot'] = function (el) {
+    var input = $('#f-time');
+    if (input) input.value = el.getAttribute('data-time');
+    toast('اتحدد ' + E.formatTimeAr(el.getAttribute('data-time')));
+  };
+
+  // البحث عن العيلة بالرقم
+  function paintFamily() {
+    var box = $('#family-box');
+    var hint = $('#phone-hint');
+    if (!box) return;
+    var raw = ($('#f-phone') || {}).value || '';
+    var norm = E.normalizePhone(raw);
+    if (hint) {
+      hint.textContent = raw.trim() ?
+        (norm.ok ? 'الرقم صح: ' + norm.display : 'الرقم لسه مش مظبوط — لازم ١١ رقم يبدأوا بـ 01') :
+        'اكتب الرقم وأي حد من العيلة على نفس الرقم هيظهر';
+      hint.className = 'hint' + (raw.trim() ? (norm.ok ? ' hint-ok' : ' hint-bad') : '');
+    }
+    if (!raw.trim() || !norm.ok) { box.innerHTML = ''; return; }
+    var key = E.phoneKey(raw);
+    App.store.patientsByPhone(key).then(function (rows) {
+      if (!rows.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="family">' +
+        '<div class="family-title">على الرقم ده ' + rows.length + ' مريض — اختار واحد أو كمّل باسم جديد:</div>' +
+        rows.map(function (p) {
+          return '<button type="button" class="family-item" data-action="book.pickPatient" data-id="' + p.id + '">' +
+            '<span>' + h(p.name) + '</span>' +
+            (p.medicalAlert ? '<small>⚠ ' + h(p.medicalAlert) + '</small>' : '<small>ملف موجود</small>') +
+          '</button>';
+        }).join('') + '</div>';
+    });
+  }
+
+  App.actions['book.pickPatient'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var p = App.state.patients.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    $('#f-name').value = p.name;
+    $('#f-alert').value = p.medicalAlert || '';
+    App.pending.patientId = p.id;
+    toast('اتختار: ' + p.name);
+  };
+
+  App.actions['book.submit'] = function (el, ev) {
+    if (ev) ev.preventDefault();
+    var s = App.state;
+    var v = currentFormValues();
+    var norm = E.normalizePhone(v.phone);
+    if (!norm.ok) { toast('رقم التليفون مش مظبوط', 'bad'); return; }
+    if (!v.name.trim()) { toast('اكتب اسم المريض', 'bad'); return; }
+    if (!v.time) { toast('اختار الساعة', 'bad'); return; }
+    if (!v.doctorId) { toast('مفيش دكتور مسجل', 'bad'); return; }
+
+    var vt = E.visitTypeById(s.settings.visitTypes, v.typeId);
+    var key = E.phoneKey(v.phone);
+
+    var patientPromise = App.pending.patientId ?
+      App.store.getPatient(App.pending.patientId).then(function (p) {
+        if (!p) return null;
+        p.medicalAlert = v.medicalAlert;
+        return App.store.savePatient(p);
+      }) : Promise.resolve(null);
+
+    patientPromise.then(function (picked) {
+      if (picked) return picked;
+      return App.store.patientsByPhone(key).then(function (rows) {
+        var match = rows.filter(function (p) {
+          return p.name.trim() === v.name.trim();
+        })[0];
+        if (match) {
+          match.medicalAlert = v.medicalAlert;
+          return App.store.savePatient(match);
+        }
+        return App.store.savePatient({
+          name: v.name.trim(),
+          phone: norm.display,
+          phoneKey: key,
+          medicalAlert: v.medicalAlert,
+          notes: ''
+        });
+      });
+    }).then(function (patient) {
+      return App.store.listAppointments({ date: v.date, doctorId: v.doctorId }).then(function (appts) {
+        var clash = appts.filter(function (a) { return a.status !== 'cancelled'; }).some(function (a) {
+          var aEnd = E.addMinutesToTime(a.time, a.durationMin).time;
+          var newEnd = E.addMinutesToTime(v.time, vt.minutes).time;
+          return (v.time < aEnd) && (a.time < newEnd);
+        });
+        if (clash) throw new Error('الوقت ده محجوز للدكتور — اختار وقت تاني');
+        return App.store.saveAppointment({
+          patientId: patient.id,
+          doctorId: v.doctorId,
+          date: v.date,
+          time: v.time,
+          typeId: vt.id,
+          durationMin: vt.minutes,
+          price: vt.price,
+          status: 'booked',
+          note: v.note,
+          createdBy: s.role
+        });
+      }).then(function (appt) {
+        App.pending.patientId = null;
+        App.pending.lastAppt = appt;
+        App.state.date = v.date;
+        return loadAll().then(function () {
+          go('/today');
+          showBookedSheet(appt, patient);
+        });
+      });
+    }).catch(function (err) {
+      toast(err && err.message ? err.message : 'مش عارف أحفظ', 'bad');
+    });
+  };
+
+  function showBookedSheet(appt, patient) {
+    var s = App.state;
+    var vt = E.visitTypeById(s.settings.visitTypes, appt.typeId);
+    var doc = s.doctors.filter(function (d) { return d.id === appt.doctorId; })[0] || {};
+    var text = E.buildMessage('confirm', {
+      settings: s.settings, patientName: patient.name, doctorName: doc.name,
+      date: appt.date, time: appt.time, visitType: vt.name
+    });
+    openSheet('الموعد اتحفظ',
+      '<div class="ok-big">✓</div>' +
+      '<p class="center">' + h(patient.name) + ' — ' + h(E.formatDateAr(appt.date)) + ' الساعة ' + h(E.formatTimeAr(appt.time)) + '</p>' +
+      '<p class="hint center">' + h(vt.name) + ' · ' + appt.durationMin + ' دقيقة · ' + appt.price + ' ج</p>',
+      {
+        footer: '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="' +
+          h(E.waLink(patient.phone, text)) + '" data-action="msg.sent" data-patient="' + patient.id +
+          '" data-appt="' + appt.id + '" data-kind="confirm" data-text="' + h(text) + '">ابعت تأكيد واتساب</a>' +
+          '<button class="btn btn-ghost btn-block" data-action="sheet.close">تمام</button>'
+      });
+  }
+
+  /* ------------------------------ تشغيل ------------------------------ */
+  function boot() {
+    App.store = global.EyadaStorage.create();
+    App.store.init()
+      .then(function () { return seedIfEmpty(); })
+      .then(loadAll)
+      .then(function () {
+        render();
+        if (App.afterRender) App.afterRender();
+        document.body.classList.add('ready');
+      })
+      .catch(function (err) {
+        var root = $('#app');
+        if (root) {
+          root.innerHTML = '<div class="empty">في مشكلة في تشغيل التطبيق.<br><small>' +
+            h(err && err.message ? err.message : String(err)) + '</small></div>';
+        }
+      });
+  }
+
+  // مستمع واحد لكل الأفعال
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-action]');
+    if (!el) return;
+    var name = el.getAttribute('data-action');
+    var fn = App.actions[name];
+    if (!fn) return;
+    if (el.tagName === 'A' && name !== 'msg.sent') { /* لينكات بتفتح عادي */ }
+    else ev.preventDefault();
+    fn(el, ev);
+  });
+
+  document.addEventListener('input', function (ev) {
+    if (ev.target && ev.target.id === 'f-phone') paintFamily();
+    if (ev.target && (ev.target.id === 'f-date' || ev.target.id === 'f-doctor')) paintSlots();
+    if (ev.target && ev.target.id === 'patient-search') {
+      App.state.query = ev.target.value;
+      paintPatients();
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    if (ev.target && (ev.target.id === 'f-date' || ev.target.id === 'f-doctor')) paintSlots();
+  });
+
+  window.addEventListener('hashchange', function () {
+    render();
+    if (App.afterRender) App.afterRender();
+  });
+
+  global.App = App;
+  global.paintPatients = function () {}; // بيتحدد في views.js
+  global.paintPatient = function () {};
+  global.paintSettings = function () {};
+
+  document.addEventListener('DOMContentLoaded', boot);
+})(window);
