@@ -179,7 +179,9 @@
 
   /* ------------------------------ التشغيل ------------------------------ */
   function refresh() {
-    if (String(location.hash).indexOf('#/today') === 0) {
+    var hk = String(location.hash);
+    if (hk === '' || hk === '#' || hk === '#/') hk = '#/today'; /* الفتح على الدومين = النهاردة */
+    if (hk.indexOf('#/today') === 0) {
       load().then(function () { decorateCards(); ensureBar(); }).catch(function () {});
     } else {
       var bar = document.getElementById('reply-filter');
