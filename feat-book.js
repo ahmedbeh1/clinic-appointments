@@ -174,6 +174,18 @@ App.actions['book.submit']=function(el,ev){
  if(!v.time){App.toast('اختار وقت من الجريد','bad');return;}
  if(!v.doctorId){App.toast('مفيش دكتور مسجل','bad');return;}
  var vt=E.visitTypeById(s.settings.visitTypes,v.typeId),key=E.phoneKey(v.phone),alert=v.alert.trim();
+ /* الموعد لازم يكون في يوم شغل، جوه مواعيد العمل، ومش في الماضي */
+ var doc=docById(v.doctorId);
+ var hol=E.holiday(v.date,doc,s.settings);
+ if(hol){App.toast('اليوم ده إجازة ('+hol+') — اختار يوم تاني','bad');return;}
+ var wins=E.hoursFor(doc,v.date,s.settings);
+ if(!wins.length){App.toast('الدكتور مش بيشتغل اليوم ده — اختار يوم تاني','bad');return;}
+ var ends=E.addMinutesToTime(v.time,vt.minutes);
+ var fits=wins.some(function(w){return v.time>=w.start&&ends.dayShift===0&&ends.time<=w.end;});
+ if(!fits){App.toast('الوقت ده بره مواعيد شغل العيادة','bad');return;}
+ var tk=E.todayKey();
+ if(v.date<tk){App.toast('اليوم ده فات — اختار النهاردة أو بعده','bad');return;}
+ if(v.date===tk){var nowT=E.timeKeyFromParts(E.cairoParts(new Date()));if(v.time<nowT){App.toast('الوقت ده عدّى','bad');return;}}
  /* المريض المختار من الشاشة بيتاخد بس لو الفورم لسه على نفس الرقم والاسم */
  var chosen=b.patientId?App.store.getPatient(b.patientId):Promise.resolve(null);
  chosen.then(function(p){
