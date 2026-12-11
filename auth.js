@@ -194,30 +194,54 @@
     btn.disabled = true;
     btn.textContent = 'بيدخل…';
 
-    ensureAccounts().then(function (list) {
-      var acc = null;
-      for (var i = 0; i < list.length; i++) if (list[i].username === user) { acc = list[i]; break; }
-      var check = acc ? hashPass(pass, acc.salt) : Promise.resolve('no-account');
-      return check.then(function (h) {
-        if (acc && h === acc.hash) {
-          var t = readTries(); delete t[user]; writeTries(t);
-          var session = writeSession(acc);
-          hideLock();
-          applyUser(session);
-          return 'ok';
-        }
-        var t2 = readTries();
-        var r = t2[user] || { n: 0, until: 0 };
-        r.n = (r.n || 0) + 1;
-        if (r.n >= MAX_TRIES) { r.until = Date.now() + LOCK_MS; r.n = 0; }
-        t2[user] = r;
-        writeTries(t2);
-        fail(acc ? 'الرمز السري غلط. جرّب تاني.' : 'اسم المستخدم مش موجود. راجع الاسم.');
-        return 'bad';
+    function badPass(msg) {
+      var t2 = readTries();
+      var r = t2[user] || { n: 0, until: 0 };
+      r.n = (r.n || 0) + 1;
+      if (r.n >= MAX_TRIES) { r.until = Date.now() + LOCK_MS; r.n = 0; }
+      t2[user] = r;
+      writeTries(t2);
+      fail(msg);
+      return 'bad';
+    }
+
+    /* مع السيرفر: الدخول بيتم على Supabase Auth بنفس اسم المستخدم والرمز */
+    var login;
+    if (global.SUPA && SUPA.enabled) {
+      login = SUPA.signIn(user, pass).then(function () {
+        var role = user.indexOf('manager') === 0 || user.indexOf('admin') === 0 ? 'manager' : 'reception';
+        var t = readTries(); delete t[user]; writeTries(t);
+        var session = writeSession({
+          id: user, name: role === 'manager' ? 'مدير العيادة' : 'موظف استقبال', role: role
+        });
+        hideLock();
+        applyUser(session);
+        /* إعادة تحميل عشان البيانات تتحمّل بالتوكن الجديد */
+        setTimeout(function () { location.reload(); }, 250);
+        return 'ok';
+      }).catch(function (e) {
+        return badPass(e && e.message ? e.message : 'الرمز السري غلط. جرّب تاني.');
       });
-    }).catch(function () {
-      fail('حصلت مشكلة. جرّب تاني.');
-    }).then(function () {
+    } else {
+      login = ensureAccounts().then(function (list) {
+        var acc = null;
+        for (var i = 0; i < list.length; i++) if (list[i].username === user) { acc = list[i]; break; }
+        var check = acc ? hashPass(pass, acc.salt) : Promise.resolve('no-account');
+        return check.then(function (h) {
+          if (acc && h === acc.hash) {
+            var t = readTries(); delete t[user]; writeTries(t);
+            var session = writeSession(acc);
+            hideLock();
+            applyUser(session);
+            return 'ok';
+          }
+          return badPass(acc ? 'الرمز السري غلط. جرّب تاني.' : 'اسم المستخدم مش موجود. راجع الاسم.');
+        });
+      }).catch(function () {
+        fail('حصلت مشكلة. جرّب تاني.');
+      });
+    }
+    login.then(function () {
       busy = false;
       btn.disabled = false;
       btn.textContent = 'دخول';
