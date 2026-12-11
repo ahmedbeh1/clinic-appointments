@@ -62,8 +62,9 @@
         : 'ردّ؟';
       btn.setAttribute('aria-label', msg.replyAt ? 'المريض رد — دوس للإلغاء' : 'علّم إن المريض رد');
 
-      var badge = card.querySelector('.badge');
-      if (badge && badge.parentNode) badge.parentNode.insertBefore(btn, badge.nextSibling);
+      /* مكان الشيب: جوه بيانات الموعد تحت التليفون — مش في صف الأزرار */
+      var main = card.querySelector('.appt-main');
+      if (main) main.appendChild(btn);
       else card.appendChild(btn);
 
       card.setAttribute('data-replied', msg.replyAt ? '1' : '0');
