@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.starsdental.appointments",
+      "sha256_cert_fingerprints": [
+        "0D:31:06:85:D6:56:83:8D:F8:61:15:B7:31:79:DF:B2:87:A2:6C:1E:C9:9C:F1:75:22:A1:F2:6D:D9:38:F3:56"
+      ]
+    }
+  }
+]
