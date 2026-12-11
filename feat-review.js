@@ -20,6 +20,7 @@
   var LEGACY_PHONES = ['010 0000 0000', '01000000000', '010 0000 0001', ''];
 
   function seedDefaults() {
+    if (!App.store || !App.state || !App.state.settings) return Promise.resolve(false);
     var st = App.state.settings || {};
     var patch = {};
     Object.keys(DEFAULTS).forEach(function (k) {
@@ -379,7 +380,9 @@
   }
 
   function hook() {
-    seedDefaults().then(function (changed) { if (changed && App.render) App.render(); }).catch(function () {});
+    try {
+      seedDefaults().then(function (changed) { if (changed && App.render) App.render(); }).catch(function () {});
+    } catch (e) {}
     var prev = App.afterRender;
     var seeding = false;
     App.afterRender = function () {
