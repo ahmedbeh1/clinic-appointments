@@ -7,7 +7,8 @@
   var E = global.Eyada, App = global.App;
   if (!E || !App) return;
 
-  var SENT_KINDS = ['confirm', 'reminder', 'followup', 'review'];
+  /* كل أنواع الرسايل اللي بتتبعت للمريض — بتتقري من القايمة المركزية عشان أي نوع جديد يدخل لوحده */
+  var SENT_KINDS = (E.MESSAGE_KINDS || []).map(function (k) { return k.id; }).concat(['review']);
   var state = { byAppt: {}, msgs: [], loaded: false, filter: 'all' };
 
   function fmtTime(iso) {
