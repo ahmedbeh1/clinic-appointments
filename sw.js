@@ -1,14 +1,17 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v1';
+var VERSION = 'stars-v2';
 var SHELL = [
   './',
   './index.html',
   './styles.css',
-  './d1.css', './d2.css', './d3.css', './d4.css', './d5.css', './d6.css', './d8.css',
+  './d1.css', './d2.css', './d3.css', './d4.css', './d5.css', './d6.css',
+  './d8.css', './d9.css', './d10.css', './d11.css', './d12.css',
   './storage.js', './core.js', './app.js', './views.js',
-  './feat-book.js', './feat-settings.js', './auth.js',
+  './feat-book.js', './feat-settings.js',
+  './feat-msg.js', './feat-followup.js', './feat-review.js', './wa-fix.js',
+  './auth.js',
   './manifest.webmanifest',
-  './icon-192.png', './icon-512.png', './icon-maskable-512.png'
+  './icon.svg', './icon-maskable.svg', './mark-white.svg'
 ];
 
 self.addEventListener('install', function (ev) {
@@ -39,7 +42,6 @@ self.addEventListener('fetch', function (ev) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // الخطوط من جوجل تروح للشبكة زي ما هي
 
-  // الصفحة نفسها: الشبكة الأول وبعدين الكاش
   if (req.mode === 'navigate') {
     ev.respondWith(
       fetch(req).then(function (res) {
@@ -55,7 +57,6 @@ self.addEventListener('fetch', function (ev) {
     return;
   }
 
-  // باقي الملفات: الشبكة الأول (عشان التحديثات توصل)، ولو مفيش نت نرجع من الكاش
   ev.respondWith(
     fetch(req).then(function (res) {
       var copy = res.clone();
