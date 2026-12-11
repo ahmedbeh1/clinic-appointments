@@ -1,0 +1,34 @@
+/* d6 — جريد المواعيد، ملخص المريض، صفوف الدكاترة والأنواع، مفتاح اليوم */
+.slot-grid{margin-top:10px}
+.slot-grid-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.slot-grid-body{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.slot-cell{min-height:42px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);
+  color:var(--primary-ink);font:inherit;font-size:.8rem;font-weight:600;font-variant-numeric:tabular-nums;
+  line-height:1.25;cursor:pointer;transition:background .12s ease,border-color .12s ease}
+.slot-cell:active{background:var(--primary-soft)}
+.slot-busy{background:var(--surface-2);color:var(--muted-2);border-color:var(--line-2);text-decoration:line-through;cursor:not-allowed}
+.slot-active{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 4px 12px rgba(13,59,102,.22)}
+.quick-slots{margin-bottom:2px}
+.chip-sm{min-height:34px;padding:5px 10px;font-size:.78rem}
+.type-dot{width:8px;height:8px;border-radius:50%;display:block;margin-bottom:3px}
+.pat-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface);
+  border:1px solid var(--line-2);border-radius:var(--r-md);padding:8px;margin-bottom:var(--sp-3);box-shadow:var(--shadow-1)}
+.pat-cell{text-align:center}
+.pat-cell span{display:block;font-size:.68rem;color:var(--muted)}
+.pat-cell b{font-size:.86rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pat-cell b.due{color:var(--red)}
+.doc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line-2)}
+.doc-row:last-child{border-bottom:0}
+.doc-main{display:flex;flex-direction:column}
+.doc-main small{color:var(--muted);font-size:.76rem}
+.type-row{display:grid;grid-template-columns:30px 1fr 58px 66px auto;gap:6px;align-items:center;margin-bottom:6px}
+.type-row input[type="color"]{width:30px;height:34px;padding:0;border:1px solid var(--line);border-radius:var(--r-xs);background:var(--surface)}
+.type-row input[type="text"],.type-row input[type="number"]{min-height:34px;font-size:.8rem;padding:4px 8px}
+.hours-row{display:grid;grid-template-columns:84px 1fr 18px 1fr;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-2)}
+.hours-row input[type="time"]{min-height:36px;font-size:.8rem;padding:4px 8px}
+.hours-break{grid-column:1 / -1;display:flex;gap:6px;align-items:center;padding-inline-start:84px}
+.hours-break input{min-height:34px;font-size:.78rem;padding:4px 8px}
+.switch{display:flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600}
+.switch input{width:18px;height:18px;accent-color:var(--primary)}
+.user-row{grid-template-columns:1fr 110px auto}
+.user-row select{min-height:36px;font-size:.82rem;padding:4px 8px}
