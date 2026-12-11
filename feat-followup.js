@@ -86,6 +86,29 @@
     });
   }
 
+  /* ------------------------------ نص المتابعة ------------------------------ */
+  var _buildMsg = E.buildMessage;
+  E.buildMessage = function (kind, ctx) {
+    if (kind === 'followup') {
+      var st = (ctx && ctx.settings) || {};
+      var clinic = st.clinicName || 'العيادة';
+      var phoneRaw = st.clinicPhone || '';
+      var phone = phoneRaw ? '\u2066' + phoneRaw + '\u2069' : '';
+      var name = (ctx && ctx.patientName) || 'حضرتك';
+      var when = ctx && ctx.date ? fmt(ctx.date) : '';
+      var type = ctx && ctx.visitType ? ' (' + ctx.visitType + ')' : '';
+      var lines = [
+        'أهلاً ' + name + '،',
+        'بقالك فترة من زيارتك في ' + clinic + (when ? ' يوم ' + when : '') + type + '.',
+        'حابين نطمن عليك: لو في أي ألم أو محتاج مراجعة، كلمنا' +
+          (phone ? ' على ' + phone : '') + ' ونحجزلك موعد.',
+        '— ' + clinic
+      ];
+      return lines.join('\n');
+    }
+    return _buildMsg.apply(E, arguments);
+  };
+
   /* ------------------------------ الواجهة ------------------------------ */
   function badge(r) {
     if (r.overdueDays === 0) return '<span class="fu-badge fu-now">مستحقة النهاردة</span>';
