@@ -1,0 +1,24 @@
+  padding-bottom:env(safe-area-inset-bottom)}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;
+  text-decoration:none;color:var(--muted-2);font-size:.7rem;font-weight:600;position:relative;transition:color .15s ease}
+.tabbar a .ico{font-size:1.15rem;line-height:1}
+.tabbar a.active{color:var(--primary-ink)}
+.tabbar a.active::before{content:"";position:absolute;top:0;width:28px;height:3px;background:var(--primary);border-radius:0 0 3px 3px}
+
+.empty{text-align:center;color:var(--muted);padding:34px 16px;font-size:.86rem;background:var(--surface);
+  border:1px dashed var(--line);border-radius:var(--r-lg);line-height:1.8}
+.empty b{color:var(--primary-ink)}
+.skeleton{color:var(--muted);text-align:center;padding:26px;font-size:.84rem;background:var(--surface);
+  border-radius:var(--r-lg);border:1px solid var(--line-2);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.ok-big{font-size:2.2rem;color:var(--mint);text-align:center;font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fade-in{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:.55;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+@media (min-width:720px){
+  main{max-width:760px}
+  .appt{grid-template-columns:60px 1fr auto}
+  .appt-side{grid-column:auto;flex-direction:column;align-items:flex-end;border-top:0;padding-top:0;margin-top:0}
+  .tabbar{max-width:760px;margin:0 auto;border-radius:var(--r-lg) var(--r-lg) 0 0;border:1px solid var(--line)}
+}
