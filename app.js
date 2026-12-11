@@ -590,7 +590,15 @@
         render();
         if (App.afterRender) App.afterRender();
         document.body.classList.add('ready');
-        if (App.storeWiped) showWipedBanner();
+        if (App.storeWiped) {
+          showWipedBanner();
+          /* أي إعادة رسم بتمسح #app — فبنعيد البانر بعد كل render */
+          var prevAR = App.afterRender;
+          App.afterRender = function () {
+            if (prevAR) { try { prevAR.apply(App, arguments); } catch (e) {} }
+            showWipedBanner();
+          };
+        }
       })
       .catch(function (err) {
         var root = $('#app');
