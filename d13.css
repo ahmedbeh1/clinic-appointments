@@ -1,0 +1,62 @@
+/* =========================================================================
+   d13.css — شيب الرد على كارت الموعد + فلتر «ردّوا / مستني رد»
+   ========================================================================= */
+
+.reply-chip {
+  font: inherit;
+  font-size: .68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  border: 1px dashed var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.reply-chip:active { background: var(--surface-2); }
+.reply-chip.reply-on {
+  color: #0b7a5c;
+  background: var(--mint-soft);
+  border: 1px solid #c5ebdc;
+}
+.reply-chip .reply-time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: 3px;
+}
+
+.reply-filter {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 var(--sp-3);
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+.rf-chip {
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.rf-chip.rf-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.rf-n {
+  display: inline-block;
+  min-width: 16px;
+  margin-inline-start: 4px;
+  font-size: .68rem;
+  font-weight: 700;
+  opacity: .85;
+  font-variant-numeric: tabular-nums;
+}
