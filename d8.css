@@ -1,0 +1,115 @@
+/* =========================================================================
+   d8.css — شاشة تسجيل الدخول + شريحة المستخدم في الهيدر
+   ========================================================================= */
+
+html.locked { overflow: hidden; }
+html.locked main#app, html.locked .tabbar, html.locked #sheet, html.locked #toast { visibility: hidden; }
+
+.lock {
+  position: fixed; inset: 0; z-index: 900;
+  display: grid; place-items: center;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  background:
+    radial-gradient(120% 80% at 50% 0%, #14507f 0%, #0d3b66 45%, #08243d 100%);
+}
+.lock[hidden] { display: none; }
+
+.lock-card {
+  width: 100%; max-width: 384px;
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: 22px 20px 18px;
+  box-shadow: 0 24px 60px rgba(3, 15, 28, .45);
+}
+
+.lock-brand { display: flex; align-items: center; gap: 11px; margin-bottom: 20px; }
+.lock-mark {
+  width: 42px; height: 42px; border-radius: 13px; flex: none;
+  background: linear-gradient(180deg, var(--primary-600), var(--primary-700));
+  color: #fff; display: grid; place-items: center;
+  box-shadow: 0 6px 16px rgba(13, 59, 102, .28);
+}
+.lock-brand strong { display: block; font-size: 1.02rem; color: var(--ink); line-height: 1.2; }
+.lock-brand > div > span { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+.lock-h1 { font-size: 1.18rem; margin: 0 0 5px; color: var(--ink); }
+.lock-sub { font-size: .82rem; color: var(--muted); line-height: 1.65; margin: 0 0 18px; }
+
+.lock .field { margin-bottom: 13px; }
+.lock .field > span { display: block; font-size: .78rem; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+.lock input {
+  width: 100%; min-height: 46px;
+  padding: 11px 13px;
+  font-family: inherit; font-size: .95rem; color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  outline: none;
+}
+.lock input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(13, 59, 102, .12); }
+.lock input::placeholder { color: var(--muted-2); }
+#lockUser { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+#lockPass { direction: ltr; text-align: left; letter-spacing: .18em; }
+
+.lock-err {
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  font-size: .8rem; font-weight: 500; line-height: 1.5;
+  color: var(--red); background: var(--red-soft);
+  border: 1px solid #f6cfcb; border-radius: var(--r-sm);
+}
+.lock-err[hidden] { display: none; }
+
+.lock-btn { min-height: 48px; font-size: .95rem; margin-top: 4px; }
+.lock-btn[disabled] { opacity: .7; }
+
+.lock-note {
+  margin-top: 16px; padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+}
+.lock-note-head { font-size: .72rem; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+.lock-note-row {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 8px;
+  align-items: center; padding: 3px 0;
+  font-size: .78rem; color: var(--muted);
+}
+.lock-note-row bdi {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: .78rem; color: var(--ink-2);
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 2px 7px; direction: ltr;
+}
+
+.lock-fine {
+  margin: 11px 2px 0;
+  font-size: .7rem; line-height: 1.65; color: var(--muted-2);
+}
+
+@keyframes lock-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.lock.shake .lock-card { animation: lock-shake .32s ease; }
+
+/* --------------------------- شريحة المستخدم --------------------------- */
+.topbar .userbar { display: flex; align-items: center; gap: 7px; }
+.topbar .who-user {
+  display: flex; flex-direction: column; align-items: flex-end;
+  gap: 1px; line-height: 1.15; padding: 5px 10px;
+}
+.topbar .who-name { font-size: .72rem; font-weight: 600; }
+.topbar .who-role { font-size: .62rem; font-weight: 500; color: rgba(255, 255, 255, .72); }
+.topbar .lock-out {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  color: #fff; background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 10px; cursor: pointer;
+}
+.topbar .lock-out:active { background: rgba(255, 255, 255, .22); }
