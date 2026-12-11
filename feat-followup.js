@@ -63,17 +63,25 @@
       msgs.forEach(function (m) {
         if (m && (m.kind === 'followup' || m.kind === 'follow-up') && m.appointmentId) sentFor[m.appointmentId] = true;
       });
-      var rows = appts.map(function (a) {
+      /* صف واحد لكل مريض — بأقدم متابعة مستحقة، مش صف لكل زيارة */
+      var byPatient = {};
+      appts.forEach(function (a) {
         var due = addMonths(a.date, months);
-        var overdueDays = daysBetween(due, today);
+        var cur = byPatient[a.patientId];
+        if (!cur || due < cur.due) {
+          byPatient[a.patientId] = { appt: a, due: due, sent: !!sentFor[a.id] };
+        }
+      });
+      var rows = Object.keys(byPatient).map(function (pid) {
+        var r = byPatient[pid];
         return {
-          appt: a,
-          patient: patientById(a.patientId),
-          doctor: doctorById(a.doctorId),
-          typeName: visitTypeName(a.typeId),
-          due: due,
-          overdueDays: overdueDays,
-          sent: !!sentFor[a.id]
+          appt: r.appt,
+          patient: patientById(pid),
+          doctor: doctorById(r.appt.doctorId),
+          typeName: visitTypeName(r.appt.typeId),
+          due: r.due,
+          overdueDays: daysBetween(r.due, today),
+          sent: r.sent
         };
       }).filter(function (r) { return r.patient; });
 
@@ -228,15 +236,13 @@
     var m = App.pending.fu;
     if (!m) return;
     var ta = document.getElementById('fu-text');
-    App.store.addMessage({
+    App.logOpened({
       patientId: m.patient ? m.patient.id : m.appt.patientId,
       appointmentId: m.appt.id,
       kind: 'followup',
-      channel: 'whatsapp',
-      text: ta ? ta.value : m.text,
-      by: App.state.role
-    }).then(function () {
-      App.actions['sheet.close']();
+      text: ta ? ta.value : m.text
+    }).then(function (row) {
+      App.askSent(row);
       render();
     }).catch(function () {});
   };
