@@ -63,3 +63,18 @@
   opacity: .85;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---------- بانر فقدان البيانات (مش بديل للاسترجاع، بس تحذير واضح) ---------- */
+.wiped-banner {
+  margin: 0 0 var(--sp-3);
+  padding: 14px 16px;
+  border-radius: var(--r-card, 14px);
+  background: #fff6e5;
+  border: 1px solid #f0d9a8;
+  color: #6b4a12;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wiped-banner b { font-size: .95rem; }
+.wiped-banner small { font-size: .8rem; line-height: 1.6; opacity: .9; }
