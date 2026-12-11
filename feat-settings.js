@@ -53,7 +53,7 @@ App.views.settings=function(s){
  '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">البيانات على الجهاز ده بس.</p>'+
   '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>'+
   '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة<input id="backup-file" type="file" accept="application/json"></label></section>'+
- '<section class="card danger-zone"><h2 class="sec">إعادة ضبط</h2><button class="btn btn-danger btn-block" data-action="data.reset">مسح وإعادة بيانات التجربة</button></section>'+
+ (s.settings&&s.settings.seeded?'<section class="card danger-zone"><h2 class="sec">إعادة ضبط (وضع التجربة)</h2><button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button></section>':'')+
  '<p class="foot-note">نسخة تجريبية · البيانات محلية · مفيش سيرفر لسه</p>';
 };
 App.actions['settings.save2']=function(){
