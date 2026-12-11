@@ -31,7 +31,31 @@
 
   <script src="storage.js"></script>
   <script src="core.js"></script>
-  <script src="brand-fix.js"></script>
+  <script>
+    /* هوية العيادة + إصلاح دالة nowISO */
+    (function () {
+      var E = window.Eyada = window.Eyada || {};
+      if (!E.nowISO) E.nowISO = function () { return new Date().toISOString(); };
+      var BRAND = 'ستارز دنتال';
+      function applyBrand() {
+        var App = window.App;
+        if (!App || !App.store) return;
+        App.store.getSettings().then(function (s) {
+          s = s || {};
+          if (!s.clinicName || s.clinicName === 'عيادة تجريبية') {
+            return App.store.saveSettings({ clinicName: BRAND }).then(function () {
+              App.state.settings.clinicName = BRAND;
+              if (App.render) App.render();
+            });
+          }
+        });
+      }
+      window.addEventListener('DOMContentLoaded', function () {
+        setTimeout(applyBrand, 900);
+        setTimeout(applyBrand, 2600);
+      });
+    })();
+  </script>
   <script src="app.js"></script>
   <script src="views.js"></script>
 </body>
