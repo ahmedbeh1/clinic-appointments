@@ -128,9 +128,7 @@
       channel: 'whatsapp',
       text: text,
       by: App.state.role
-    }).then(function () {
-      App.toast('اتسجل إنك بعتّ التذكير');
-    });
+    }).catch(function () {});
   };
 
   /* ------------------------- زر التذكير على الكارت ------------------------- */
