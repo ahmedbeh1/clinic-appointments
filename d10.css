@@ -1,0 +1,67 @@
+/* =========================================================================
+   d10.css — بالِت بنفسجي طبي (بدل الكحلي) — نفس البنية والتباين
+   ========================================================================= */
+
+:root {
+  --primary: #5b3a96;
+  --primary-600: #6a48a8;
+  --primary-700: #472b78;
+  --primary-soft: #efeaf8;
+  --primary-ink: #4a2e7e;
+
+  /* درجات مشتقة تُستخدم في الحدود والخلفيات الخفيفة */
+  --primary-line: #d3c6ea;
+  --primary-tint: #f5f1fb;
+}
+
+/* الهيدر */
+.topbar {
+  background: linear-gradient(180deg, var(--primary) 0%, var(--primary-700) 100%);
+}
+
+/* الأزرار الأساسية */
+.btn-primary { background: var(--primary); box-shadow: 0 6px 16px rgba(91, 58, 150, .24); }
+.btn-primary:active { background: var(--primary-700); }
+
+/* الشيب المختار */
+.chip-active {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+  color: var(--primary-ink);
+  box-shadow: inset 0 0 0 1px var(--primary-line);
+}
+
+/* زر التذكير على الكارت */
+.mini.mini-rem {
+  color: var(--primary-ink);
+  border-color: var(--primary-line);
+  background: var(--primary-tint);
+}
+.mini.mini-rem:active { background: #ebe3f7; }
+
+/* شاشة التذكير */
+.rem-sum {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+}
+.rem-who { color: var(--primary-ink); }
+
+/* شاشة القفل */
+.lock {
+  background: radial-gradient(120% 80% at 50% 0%, #6a48a8 0%, #5b3a96 45%, #3a2166 100%);
+}
+.lock-mark {
+  background: linear-gradient(180deg, var(--primary-600), var(--primary-700));
+  box-shadow: 0 6px 16px rgba(91, 58, 150, .3);
+}
+.lock input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(91, 58, 150, .16);
+}
+.lock-note-row bdi { border-color: var(--primary-line); }
+
+/* أزرار الأيقونات والروابط الملوّنة */
+.icon-btn:focus-visible, .btn:focus-visible {
+  outline-color: var(--primary);
+}
+.seg-active { background: var(--primary); }
