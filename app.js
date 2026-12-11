@@ -589,6 +589,7 @@
 
   document.addEventListener('change', function (ev) {
     if (ev.target && (ev.target.id === 'f-date' || ev.target.id === 'f-doctor')) paintSlots();
+    if (ev.target && ev.target.id === 'backup-file' && App.actions['backup.import']) App.actions['backup.import'](ev.target);
   });
 
   window.addEventListener('hashchange', function () {
