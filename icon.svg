@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ستارز دنتال">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#14507f"/>
+      <stop offset="1" stop-color="#0a2e50"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M256 96l37.6 88.2 95.4 8.2-72.2 63 21.8 92.6L256 300.6l-82.6 47.4 21.8-92.6-72.2-63 95.4-8.2z" fill="#ffffff"/>
+</svg>
