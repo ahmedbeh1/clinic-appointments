@@ -1,14 +1,14 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v2';
+var VERSION = 'stars-v3';
 var SHELL = [
   './',
   './index.html',
   './styles.css',
   './d1.css', './d2.css', './d3.css', './d4.css', './d5.css', './d6.css',
-  './d8.css', './d9.css', './d10.css', './d11.css', './d12.css',
+  './d8.css', './d9.css', './d10.css', './d11.css', './d12.css', './d13.css',
   './storage.js', './core.js', './app.js', './views.js',
   './feat-book.js', './feat-settings.js',
-  './feat-msg.js', './feat-followup.js', './feat-review.js', './wa-fix.js',
+  './feat-msg.js', './feat-followup.js', './feat-review.js', './feat-reply.js', './wa-fix.js',
   './auth.js',
   './manifest.webmanifest',
   './icon.svg', './icon-maskable.svg', './mark-white.svg'
