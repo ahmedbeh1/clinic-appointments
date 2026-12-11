@@ -1,0 +1,569 @@
+/* =========================================================================
+   views.js — شاشات المرضى، ملف المريض، الإعدادات، والرسايل
+   ========================================================================= */
+
+(function (global) {
+  'use strict';
+  var E = global.Eyada;
+  var App = global.App;
+  var h = App.h;
+
+  function patById(id) {
+    return App.state.patients.filter(function (p) { return p.id === id; })[0];
+  }
+  function docById(id) {
+    return App.state.doctors.filter(function (d) { return d.id === id; })[0];
+  }
+
+  /* ------------------------------ قايمة المرضى ------------------------------ */
+  App.views.patients = function (s) {
+    return '' +
+      '<div class="page-head"><div class="page-title"><h1>المرضى</h1>' +
+        '<p class="sub">الرقم هو الهوية — العيلة كلها تحت نفس الرقم</p></div>' +
+        (E.roleCan(s.role, 'editPatients') ? '<button class="btn btn-primary" data-action="patient.new">+ مريض</button>' : '') +
+      '</div>' +
+      '<label class="field search"><span class="sr">بحث</span>' +
+        '<input id="patient-search" type="search" placeholder="دوّر بالاسم أو الرقم" value="' + h(s.query) + '"></label>' +
+      '<div id="patients-list" class="list"></div>';
+  };
+
+  global.paintPatients = function () {
+    var s = App.state;
+    var box = document.getElementById('patients-list');
+    if (!box) return;
+    var q = (s.query || '').trim();
+    var qDigits = E.toLatinDigits(q).replace(/\D/g, '');
+    var rows = s.patients.filter(function (p) {
+      if (!q) return true;
+      if (p.name.indexOf(q) >= 0) return true;
+      if (qDigits && (p.phoneKey || '').replace(/\D/g, '').indexOf(qDigits) >= 0) return true;
+      return false;
+    });
+
+    // تجميع العيلة: نفس الرقم = كارت واحد
+    var groups = {};
+    var order = [];
+    rows.forEach(function (p) {
+      var k = p.phoneKey || p.phone;
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(p);
+    });
+
+    if (!order.length) {
+      box.innerHTML = '<div class="empty">مفيش نتايج للبحث ده.</div>';
+      return;
+    }
+
+    box.innerHTML = order.map(function (k) {
+      var members = groups[k];
+      var first = members[0];
+      return '<article class="card patient-card">' +
+        '<div class="patient-head">' +
+          '<div><div class="appt-name">' + h(first.phone || 'بدون رقم') + '</div>' +
+          '<div class="appt-meta">' + members.length + ' فرد' + (members.length > 1 ? ' (عيلة)' : '') + '</div></div>' +
+          '<a class="mini" href="tel:' + h(E.phoneKey(first.phone)) + '">اتصال</a>' +
+        '</div>' +
+        members.map(function (p) {
+          return '<button class="row-link" data-action="patient.open" data-id="' + p.id + '">' +
+            '<span class="row-main"><b>' + h(p.name) + '</b>' +
+              (p.medicalAlert ? '<small class="bad">⚠ ' + h(p.medicalAlert) + '</small>' : '') + '</span>' +
+            '<span class="row-side">‹</span></button>';
+        }).join('') +
+      '</article>';
+    }).join('');
+  };
+
+  /* ------------------------------ ملف المريض ------------------------------ */
+  App.views.patient = function (s, params) {
+    return '<div id="patient-page" data-id="' + h(params[0] || '') + '"><div class="skeleton">لحظة…</div></div>';
+  };
+
+  global.paintPatient = function (id) {
+    var box = document.getElementById('patient-page');
+    if (!box || !id) return;
+    var s = App.state;
+    Promise.all([
+      App.store.getPatient(id),
+      App.store.listAppointments({ patientId: id }),
+      App.store.listMessages({ patientId: id }),
+      App.store.patientsByPhone('')
+    ]).then(function (res) {
+      var p = res[0];
+      if (!p) { box.innerHTML = '<div class="empty">المريض مش موجود.</div>'; return; }
+      var appts = res[1];
+      var msgs = res[2];
+      var family = s.patients.filter(function (x) { return x.phoneKey === p.phoneKey && x.id !== p.id; });
+      var lastMsg = msgs[0];
+      var upcoming = appts.filter(function (a) { return a.status !== 'done' && a.status !== 'cancelled'; });
+      var past = appts.filter(function (a) { return a.status === 'done' || a.status === 'cancelled'; });
+      var can = function (a) { return E.roleCan(s.role, a); };
+
+      box.innerHTML = '' +
+        '<div class="page-head">' +
+          '<div class="page-title"><h1>' + h(p.name) + '</h1>' +
+            '<p class="sub" dir="ltr">' + h(p.phone || 'بدون رقم') + '</p></div>' +
+          '<button class="icon-btn" data-action="back" aria-label="رجوع">‹</button>' +
+        '</div>' +
+        '<div class="quick-row">' +
+          '<a class="btn btn-ghost" href="tel:' + h(E.phoneKey(p.phone)) + '">اتصال</a>' +
+          (can('message') ? '<button class="btn btn-wa" data-action="msg.patient" data-id="' + p.id + '">واتساب</button>' : '') +
+          (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
+          (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
+        '</div>' +
+        (p.medicalAlert ? '<div class="alert-box">⚠ تنبيه طبي: ' + h(p.medicalAlert) + '</div>' : '') +
+        (p.notes ? '<div class="note-box">' + h(p.notes) + '</div>' : '') +
+        (family.length ? '<div class="family-inline">على نفس الرقم: ' +
+          family.map(function (f) {
+            return '<button class="chip" data-action="patient.open" data-id="' + f.id + '">' + h(f.name) + '</button>';
+          }).join('') + '</div>' : '') +
+        '<h2 class="sec">المواعيد الجاية</h2>' +
+        (upcoming.length ? upcoming.map(function (a) { return apptLine(a, true); }).join('') :
+          '<p class="hint">مفيش مواعيد جاية.</p>') +
+        '<h2 class="sec">مواعيد فاتت</h2>' +
+        (past.length ? past.map(function (a) { return apptLine(a, false); }).join('') :
+          '<p class="hint">مفيش مواعيد قديمة.</p>') +
+        '<h2 class="sec">سجل الرسايل</h2>' +
+        '<p class="hint">' + (lastMsg ? 'آخر رسالة: ' + h(E.relativeDayLabel(E.todayKey(new Date(lastMsg.sentAt)))) + ' — ' + h(kindLabel(lastMsg.kind)) : 'لسه مبعتنالهوش أي رسالة.') + '</p>' +
+        (msgs.length ? msgs.map(function (m) {
+          return '<div class="msg-row"><span class="msg-kind">' + h(kindLabel(m.kind)) + '</span>' +
+            '<span class="msg-text">' + h(m.text) + '</span>' +
+            '<span class="msg-time">' + h(E.relativeDayLabel(E.todayKey(new Date(m.sentAt)))) + '</span></div>';
+        }).join('') : '');
+    });
+  };
+
+  function kindLabel(kind) {
+    var k = E.MESSAGE_KINDS.filter(function (x) { return x.id === kind; })[0];
+    return k ? k.label : kind;
+  }
+
+  function apptLine(a, upcoming) {
+    var st = E.statusMeta(a.status);
+    var d = docById(a.doctorId) || {};
+    var vt = E.visitTypeById(App.state.settings.visitTypes, a.typeId);
+    return '<button class="row-link" data-action="appt.open" data-id="' + a.id + '">' +
+      '<span class="row-main"><b>' + h(E.relativeDayLabel(a.date)) + ' · ' + h(E.formatTimeAr(a.time)) + '</b>' +
+        '<small>' + h(vt.name) + ' · ' + h(d.name || '') + ' · ' + a.price + ' ج</small></span>' +
+      '<span class="badge ' + st.cls + '">' + h(st.label) + '</span></button>';
+  }
+
+  App.actions['back'] = function () { history.back(); };
+  App.actions['patient.open'] = function (el) { App.go('/patient/' + el.getAttribute('data-id')); };
+  App.actions['book.patient'] = function (el) { App.go('/book/' + el.getAttribute('data-id')); };
+
+  App.actions['patient.new'] = function () {
+    App.openSheet('مريض جديد',
+      '<label class="field"><span>الاسم</span><input id="np-name" type="text" placeholder="الاسم بالكامل"></label>' +
+      '<label class="field"><span>التليفون</span><input id="np-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx"></label>' +
+      '<label class="field"><span>تنبيه طبي</span><input id="np-alert" type="text" placeholder="اختياري"></label>' +
+      '<label class="field"><span>ملاحظات</span><input id="np-notes" type="text" placeholder="اختياري"></label>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="patient.create">حفظ</button>' });
+  };
+
+  App.actions['patient.create'] = function () {
+    var name = (document.getElementById('np-name') || {}).value || '';
+    var phone = (document.getElementById('np-phone') || {}).value || '';
+    var norm = E.normalizePhone(phone);
+    if (!name.trim()) { App.toast('اكتب الاسم', 'bad'); return; }
+    if (!norm.ok) { App.toast('رقم التليفون مش مظبوط', 'bad'); return; }
+    App.store.savePatient({
+      name: name.trim(), phone: norm.display, phoneKey: norm.e164,
+      medicalAlert: (document.getElementById('np-alert') || {}).value || '',
+      notes: (document.getElementById('np-notes') || {}).value || ''
+    }).then(function (p) {
+      return loadAndGo('/patient/' + p.id);
+    });
+  };
+
+  App.actions['patient.edit'] = function (el) {
+    var p = patById(el.getAttribute('data-id'));
+    if (!p) return;
+    App.openSheet('تعديل بيانات المريض',
+      '<label class="field"><span>الاسم</span><input id="ep-name" type="text" value="' + h(p.name) + '"></label>' +
+      '<label class="field"><span>التليفون</span><input id="ep-phone" type="tel" dir="ltr" value="' + h(p.phone) + '"></label>' +
+      '<label class="field"><span>تنبيه طبي</span><input id="ep-alert" type="text" value="' + h(p.medicalAlert || '') + '"></label>' +
+      '<label class="field"><span>ملاحظات</span><textarea id="ep-notes" rows="3">' + h(p.notes || '') + '</textarea></label>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="patient.save" data-id="' + p.id + '">حفظ</button>' });
+  };
+
+  App.actions['patient.save'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var p = patById(id);
+    if (!p) return;
+    var norm = E.normalizePhone((document.getElementById('ep-phone') || {}).value || '');
+    if (!norm.ok) { App.toast('رقم التليفون مش مظبوط', 'bad'); return; }
+    p.name = (document.getElementById('ep-name') || {}).value || p.name;
+    p.phone = norm.display;
+    p.phoneKey = norm.e164;
+    p.medicalAlert = (document.getElementById('ep-alert') || {}).value || '';
+    p.notes = (document.getElementById('ep-notes') || {}).value || '';
+    App.store.savePatient(p).then(function () {
+      App.closeSheet();
+      return loadAndGo('/patient/' + id, 'اتحفظ');
+    });
+  };
+
+  /* ------------------------------ الحالات ------------------------------ */
+  App.actions['status.set'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var status = el.getAttribute('data-status');
+    App.store.setAppointmentStatus(id, status, '').then(function () {
+      App.toast('اتغيّر لـ ' + E.statusMeta(status).label);
+      App.render();
+    });
+  };
+
+  App.actions['noshow.open'] = function (el) {
+    var id = el.getAttribute('data-id');
+    App.openSheet('سبب عدم الحضور',
+      '<div class="chips col">' + E.NO_SHOW_REASONS.map(function (r, i) {
+        return '<button class="chip" data-action="noshow.pick" data-id="' + id + '" data-reason="' + h(r) + '">' + h(r) + '</button>';
+      }).join('') + '</div>' +
+      '<label class="field"><span>أو اكتب سبب تاني</span><input id="ns-custom" type="text" placeholder="اختياري"></label>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="noshow.pick" data-id="' + id + '" data-reason="">حفظ بالسبب المكتوب</button>' });
+  };
+
+  App.actions['noshow.pick'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var reason = el.getAttribute('data-reason') || (document.getElementById('ns-custom') || {}).value || 'مش محدد';
+    App.store.setAppointmentStatus(id, 'no_show', reason).then(function () {
+      App.closeSheet();
+      App.toast('اتسجل إنه مجاش: ' + reason);
+      App.render();
+    });
+  };
+
+  /* ------------------------------ تفاصيل الموعد ------------------------------ */
+  App.actions['appt.open'] = function (el) {
+    var id = el.getAttribute('data-id');
+    App.store.getAppointment(id).then(function (a) {
+      if (!a) return;
+      var p = patById(a.patientId) || {};
+      var d = docById(a.doctorId) || {};
+      var vt = E.visitTypeById(App.state.settings.visitTypes, a.typeId);
+      var st = E.statusMeta(a.status);
+      var can = function (x) { return E.roleCan(App.state.role, x); };
+      var log = (a.statusLog || []).map(function (l) {
+        return '<div class="log-row"><span>' + h(E.statusMeta(l.status).label) + '</span>' +
+          '<small>' + h(new Date(l.at).toLocaleString('ar-EG')) + (l.reason ? ' — ' + h(l.reason) : '') + '</small></div>';
+      }).join('');
+      App.openSheet('تفاصيل الموعد',
+        '<div class="detail">' +
+          '<div class="detail-row"><span>المريض</span><b>' + h(p.name || '—') + '</b></div>' +
+          '<div class="detail-row"><span>التليفون</span><b dir="ltr">' + h(p.phone || '—') + '</b></div>' +
+          '<div class="detail-row"><span>الدكتور</span><b>' + h(d.name || '—') + '</b></div>' +
+          '<div class="detail-row"><span>الميعاد</span><b>' + h(E.formatDateAr(a.date, { withYear: true })) + ' · ' + h(E.formatTimeAr(a.time)) + '</b></div>' +
+          '<div class="detail-row"><span>الزيارة</span><b>' + h(vt.name) + ' · ' + a.durationMin + 'د · ' + a.price + ' ج</b></div>' +
+          '<div class="detail-row"><span>الحالة</span><b class="badge ' + st.cls + '">' + h(st.label) + '</b></div>' +
+          (a.note ? '<div class="detail-row"><span>ملاحظة</span><b>' + h(a.note) + '</b></div>' : '') +
+        '</div>' +
+        '<h3 class="sec">تغيير الحالة</h3>' +
+        '<div class="chips">' + E.STATUSES.map(function (x) {
+          if (x.id === 'no_show') {
+            return '<button class="chip" data-action="noshow.open" data-id="' + a.id + '">مجاش</button>';
+          }
+          return '<button class="chip ' + (a.status === x.id ? 'chip-active' : '') + '" data-action="appt.status" data-id="' + a.id + '" data-status="' + x.id + '">' + h(x.label) + '</button>';
+        }).join('') + '</div>' +
+        '<h3 class="sec">سجل الحالة</h3><div class="log">' + log + '</div>',
+        { footer:
+          '<button class="btn btn-wa btn-block" data-action="msg.open" data-id="' + a.id + '">رسالة واتساب</button>' +
+          (can('delete') ? '<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="' + a.id + '">حذف الموعد</button>' : '')
+        });
+    });
+  };
+
+  App.actions['appt.status'] = function (el) {
+    App.store.setAppointmentStatus(el.getAttribute('data-id'), el.getAttribute('data-status'), '').then(function () {
+      App.closeSheet();
+      App.toast('اتحدّث');
+      App.render();
+    });
+  };
+
+  App.actions['appt.delete'] = function (el) {
+    if (!confirm('متأكد من حذف الموعد؟')) return;
+    App.store.deleteAppointment(el.getAttribute('data-id')).then(function () {
+      App.closeSheet();
+      App.toast('اتحذف');
+      App.render();
+    });
+  };
+
+  /* ------------------------------ الرسايل ------------------------------ */
+  App.actions['msg.open'] = function (el) {
+    openMsgSheet({ appointmentId: el.getAttribute('data-id') });
+  };
+  App.actions['msg.patient'] = function (el) {
+    openMsgSheet({ patientId: el.getAttribute('data-id') });
+  };
+
+  function openMsgSheet(ctx) {
+    var s = App.state;
+    var apptPromise = ctx.appointmentId ? App.store.getAppointment(ctx.appointmentId) : Promise.resolve(null);
+    apptPromise.then(function (appt) {
+      var patientId = appt ? appt.patientId : ctx.patientId;
+      return App.store.getPatient(patientId).then(function (p) {
+        var doc = appt ? docById(appt.doctorId) : null;
+        var vt = appt ? E.visitTypeById(s.settings.visitTypes, appt.typeId) : null;
+        var base = {
+          settings: s.settings, patientName: p.name, doctorName: doc ? doc.name : '',
+          date: appt ? appt.date : s.date, time: appt ? appt.time : '',
+          visitType: vt ? vt.name : ''
+        };
+        var defaultKind = appt ? (appt.date === E.todayKey() ? 'reminder' : 'confirm') : 'followup';
+        App.pending.msg = { patientId: p.id, appointmentId: appt ? appt.id : '', phone: p.phone, base: base, kind: defaultKind };
+
+        App.openSheet('رسالة لـ ' + p.name,
+          '<div class="chips" id="msg-kinds">' + E.MESSAGE_KINDS.map(function (k) {
+            return '<button class="chip ' + (k.id === defaultKind ? 'chip-active' : '') + '" data-action="msg.kind" data-kind="' + k.id + '">' + h(k.label) + '</button>';
+          }).join('') + '</div>' +
+          '<label class="field"><span>نص الرسالة (تقدر تعدله)</span>' +
+            '<textarea id="msg-text" rows="5">' + h(E.buildMessage(defaultKind, base)) + '</textarea></label>' +
+          '<p class="hint">الرسالة بتتفتح في واتساب على رقم المريض، وبنسجل إننا بعتناها في سجله.</p>',
+          { footer:
+            '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="' + h(E.waLink(p.phone, E.buildMessage(defaultKind, base))) + '" ' +
+              'id="msg-wa-link" data-action="msg.sent">افتح واتساب وابعت</a>' +
+            '<button class="btn btn-ghost btn-block" data-action="msg.copy">انسخ النص</button>'
+          });
+      });
+    });
+  }
+
+  App.actions['msg.kind'] = function (el) {
+    var kind = el.getAttribute('data-kind');
+    var m = App.pending.msg;
+    if (!m) return;
+    m.kind = kind;
+    App.$$('#msg-kinds .chip').forEach(function (c) { c.classList.toggle('chip-active', c === el); });
+    var text = E.buildMessage(kind, m.base);
+    document.getElementById('msg-text').value = text;
+    var link = document.getElementById('msg-wa-link');
+    if (link) link.setAttribute('href', E.waLink(m.phone, text));
+  };
+
+  App.actions['msg.copy'] = function () {
+    var text = (document.getElementById('msg-text') || {}).value || '';
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { App.toast('اتنسخ'); });
+    else App.toast('انسخ النص يدوي');
+  };
+
+  App.actions['msg.sent'] = function (el) {
+    var m = App.pending.msg;
+    var text = (document.getElementById('msg-text') || {}).value || '';
+    var patientId = el.getAttribute('data-patient') || (m ? m.patientId : '');
+    var apptId = el.getAttribute('data-appt') || (m ? m.appointmentId : '');
+    var kind = el.getAttribute('data-kind') || (m ? m.kind : 'confirm');
+    if (el.getAttribute('data-text')) text = el.getAttribute('data-text');
+    if (!patientId) return;
+    App.store.addMessage({
+      patientId: patientId, appointmentId: apptId || '', kind: kind,
+      channel: 'whatsapp', text: text, by: App.state.role
+    }).then(function () {
+      App.toast('اتسجلت في سجل المريض');
+      if (m) App.closeSheet();
+      setTimeout(function () { App.render(); }, 400);
+    });
+  };
+
+  /* ------------------------------ الإعدادات ------------------------------ */
+  App.views.settings = function (s) {
+    var roles = ['reception', 'doctor'];
+    return '' +
+      '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1>' +
+        '<p class="sub">نسخة أولى — البيانات على الجهاز بس</p></div></div>' +
+      '<section class="card">' +
+        '<h2 class="sec">الدور على الجهاز ده</h2>' +
+        '<div class="segmented">' + roles.map(function (r) {
+          return '<button class="seg ' + (s.role === r ? 'seg-active' : '') + '" data-action="role.set" data-role="' + r + '">' +
+            h(E.ROLES[r].label) + '</button>';
+        }).join('') + '</div>' +
+        '<p class="hint">الاستقبال بيحجز ويبعت رسايل. الدكتور بيشوف اليوم ويغيّر حالة الموعد بس.</p>' +
+      '</section>' +
+      '<section class="card">' +
+        '<h2 class="sec">بيانات العيادة</h2>' +
+        '<label class="field"><span>اسم العيادة (اللي بيظهر في الرسالة)</span>' +
+          '<input id="set-clinic" type="text" value="' + h(s.settings.clinicName || '') + '" placeholder="اسم العيادة"></label>' +
+        '<label class="field"><span>رقم واتساب العيادة</span>' +
+          '<input id="set-phone" type="tel" dir="ltr" value="' + h(s.settings.clinicPhone || '') + '" placeholder="01xxxxxxxxx"></label>' +
+        '<div class="field-row">' +
+          '<label class="field"><span>بداية العمل</span><input id="set-start" type="time" value="' + h(s.settings.workStart || '16:00') + '"></label>' +
+          '<label class="field"><span>نهاية العمل</span><input id="set-end" type="time" value="' + h(s.settings.workEnd || '22:00') + '"></label>' +
+        '</div>' +
+        '<label class="field"><span>مدة الفاصل بين المواعيد (دقيقة)</span>' +
+          '<input id="set-step" type="number" min="5" step="5" value="' + (s.settings.slotStep || 30) + '"></label>' +
+        '<button class="btn btn-primary btn-block" data-action="settings.save">حفظ الإعدادات</button>' +
+      '</section>' +
+      '<section class="card">' +
+        '<h2 class="sec">الدكاترة</h2>' +
+        '<div id="doctor-list"></div>' +
+        '<div class="field-row">' +
+          '<input id="doc-name" type="text" placeholder="اسم الدكتور">' +
+          '<button class="btn btn-ghost" data-action="doctor.add">إضافة</button>' +
+        '</div>' +
+      '</section>' +
+      '<section class="card">' +
+        '<h2 class="sec">أنواع الزيارات (المدة والسعر)</h2>' +
+        '<div id="type-list"></div>' +
+        '<div class="field-row three">' +
+          '<input id="type-name" type="text" placeholder="نوع الزيارة">' +
+          '<input id="type-min" type="number" placeholder="دقيقة">' +
+          '<input id="type-price" type="number" placeholder="جنيه">' +
+        '</div>' +
+        '<button class="btn btn-ghost btn-block" data-action="type.add">إضافة نوع</button>' +
+      '</section>' +
+      '<section class="card">' +
+        '<h2 class="sec">نسخة احتياطية</h2>' +
+        '<p class="hint">البيانات محفوظة على الجهاز ده بس. خد نسخة قبل ما تغيّر الموبايل.</p>' +
+        '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>' +
+        '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة' +
+          '<input id="backup-file" type="file" accept="application/json" data-action="backup.import"></label>' +
+      '</section>' +
+      '<section class="card danger-zone">' +
+        '<h2 class="sec">إعادة ضبط</h2>' +
+        '<p class="hint">بيمسح كل حاجة ويرجّع بيانات التجربة.</p>' +
+        '<button class="btn btn-danger btn-block" data-action="data.reset">مسح وإعادة التجربة</button>' +
+      '</section>' +
+      '<p class="foot-note">نسخة أولى للتجربة · البيانات تجريبية · مفيش سيرفر لسه</p>';
+  };
+
+  global.paintSettings = function () {
+    var s = App.state;
+    var dbox = document.getElementById('doctor-list');
+    if (dbox) {
+      dbox.innerHTML = s.doctors.map(function (d) {
+        return '<div class="edit-row"><input type="text" value="' + h(d.name) + '" data-doctor-name="' + d.id + '">' +
+          '<input type="text" value="' + h(d.title || '') + '" placeholder="تخصص" data-doctor-title="' + d.id + '">' +
+          '<button class="mini" data-action="doctor.save" data-id="' + d.id + '">حفظ</button></div>';
+      }).join('') || '<p class="hint">مفيش دكاترة.</p>';
+    }
+    var tbox = document.getElementById('type-list');
+    if (tbox) {
+      var types = s.settings.visitTypes && s.settings.visitTypes.length ? s.settings.visitTypes : E.DEFAULT_VISIT_TYPES;
+      tbox.innerHTML = types.map(function (t) {
+        return '<div class="edit-row"><input type="text" value="' + h(t.name) + '" data-type-name="' + t.id + '">' +
+          '<input type="number" value="' + t.minutes + '" data-type-min="' + t.id + '">' +
+          '<input type="number" value="' + t.price + '" data-type-price="' + t.id + '">' +
+          '<button class="mini" data-action="type.save" data-id="' + t.id + '">حفظ</button></div>';
+      }).join('');
+    }
+  };
+
+  App.actions['settings.save'] = function () {
+    var phone = (document.getElementById('set-phone') || {}).value || '';
+    var norm = E.normalizePhone(phone);
+    App.store.saveSettings({
+      clinicName: (document.getElementById('set-clinic') || {}).value || 'العيادة',
+      clinicPhone: norm.ok ? norm.display : phone,
+      workStart: (document.getElementById('set-start') || {}).value || '16:00',
+      workEnd: (document.getElementById('set-end') || {}).value || '22:00',
+      slotStep: Number((document.getElementById('set-step') || {}).value) || 30
+    }).then(function () { return loadAndGo('/settings', 'اتحفظ'); });
+  };
+
+  App.actions['doctor.add'] = function () {
+    var name = (document.getElementById('doc-name') || {}).value || '';
+    if (!name.trim()) { App.toast('اكتب اسم الدكتور', 'bad'); return; }
+    App.store.saveDoctor({ name: name.trim(), title: '', active: true, color: '#0e7490' })
+      .then(function () { return loadAndGo('/settings', 'اتضاف'); });
+  };
+
+  App.actions['doctor.save'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var d = docById(id);
+    if (!d) return;
+    d.name = document.querySelector('[data-doctor-name="' + id + '"]').value || d.name;
+    d.title = document.querySelector('[data-doctor-title="' + id + '"]').value || '';
+    App.store.saveDoctor(d).then(function () { return loadAndGo('/settings', 'اتحفظ'); });
+  };
+
+  App.actions['type.save'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var types = (App.state.settings.visitTypes || E.DEFAULT_VISIT_TYPES).slice();
+    var t = types.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    t.name = document.querySelector('[data-type-name="' + id + '"]').value || t.name;
+    t.minutes = Number(document.querySelector('[data-type-min="' + id + '"]').value) || t.minutes;
+    t.price = Number(document.querySelector('[data-type-price="' + id + '"]').value) || t.price;
+    App.store.saveSettings({ visitTypes: types }).then(function () { return loadAndGo('/settings', 'اتحفظ'); });
+  };
+
+  App.actions['type.add'] = function () {
+    var name = (document.getElementById('type-name') || {}).value || '';
+    if (!name.trim()) { App.toast('اكتب اسم النوع', 'bad'); return; }
+    var types = (App.state.settings.visitTypes || E.DEFAULT_VISIT_TYPES).slice();
+    types.push({
+      id: 'vt_' + Date.now().toString(36),
+      name: name.trim(),
+      minutes: Number((document.getElementById('type-min') || {}).value) || 30,
+      price: Number((document.getElementById('type-price') || {}).value) || 0
+    });
+    App.store.saveSettings({ visitTypes: types }).then(function () { return loadAndGo('/settings', 'اتضاف'); });
+  };
+
+  App.actions['backup.export'] = function () {
+    App.store.exportAll().then(function (data) {
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'eyada-backup-' + E.todayKey() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      App.toast('النسخة نزلت');
+    });
+  };
+
+  App.actions['backup.import'] = function (el) {
+    var file = el.files && el.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        App.store.importAll(data).then(function () {
+          return loadAndGo('/settings', 'اترجعت النسخة');
+        }).catch(function (e) { App.toast(e.message || 'ملف غلط', 'bad'); });
+      } catch (e) { App.toast('الملف مش JSON صح', 'bad'); }
+    };
+    reader.readAsText(file);
+  };
+
+  App.actions['data.reset'] = function () {
+    if (!confirm('هيتمسح كل حاجة ويرجع بيانات التجربة. متأكد؟')) return;
+    var jobs = [];
+    App.state.patients.forEach(function (p) { jobs.push(App.store.deletePatient(p.id)); });
+    App.state.doctors.forEach(function (d) { jobs.push(App.store.deleteDoctor(d.id)); });
+    App.store.listAppointments({}).then(function (appts) {
+      appts.forEach(function (a) { jobs.push(App.store.deleteAppointment(a.id)); });
+      return Promise.all(jobs);
+    }).then(function () {
+      return App.store.saveSettings({ seeded: false });
+    }).then(function () {
+      App.toast('اتمسح — أعد تحميل الصفحة');
+      setTimeout(function () { location.reload(); }, 800);
+    });
+  };
+
+  /* ------------------------------ أدوات ------------------------------ */
+  function loadAndGo(hash, msg) {
+    return loadAll().then(function () {
+      App.go(hash);
+      if (msg) App.toast(msg);
+      setTimeout(function () { App.render(); }, 0);
+    });
+  }
+
+  function loadAll() {
+    var s = App.state;
+    return Promise.all([
+      App.store.getSettings(), App.store.listDoctors(), App.store.listPatients()
+    ]).then(function (res) {
+      s.settings = res[0] || {};
+      s.doctors = res[1] || [];
+      s.patients = res[2] || [];
+      s.role = s.settings.role || s.role;
+    });
+  }
+})(window);
