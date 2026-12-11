@@ -1,0 +1,48 @@
+{
+  "name": "ستارز دنتال — مواعيد العيادة",
+  "short_name": "ستارز دنتال",
+  "description": "حجز ومتابعة مواعيد عيادة ستارز دنتال",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#f4f6fa",
+  "theme_color": "#0d3b66",
+  "categories": [
+    "medical",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "مواعيد النهاردة",
+      "short_name": "النهاردة",
+      "url": "./index.html#/today"
+    },
+    {
+      "name": "حجز جديد",
+      "short_name": "حجز",
+      "url": "./index.html#/book"
+    }
+  ]
+}
