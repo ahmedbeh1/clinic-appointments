@@ -91,7 +91,23 @@
           }
         });
       }
+      function ensureHours() {
+        var App = window.App;
+        if (!App || !App.store) return;
+        App.store.getSettings().then(function (s) {
+          if (s && s.hours) return;
+          var hrs = {};
+          for (var d = 0; d < 7; d++) hrs[d] = { on: true, from: '16:00', to: '22:00', breakFrom: '', breakTo: '' };
+          return App.store.saveSettings({ hours: hrs }).then(function () {
+            App.state.settings.hours = hrs;
+            if (App.render) App.render();
+            if (App.afterRender) App.afterRender();
+          });
+        });
+      }
+
       window.addEventListener('DOMContentLoaded', function () {
+        setTimeout(ensureHours, 1200);
         setTimeout(applyBrand, 900);
         setTimeout(applyBrand, 2600);
         setTimeout(fixStoredPhones, 1600);
