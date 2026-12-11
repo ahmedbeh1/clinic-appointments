@@ -64,7 +64,10 @@ function bs(){App.pending.book=App.pending.book||{};var b=App.pending.book;
  if(!b.typeId)b.typeId=types(App.state)[0]?types(App.state)[0].id:'';
  if(!b.date)b.date=App.state.date||E.todayKey();return b;}
 /* ---------- شاشة الحجز ---------- */
+var bookOpen=false; /* جلسة حجز مفتوحة — أي خروج منها بيمسح الحالة المعلقة */
 App.views.book=function(s,params){
+ if(!bookOpen){App.pending.book={};}
+ bookOpen=true;
  var b=bs(),pre=params&&params[0]?s.patients.filter(function(p){return p.id===params[0];})[0]:null;
  if(pre&&!b.patientId)b.patientId=pre.id;
  var docs=s.doctors.length?s.doctors:[{id:'',name:'مفيش دكاترة مسجلين'}],tps=types(s),today=E.todayKey();
@@ -170,13 +173,16 @@ App.actions['book.submit']=function(el,ev){
  if(!v.name.trim()){App.toast('اكتب اسم المريض','bad');return;}
  if(!v.time){App.toast('اختار وقت من الجريد','bad');return;}
  if(!v.doctorId){App.toast('مفيش دكتور مسجل','bad');return;}
- var vt=E.visitTypeById(s.settings.visitTypes,v.typeId),key=E.phoneKey(v.phone);
- var pp=b.patientId?App.store.getPatient(b.patientId).then(function(p){if(!p)return null;p.medicalAlert=v.alert;return App.store.savePatient(p);}):Promise.resolve(null);
- pp.then(function(pk){if(pk)return pk;
+ var vt=E.visitTypeById(s.settings.visitTypes,v.typeId),key=E.phoneKey(v.phone),alert=v.alert.trim();
+ /* المريض المختار من الشاشة بيتاخد بس لو الفورم لسه على نفس الرقم والاسم */
+ var chosen=b.patientId?App.store.getPatient(b.patientId):Promise.resolve(null);
+ chosen.then(function(p){
+  if(p&&(E.phoneKey(p.phone)!==key||(p.name||'').trim()!==v.name.trim()))p=null;
+  if(p)return keepAlert(p,alert);
   return App.store.patientsByPhone(key).then(function(rows){
-   var m=rows.filter(function(p){return p.name.trim()===v.name.trim();})[0];
-   if(m){m.medicalAlert=v.alert;return App.store.savePatient(m);}
-   return App.store.savePatient({name:v.name.trim(),phone:n.display,phoneKey:key,medicalAlert:v.alert,notes:''});});
+   var m=rows.filter(function(x){return (x.name||'').trim()===v.name.trim();})[0];
+   if(m)return keepAlert(m,alert);
+   return App.store.savePatient({name:v.name.trim(),phone:n.display,phoneKey:key,medicalAlert:alert,notes:''});});
  }).then(function(patient){
   return App.store.listAppointments({date:v.date,doctorId:v.doctorId}).then(function(ap){
    var clash=ap.filter(function(a){return a.status!=='cancelled';}).some(function(a){
@@ -230,7 +236,8 @@ App.actions['appt.open']=function(el){
    '<h3 class="sec">الدفع</h3><button class="btn btn-ghost btn-block" data-action="appt.paid" data-id="'+a.id+'">'+
     (a.paid?'إلغاء التحصيل':'تسجيل تحصيل '+a.price+' ج')+'</button>'+
    '<h3 class="sec">سجل الحالة</h3><div class="log">'+log+'</div>',
-   {footer:'<button class="btn btn-ghost btn-block" data-action="msg.open" data-id="'+a.id+'">رسالة واتساب</button>'});
+   {footer:'<button class="btn btn-ghost btn-block" data-action="msg.open" data-id="'+a.id+'">رسالة واتساب</button>'+
+    (E.roleCan(App.state.role,'delete')?'<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="'+a.id+'">حذف الموعد</button>':'')});
  });
 };
 App.actions['appt.cancel']=function(el){var id=el.getAttribute('data-id');
@@ -276,4 +283,13 @@ document.addEventListener('input',function(e){if(e.target&&e.target.id==='f-phon
 document.addEventListener('change',function(e){if(!e.target)return;
  if(e.target.id==='f-doctor')paintGrid();
  if(e.target.id==='f-date'){bs().date=e.target.value;paintGrid();}});
+/* تنبيه طبي متكتبش فاضية فوق تنبيه موجود */
+function keepAlert(p,alert){
+ if(alert||!p.medicalAlert){p.medicalAlert=alert;}
+ return App.store.savePatient(p);
+}
+/* أي خروج من شاشة الحجز بيمسح الحالة المعلقة (المريض/الوقت/الواك إن) */
+window.addEventListener('hashchange',function(){
+ if((location.hash||'').indexOf('#/book')!==0){bookOpen=false;App.pending.book={};}
+});
 })(window);
