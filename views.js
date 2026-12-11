@@ -109,6 +109,7 @@
           (can('message') ? '<button class="btn btn-wa" data-action="msg.patient" data-id="' + p.id + '">واتساب</button>' : '') +
           (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
           (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
+          (can('delete') ? '<button class="btn btn-ghost btn-danger-text" data-action="patient.delete" data-id="' + p.id + '">حذف</button>' : '') +
         '</div>' +
         (p.medicalAlert ? '<div class="alert-box">⚠ تنبيه طبي: ' + h(p.medicalAlert) + '</div>' : '') +
         (p.notes ? '<div class="note-box">' + h(p.notes) + '</div>' : '') +
@@ -281,12 +282,43 @@
   };
 
   App.actions['appt.delete'] = function (el) {
-    if (!confirm('متأكد من حذف الموعد؟')) return;
-    App.store.deleteAppointment(el.getAttribute('data-id')).then(function () {
+    var id = el.getAttribute('data-id');
+    if (!confirm('حذف الموعد نهائي؟ الرسايل المسجلة عليه هتفضل في سجل المريض.')) return;
+    App.store.deleteAppointment(id).then(function () {
       App.closeSheet();
-      App.toast('اتحذف');
+      App.toast('الموعد اتحذف');
+      return loadAll();
+    }).then(function () {
       App.render();
-    });
+      if (App.afterRender) App.afterRender();
+    }).catch(function () { App.toast('مش عارف أحذف', 'bad'); });
+  };
+
+  App.actions['patient.delete'] = function (el) {
+    var id = el.getAttribute('data-id');
+    App.store.getPatient(id).then(function (p) {
+      if (!p) return;
+      return App.store.listAppointments({ patientId: id }).then(function (appts) {
+        var n = appts.length;
+        if (!confirm('حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. مش ممكن نرجّعهم.')) return;
+        var jobs = appts.map(function (a) { return App.store.deleteAppointment(a.id); });
+        return App.store.listMessages({ patientId: id }).then(function (msgs) {
+          (msgs || []).forEach(function (m) {
+            if (App.store.deleteMessage) jobs.push(App.store.deleteMessage(m.id));
+          });
+          return Promise.all(jobs);
+        }).then(function () {
+          return App.store.deletePatient(id);
+        }).then(function () {
+          App.toast('المريض اتحذف');
+          return loadAll();
+        }).then(function () {
+          App.go('/patients');
+          App.render();
+          if (App.afterRender) App.afterRender();
+        });
+      });
+    }).catch(function () { App.toast('مش عارف أحذف المريض', 'bad'); });
   };
 
   /* ------------------------------ الرسايل ------------------------------ */
@@ -416,7 +448,7 @@
         '<p class="hint">البيانات محفوظة على الجهاز ده بس. خد نسخة قبل ما تغيّر الموبايل.</p>' +
         '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>' +
         '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة' +
-          '<input id="backup-file" type="file" accept="application/json" data-action="backup.import"></label>' +
+          '<input id="backup-file" type="file" accept="application/json"></label>' +
       '</section>' +
       '<section class="card danger-zone">' +
         '<h2 class="sec">إعادة ضبط</h2>' +
@@ -522,8 +554,11 @@
     reader.onload = function () {
       try {
         var data = JSON.parse(reader.result);
-        App.store.importAll(data).then(function () {
-          return loadAndGo('/settings', 'اترجعت النسخة');
+        App.store.importAll(data).then(function (c) {
+          el.value = '';
+          var msg = 'اترجعت النسخة: ' + (c.patients || 0) + ' مريض · ' + (c.doctors || 0) +
+            ' دكتور · ' + (c.appointments || 0) + ' موعد · ' + (c.messages || 0) + ' رسالة';
+          return loadAndGo('/settings', msg);
         }).catch(function (e) { App.toast(e.message || 'ملف غلط', 'bad'); });
       } catch (e) { App.toast('الملف مش JSON صح', 'bad'); }
     };
