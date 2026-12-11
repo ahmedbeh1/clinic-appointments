@@ -13,10 +13,11 @@
   -webkit-mask-position: center; mask-position: center;
   -webkit-mask-size: contain; mask-size: contain;
   content: "";
-  margin-inline-end: 5px;
+  margin-inline-end: 0;
   vertical-align: -2px;
 }
 .mini.mini-rem {
+  padding-inline: 10px;
   color: var(--primary);
   border-color: #cfdcec;
   background: #eef4fb;
