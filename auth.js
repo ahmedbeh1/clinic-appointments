@@ -101,7 +101,7 @@
           '<span class="lock-mark" aria-hidden="true">' +
             '<img src="mark-white.svg" alt="" width="28" height="28">' +
           '</span>' +
-          '<div><strong>ستارز دنتال</strong><span>مواعيد العيادة</span></div>' +
+          '<div><strong>عيادة د. صلاح الجمال</strong><span>مواعيد العيادة</span></div>' +
         '</div>' +
         '<h1 class="lock-h1">تسجيل الدخول</h1>' +
         '<p class="lock-sub">ادخل بحسابك عشان تشوف مواعيد العيادة وبيانات المرضى.</p>' +
