@@ -3,6 +3,9 @@
    ========================================================================= */
 
 .reply-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
   font: inherit;
   font-size: .68rem;
   font-weight: 700;
