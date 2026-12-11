@@ -78,3 +78,26 @@
 }
 .wiped-banner b { font-size: .95rem; }
 .wiped-banner small { font-size: .8rem; line-height: 1.6; opacity: .9; }
+
+/* ---------- سجل الرسايل: اتفتحت / اتبعتت ---------- */
+.msg-state {
+  font-size: .66rem;
+  font-weight: 700;
+  color: #8a6d1f;
+  background: #fdf3d7;
+  border-radius: var(--r-pill);
+  padding: 1px 6px;
+  margin-inline-start: 4px;
+}
+.sent-check { display: flex; flex-direction: column; gap: 8px; }
+.sent-check b { font-size: .9rem; }
+.sent-check small { font-size: .76rem; line-height: 1.6; color: var(--muted); }
+.rv-flag {
+  font-size: .66rem;
+  font-weight: 700;
+  color: #8a2b2b;
+  background: #fde8e8;
+  border-radius: var(--r-pill);
+  padding: 1px 7px;
+  margin-inline-start: 6px;
+}
