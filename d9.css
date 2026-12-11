@@ -47,3 +47,14 @@
   font-size: .86rem;
 }
 .rem-hint { margin-top: -4px; }
+
+/* صف الأزرار يفضل سطر واحد على الموبايل */
+.appt-actions { gap: 4px; }
+.appt-actions .mini {
+  padding-inline: 8px;
+  padding-block: 6px;
+  font-size: .78rem;
+  gap: 4px;
+}
+.appt-actions .mini::before { width: 14px; height: 14px; margin-inline-end: 3px; }
+.mini.mini-rem { padding-inline: 9px; }
