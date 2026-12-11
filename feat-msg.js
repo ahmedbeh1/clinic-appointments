@@ -15,7 +15,9 @@
     if (kind === 'reminder' || kind === 'confirm') {
       var s = (ctx && ctx.settings) || {};
       var clinic = s.clinicName || 'العيادة';
-      var phone = s.clinicPhone || '';
+      var phoneRaw = s.clinicPhone || '';
+      // عزل الرقم عشان ميتقلبش في العرض العربي
+      var phone = phoneRaw ? '\u2066' + phoneRaw + '\u2069' : '';
       var addr = s.clinicAddress || '';
       var name = (ctx && ctx.patientName) || 'حضرتك';
       var when = [ctx && ctx.date ? E.relativeDayLabel(ctx.date) : '',
