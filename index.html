@@ -46,6 +46,7 @@
             return App.store.saveSettings({ clinicName: BRAND }).then(function () {
               App.state.settings.clinicName = BRAND;
               if (App.render) App.render();
+              if (App.afterRender) App.afterRender();
             });
           }
         });
