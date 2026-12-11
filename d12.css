@@ -1,0 +1,102 @@
+/* =========================================================================
+   d12.css — تقييم الزيارة + قسم التقييمات
+   ========================================================================= */
+
+/* زر التقييم على الكارت (أيقونة نجمة) */
+.mini[data-action="fb.open"]::before {
+  display: inline-block;
+  width: 14px; height: 14px;
+  background-color: currentColor;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center; mask-position: center;
+  -webkit-mask-size: contain; mask-size: contain;
+  content: "";
+  margin-inline-end: 0;
+}
+.mini.mini-fb {
+  padding-inline: 9px;
+  color: var(--amber);
+  border-color: #f2ddba;
+  background: #fdf6ea;
+}
+
+/* شاشة التقييم */
+.fb-sum {
+  font-size: .82rem; color: var(--text-2);
+  margin: -4px 0 14px;
+}
+.stars {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 16px;
+}
+.star-btn {
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  font-size: 26px; line-height: 1;
+  color: #d8d2e6;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: transform .08s ease;
+}
+.star-btn.on { color: #e8b04b; border-color: #f0dcb4; background: #fdf7ec; }
+.star-btn:active { transform: scale(.94); }
+.star-label {
+  font-size: .78rem; font-weight: 600; color: var(--muted);
+  margin-inline-start: 4px;
+}
+.fb-outcome {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  font-size: .8rem; line-height: 1.6;
+  border-radius: var(--r-sm);
+}
+.fb-good { color: #0b7a5c; background: var(--mint-soft); border: 1px solid #c5ebdc; }
+.fb-bad { color: var(--amber); background: var(--amber-soft); border: 1px solid #f2ddba; }
+.fb-actions { display: flex; flex-direction: column; gap: 8px; }
+
+/* قسم التقييمات */
+.rv-avg { display: flex; align-items: center; gap: 6px; }
+.rv-avg-num {
+  font-size: 1.05rem; font-weight: 700; color: var(--primary-ink);
+  font-variant-numeric: tabular-nums;
+}
+.rv-avg-stars { font-size: .8rem; color: #e8b04b; letter-spacing: 1px; }
+.rv-row { padding: 10px 0; border-top: 1px solid var(--line-2); }
+.rv-row:first-of-type { border-top: 0; }
+.rv-main { min-width: 0; }
+.rv-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rv-name { font-weight: 600; font-size: .88rem; color: var(--ink); }
+.rv-stars { font-size: .86rem; color: #e8b04b; letter-spacing: 1px; }
+.rv-meta { font-size: .72rem; color: var(--muted); }
+.rv-note {
+  margin-top: 4px;
+  font-size: .8rem; line-height: 1.6; color: var(--text-2);
+  background: var(--surface-2);
+  border-radius: var(--r-xs);
+  padding: 7px 9px;
+}
+.rv-bad .rv-note { background: var(--amber-soft); color: var(--ink-2); }
+
+/* تنبيه الإعدادات */
+.rv-notice {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 12px 14px;
+  margin-bottom: var(--sp-3);
+  background: var(--amber-soft);
+  border: 1px solid #f2ddba;
+  border-radius: var(--r-md);
+}
+.rv-notice strong { font-size: .86rem; color: var(--amber); }
+.rv-notice span { font-size: .78rem; color: var(--ink-2); line-height: 1.6; }
+.rv-notice-btn {
+  align-self: flex-start;
+  font: inherit; font-size: .78rem; font-weight: 600;
+  color: var(--primary-ink); background: var(--surface);
+  border: 1px solid var(--primary-line);
+  border-radius: var(--r-pill);
+  padding: 6px 12px; cursor: pointer;
+}
