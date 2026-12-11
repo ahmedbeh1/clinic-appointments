@@ -208,7 +208,7 @@
       channel: 'whatsapp',
       text: m.text,
       by: App.state.role
-    }).then(function () { App.toast('اتسجل إن طلب التقييم اتبعت'); });
+    }).catch(function () {});
   };
 
   /* ------------------------------ قسم التقييمات ------------------------------ */
