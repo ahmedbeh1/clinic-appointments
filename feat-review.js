@@ -8,6 +8,34 @@
 
   var DEFAULT_MIN = 4;
 
+
+  /* ------------------------------ بيانات العيادة الافتراضية ------------------------------ */
+  var DEFAULTS = {
+    googleReviewUrl: 'https://search.google.com/local/writereview?placeid=ChIJDRJNChFBWBQRu_DNpCIfnO0',
+    clinicName: 'عيادة د.صلاح كمال الجمال للأسنان',
+    clinicAddress: 'القومية العربية، وراق العرب، قسم الوراق، محافظة الجيزة',
+    clinicPhone: '01551865391'
+  };
+  var LEGACY_NAMES = ['ستارز دنتال', 'عيادة تجريبية', ''];
+
+  function seedDefaults() {
+    var st = App.state.settings || {};
+    var patch = {};
+    Object.keys(DEFAULTS).forEach(function (k) {
+      var cur = st[k] == null ? '' : String(st[k]).trim();
+      if (k === 'clinicName') {
+        if (LEGACY_NAMES.indexOf(cur) !== -1) patch[k] = DEFAULTS[k];
+      } else if (!cur) {
+        patch[k] = DEFAULTS[k];
+      }
+    });
+    if (!Object.keys(patch).length) return Promise.resolve(false);
+    return App.store.saveSettings(patch).then(function () {
+      Object.keys(patch).forEach(function (k) { App.state.settings[k] = patch[k]; });
+      return true;
+    });
+  }
+
   /* ------------------------------ إعدادات ------------------------------ */
   function minStars() {
     var n = parseInt((App.state.settings || {}).reviewMinStars, 10);
@@ -345,6 +373,7 @@
   }
 
   function hook() {
+    seedDefaults().then(function (changed) { if (changed && App.render) App.render(); }).catch(function () {});
     var prev = App.afterRender;
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
