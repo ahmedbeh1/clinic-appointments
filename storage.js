@@ -249,6 +249,10 @@
     return this._put('messages', row);
   };
 
+  LocalStore.prototype.deleteMessage = function (id) {
+    return this._delete('messages', id);
+  };
+
   /* ---------- الإعدادات ---------- */
   LocalStore.prototype.getSettings = function () {
     var self = this;
@@ -278,17 +282,36 @@
     });
   };
 
+  LocalStore.prototype._clear = function (coll) {
+    if (this.mode === 'idb') {
+      return idbReq(idbTx(this.db, coll, 'readwrite').clear());
+    }
+    this.cache[coll] = [];
+    writeLS(this.cache);
+    return Promise.resolve();
+  };
+
+  /* الاسترجاع بيستبدل البيانات مش بيدمجها: كل مجموعة بتتفضى الأول وبعدين تتحط */
   LocalStore.prototype.importAll = function (data) {
     var self = this;
     if (!data || data.app !== 'eyada-app') {
       return Promise.reject(new Error('ملف غير معروف'));
     }
-    var jobs = [];
-    COLLECTIONS.forEach(function (c) {
-      (data[c] || []).forEach(function (row) { jobs.push(self._put(c, row)); });
+    var counts = {};
+    return self.getSettings().then(function (cur) {
+      var jobs = [];
+      COLLECTIONS.forEach(function (c) {
+        var rows = data[c] || [];
+        counts[c] = rows.length;
+        jobs.push(self._clear(c).then(function () {
+          return Promise.all(rows.map(function (row) { return self._put(c, row); }));
+        }));
+      });
+      var merged = Object.assign({}, data.settings || {}, { id: 'app', seeded: true });
+      merged.role = (cur && cur.role) || merged.role;
+      jobs.push(self._put('settings', merged));
+      return Promise.all(jobs).then(function () { return counts; });
     });
-    if (data.settings) jobs.push(self._put('settings', Object.assign({ id: 'app' }, data.settings)));
-    return Promise.all(jobs);
   };
 
   /* =========================================================================
