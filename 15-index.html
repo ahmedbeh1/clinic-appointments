@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e7490">
+  <meta name="description" content="نسخة تجريبية من تطبيق حجز ومتابعة مواعيد العيادة">
+  <title>مواعيد العيادة — نسخة تجريبية</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7490'/%3E%3Ctext x='32' y='43' font-size='32' text-anchor='middle' fill='white' font-family='sans-serif'%3E%D9%85%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">م</span> مواعيد العيادة</div>
+    <span class="who">نسخة تجريبية</span>
+  </header>
+
+  <main id="app">
+    <div class="skeleton">بنجهّز التطبيق…</div>
+  </main>
+
+  <nav class="tabbar" aria-label="التنقل">
+    <a href="#/today"><span class="ico">📅</span>النهاردة</a>
+    <a href="#/book"><span class="ico">➕</span>حجز</a>
+    <a href="#/patients"><span class="ico">👥</span>المرضى</a>
+    <a href="#/settings"><span class="ico">⚙️</span>الإعدادات</a>
+  </nav>
+
+  <div id="sheet" class="sheet hidden"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="storage.js"></script>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+  <script src="views.js"></script>
+</body>
+</html>
