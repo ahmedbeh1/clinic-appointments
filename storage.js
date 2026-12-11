@@ -353,6 +353,10 @@
     uid: uid,
     nowISO: nowISO,
     // السطر الوحيد اللي بيتغير لما نركب سيرفر:
-    create: function () { return new LocalStore(); }
+    create: function () {
+      /* لو السيرفر متفعّل بنستخدمه؛ لو لأ (أو مفيش نت) بنرجع للتخزين المحلي */
+      if (global.SUPA && global.SUPA.enabled && global.SupaStore) return new global.SupaStore();
+      return new LocalStore();
+    }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
