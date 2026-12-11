@@ -106,7 +106,19 @@
         });
       }
 
+      function watchSlots() {
+        var fix = function () {
+          var cells = document.querySelectorAll('.slot-cell');
+          for (var i = 0; i < cells.length; i++) {
+            if (cells[i].textContent.indexOf('<br>') >= 0) cells[i].innerHTML = cells[i].textContent;
+          }
+        };
+        new MutationObserver(fix).observe(document.body, { childList: true, subtree: true });
+        fix();
+      }
+
       window.addEventListener('DOMContentLoaded', function () {
+        setTimeout(watchSlots, 600);
         setTimeout(ensureHours, 1200);
         setTimeout(applyBrand, 900);
         setTimeout(applyBrand, 2600);
