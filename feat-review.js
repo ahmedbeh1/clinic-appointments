@@ -17,6 +17,7 @@
     clinicPhone: '01551865391'
   };
   var LEGACY_NAMES = ['ستارز دنتال', 'عيادة تجريبية', ''];
+  var LEGACY_PHONES = ['010 0000 0000', '01000000000', '010 0000 0001', ''];
 
   function seedDefaults() {
     var st = App.state.settings || {};
@@ -25,6 +26,11 @@
       var cur = st[k] == null ? '' : String(st[k]).trim();
       if (k === 'clinicName') {
         if (LEGACY_NAMES.indexOf(cur) !== -1) patch[k] = DEFAULTS[k];
+      } else if (k === 'clinicPhone') {
+        var plain = cur.replace(/[\u2066-\u2069\s]/g, '');
+        if (LEGACY_PHONES.indexOf(cur) !== -1 || LEGACY_PHONES.indexOf(plain) !== -1 || !plain) {
+          patch[k] = DEFAULTS[k];
+        }
       } else if (!cur) {
         patch[k] = DEFAULTS[k];
       }
@@ -375,8 +381,16 @@
   function hook() {
     seedDefaults().then(function (changed) { if (changed && App.render) App.render(); }).catch(function () {});
     var prev = App.afterRender;
+    var seeding = false;
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
+      if (!seeding) {
+        seeding = true;
+        seedDefaults().then(function (changed) {
+          seeding = false;
+          if (changed) { render(); renderPatient(); settingsNotice(); }
+        }).catch(function () { seeding = false; });
+      }
       render();
       settingsNotice();
       renderPatient();
