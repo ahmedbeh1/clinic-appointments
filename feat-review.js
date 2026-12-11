@@ -354,6 +354,7 @@
   /* ------------------------------ الرسم ------------------------------ */
   function render() {
     var hash = String(location.hash);
+    if (hash === '' || hash === '#' || hash === '#/') hash = '#/today'; /* الفتح على الدومين = النهاردة */
     var wrap = document.getElementById('rv-wrap');
     if (hash.indexOf('#/today') !== 0) {
       if (wrap) wrap.remove();
