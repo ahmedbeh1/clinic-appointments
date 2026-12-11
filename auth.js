@@ -1,0 +1,332 @@
+/* =========================================================================
+   auth.js — تسجيل دخول الموظفين + الصلاحيات حسب الحساب
+   قفل محلي (client-side): بيمنع أي حد يفتح اللينك ويشوف المواعيد،
+   لكنه مش بديل عن تسجيل دخول بسيرفر لحماية بيانات مرضى حقيقية.
+   ========================================================================= */
+(function (global) {
+  'use strict';
+  var E = global.Eyada || (global.Eyada = {});
+
+  var ACCOUNTS_KEY = 'eyada_accounts_v1';
+  var SESSION_KEY = 'eyada_session_v1';
+  var TRIES_KEY = 'eyada_tries_v1';
+  var SESSION_HOURS = 12;
+  var IDLE_MINUTES = 45;
+  var MAX_TRIES = 5;
+  var LOCK_MS = 60000;
+
+  /* ------------------------------ الأدوار ------------------------------ */
+  if (E.ROLES) {
+    E.ROLES.manager = {
+      id: 'manager', label: 'مدير',
+      can: { book: true, editPatients: true, changeStatus: true, message: true,
+        settings: true, clinicalNotes: true, delete: true }
+    };
+    if (E.ROLES.reception && E.ROLES.reception.can) E.ROLES.reception.can.settings = false;
+  }
+
+  var SEED = [
+    { id: 'u_manager', name: 'مدير العيادة', username: 'admin', role: 'manager', pass: '1234' },
+    { id: 'u_reception', name: 'موظف استقبال', username: 'reception', role: 'reception', pass: '1234' }
+  ];
+
+  /* ------------------------------ تشفير الرمز ------------------------------ */
+  function toHex(buf) {
+    var out = '', arr = new Uint8Array(buf);
+    for (var i = 0; i < arr.length; i++) out += ('0' + arr[i].toString(16)).slice(-2);
+    return out;
+  }
+  function salt() {
+    var a = new Uint8Array(8);
+    if (global.crypto && global.crypto.getRandomValues) global.crypto.getRandomValues(a);
+    else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    return toHex(a.buffer);
+  }
+  function hashPass(pass, s) {
+    var text = s + ':' + pass;
+    if (global.crypto && global.crypto.subtle && global.crypto.subtle.digest) {
+      return global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)).then(toHex);
+    }
+    // احتياطي لو الصفحة مش على https
+    var h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    return Promise.resolve('weak' + h.toString(16));
+  }
+
+  /* ------------------------------ الحسابات ------------------------------ */
+  function readAccounts() {
+    try { return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function writeAccounts(list) {
+    try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function ensureAccounts() {
+    var list = readAccounts();
+    if (list && list.length) return Promise.resolve(list);
+    return Promise.all(SEED.map(function (a) {
+      var s = salt();
+      return hashPass(a.pass, s).then(function (hash) {
+        return { id: a.id, name: a.name, username: a.username, role: a.role, salt: s, hash: hash };
+      });
+    })).then(function (seeded) { writeAccounts(seeded); return seeded; });
+  }
+
+  /* ------------------------------ الجلسة ------------------------------ */
+  function readSession() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (!s || !s.exp || s.exp < Date.now()) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function writeSession(user) {
+    var s = { id: user.id, name: user.name, role: user.role, exp: Date.now() + SESSION_HOURS * 3600 * 1000 };
+    try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
+    return s;
+  }
+  function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
+
+  function readTries() {
+    try { return JSON.parse(localStorage.getItem(TRIES_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function writeTries(t) { try { localStorage.setItem(TRIES_KEY, JSON.stringify(t)); } catch (e) {} }
+
+  /* ------------------------------ شاشة القفل ------------------------------ */
+  var lockEl = null;
+
+  function lockMarkup() {
+    return '' +
+      '<div class="lock-card">' +
+        '<div class="lock-brand">' +
+          '<span class="lock-mark" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">' +
+            '<path d="M12 2.6l2.7 6.3 6.8.6-5.2 4.5 1.6 6.7L12 17.1l-5.9 3.6 1.6-6.7L2.5 9.5l6.8-.6z"/></svg>' +
+          '</span>' +
+          '<div><strong>ستارز دنتال</strong><span>مواعيد العيادة</span></div>' +
+        '</div>' +
+        '<h1 class="lock-h1">تسجيل الدخول</h1>' +
+        '<p class="lock-sub">ادخل بحسابك عشان تشوف مواعيد العيادة وبيانات المرضى.</p>' +
+        '<form class="lock-form" id="lockForm" novalidate>' +
+          '<label class="field"><span>اسم المستخدم</span>' +
+            '<input type="text" id="lockUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="اسم المستخدم">' +
+          '</label>' +
+          '<label class="field"><span>الرمز السري</span>' +
+            '<input type="password" id="lockPass" name="password" inputmode="numeric" autocomplete="current-password" placeholder="الرمز">' +
+          '</label>' +
+          '<p class="lock-err" id="lockErr" role="alert" hidden></p>' +
+          '<button class="btn btn-primary btn-block lock-btn" type="submit" id="lockBtn">دخول</button>' +
+        '</form>' +
+        '<div class="lock-note">' +
+          '<div class="lock-note-head">نسخة تجريبية</div>' +
+          '<div class="lock-note-row"><span>المدير</span><bdi>admin</bdi><bdi>1234</bdi></div>' +
+          '<div class="lock-note-row"><span>الاستقبال</span><bdi>reception</bdi><bdi>1234</bdi></div>' +
+        '</div>' +
+        '<p class="lock-fine">القفل ده على الجهاز نفسه: بيمنع اللي معاه اللينك إنه يدخل، لكن مش بديل عن دخول بسيرفر لحماية بيانات مرضى حقيقية.</p>' +
+      '</div>';
+  }
+
+  function buildLock() {
+    if (lockEl) return lockEl;
+    lockEl = document.createElement('div');
+    lockEl.className = 'lock';
+    lockEl.id = 'lock';
+    lockEl.setAttribute('role', 'dialog');
+    lockEl.setAttribute('aria-modal', 'true');
+    lockEl.setAttribute('aria-label', 'تسجيل الدخول');
+    lockEl.innerHTML = lockMarkup();
+    document.body.appendChild(lockEl);
+
+    lockEl.querySelector('#lockForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      attempt();
+    });
+    return lockEl;
+  }
+
+  function showLock(msg) {
+    buildLock();
+    lockEl.hidden = false;
+    document.documentElement.classList.add('locked');
+    var err = lockEl.querySelector('#lockErr');
+    if (msg) { err.textContent = msg; err.hidden = false; } else { err.hidden = true; err.textContent = ''; }
+    setTimeout(function () {
+      var u = lockEl.querySelector('#lockUser');
+      if (u && !u.value) u.focus();
+    }, 120);
+  }
+
+  function hideLock() {
+    if (lockEl) lockEl.hidden = true;
+    document.documentElement.classList.remove('locked');
+  }
+
+  function fail(msg) {
+    var err = lockEl.querySelector('#lockErr');
+    err.textContent = msg;
+    err.hidden = false;
+    var pass = lockEl.querySelector('#lockPass');
+    if (pass) pass.value = '';
+    lockEl.classList.remove('shake');
+    void lockEl.offsetWidth;
+    lockEl.classList.add('shake');
+  }
+
+  /* ------------------------------ الدخول ------------------------------ */
+  var busy = false;
+
+  function attempt() {
+    if (busy) return;
+    var uEl = lockEl.querySelector('#lockUser');
+    var pEl = lockEl.querySelector('#lockPass');
+    var btn = lockEl.querySelector('#lockBtn');
+    var user = (uEl.value || '').trim().toLowerCase();
+    var pass = pEl.value || '';
+
+    if (!user || !pass) return fail('اكتب اسم المستخدم والرمز السري.');
+
+    var tries = readTries();
+    var rec = tries[user] || { n: 0, until: 0 };
+    if (rec.until && rec.until > Date.now()) {
+      var secs = Math.ceil((rec.until - Date.now()) / 1000);
+      return fail('محاولات كتير غلط. استنى ' + secs + ' ثانية وجرّب تاني.');
+    }
+
+    busy = true;
+    btn.disabled = true;
+    btn.textContent = 'بيدخل…';
+
+    ensureAccounts().then(function (list) {
+      var acc = null;
+      for (var i = 0; i < list.length; i++) if (list[i].username === user) { acc = list[i]; break; }
+      var check = acc ? hashPass(pass, acc.salt) : Promise.resolve('no-account');
+      return check.then(function (h) {
+        if (acc && h === acc.hash) {
+          var t = readTries(); delete t[user]; writeTries(t);
+          var session = writeSession(acc);
+          hideLock();
+          applyUser(session);
+          return 'ok';
+        }
+        var t2 = readTries();
+        var r = t2[user] || { n: 0, until: 0 };
+        r.n = (r.n || 0) + 1;
+        if (r.n >= MAX_TRIES) { r.until = Date.now() + LOCK_MS; r.n = 0; }
+        t2[user] = r;
+        writeTries(t2);
+        fail(acc ? 'الرمز السري غلط. جرّب تاني.' : 'اسم المستخدم مش موجود. راجع الاسم.');
+        return 'bad';
+      });
+    }).catch(function () {
+      fail('حصلت مشكلة. جرّب تاني.');
+    }).then(function () {
+      busy = false;
+      btn.disabled = false;
+      btn.textContent = 'دخول';
+    });
+  }
+
+  /* ------------------------------ تطبيق الحساب ------------------------------ */
+  function waitForApp(cb) {
+    var tries = 0;
+    (function tick() {
+      if (global.App && global.App.store && global.App.state) return cb();
+      if (++tries > 120) return;
+      setTimeout(tick, 100);
+    })();
+  }
+
+  function applyUser(session) {
+    waitForApp(function () {
+      var App = global.App;
+      App.state.role = session.role;
+      if (App.state.settings) App.state.settings.role = session.role;
+      try { App.store.saveSettings({ role: session.role }); } catch (e) {}
+      updateHeader(session);
+      if (App.render) App.render();
+      if (App.afterRender) App.afterRender();
+    });
+  }
+
+  function roleLabel(role) {
+    return (E.ROLES && E.ROLES[role] && E.ROLES[role].label) || role;
+  }
+
+  var LOGOUT_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+
+  function updateHeader(session) {
+    var bar = document.querySelector('.topbar');
+    if (!bar) return;
+    var old = bar.querySelector('.who');
+    var box = bar.querySelector('.userbar');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'userbar';
+      if (old) old.parentNode.replaceChild(box, old);
+      else bar.appendChild(box);
+    }
+    box.innerHTML = '<span class="who who-user" title="' + E.escapeHtml(session.name) + '">' +
+      '<span class="who-name">' + E.escapeHtml(session.name) + '</span>' +
+      '<span class="who-role">' + E.escapeHtml(roleLabel(session.role)) + '</span></span>' +
+      '<button class="lock-out" type="button" aria-label="خروج" title="خروج">' + LOGOUT_SVG + '</button>';
+    box.querySelector('.lock-out').addEventListener('click', function () {
+      if (global.confirm('تخرج من الحساب؟')) logout();
+    });
+  }
+
+  function logout() {
+    clearSession();
+    global.location.hash = '#/today';
+    global.location.reload();
+  }
+
+  /* ------------------------------ الدور من الحساب بس ------------------------------ */
+  function guardRoleSwitcher() {
+    var App = global.App;
+    if (!App || !App.actions || App.actions._roleGuarded) return;
+    App.actions['role.set'] = function () {
+      if (App.toast) App.toast('الدور بيتحدد من الحساب اللي داخل بيه.');
+      else if (global.alert) global.alert('الدور بيتحدد من الحساب اللي داخل بيه.');
+    };
+    App.actions._roleGuarded = true;
+  }
+
+  /* ------------------------------ القفل بعد فترة سكون ------------------------------ */
+  function idleWatch(session) {
+    var last = Date.now();
+    var reset = function () { last = Date.now(); };
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, reset, { passive: true });
+    });
+    setInterval(function () {
+      if (!readSession()) return;
+      if (Date.now() - last > IDLE_MINUTES * 60000) logout();
+    }, 30000);
+  }
+
+  /* ------------------------------ التشغيل ------------------------------ */
+  function boot() {
+    var session = readSession();
+    ensureAccounts();
+    if (!session) { showLock(); return; }
+    hideLock();
+    applyUser(session);
+    idleWatch(session);
+    setInterval(guardRoleSwitcher, 400);
+    guardRoleSwitcher();
+    // لو الجلسة خلصت والتطبيق مفتوح
+    setInterval(function () {
+      if (!readSession() && !busy) showLock('الجلسة خلصت. ادخل تاني.');
+    }, 30000);
+  }
+
+  global.Auth = {
+    logout: logout,
+    current: readSession,
+    accounts: ensureAccounts,
+    show: showLock
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(typeof window !== 'undefined' ? window : globalThis);
