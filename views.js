@@ -126,7 +126,8 @@
         '<h2 class="sec">سجل الرسايل</h2>' +
         '<p class="hint">' + (lastMsg ? 'آخر رسالة: ' + h(E.relativeDayLabel(E.todayKey(new Date(lastMsg.sentAt)))) + ' — ' + h(kindLabel(lastMsg.kind)) : 'لسه مبعتنالهوش أي رسالة.') + '</p>' +
         (msgs.length ? msgs.map(function (m) {
-          return '<div class="msg-row"><span class="msg-kind">' + h(kindLabel(m.kind)) + '</span>' +
+          return '<div class="msg-row"><span class="msg-kind">' + h(kindLabel(m.kind)) +
+            (m.state === 'opened' ? ' <span class="msg-state">اتفتحت</span>' : '') + '</span>' +
             '<span class="msg-text">' + h(m.text) + '</span>' +
             '<span class="msg-time">' + h(E.relativeDayLabel(E.todayKey(new Date(m.sentAt)))) + '</span></div>';
         }).join('') : '');
@@ -379,6 +380,46 @@
     else App.toast('انسخ النص يدوي');
   };
 
+  /* بنسجل «اتفتحت» عند الضغط، و«اتبعتت» بس لما الاستقبال يأكد — عشان السجل مايكدبش */
+  App.logOpened = function (msg) {
+    return App.store.addMessage(Object.assign({}, msg, {
+      channel: 'whatsapp', by: App.state.role, state: 'opened', openedAt: E.nowISO()
+    }));
+  };
+
+  App.askSent = function (row) {
+    var foot = document.querySelector('#sheet .sheet-foot');
+    if (!foot || !row) return;
+    foot.innerHTML =
+      '<div class="sent-check">' +
+        '<b>اتفتحت في واتساب — اتبعتت فعلاً؟</b>' +
+        '<small>بنكتب «اتبعتت» بس لما تأكد، ولو لأ بتفضل «اتفتحت».</small>' +
+        '<button class="btn btn-primary btn-block" data-action="msg.confirm-sent" data-id="' + row.id + '">أيوه، اتبعتت</button>' +
+        '<button class="btn btn-ghost btn-block" data-action="msg.confirm-cancel">لأ، لسه</button>' +
+      '</div>';
+  };
+
+  App.actions['msg.confirm-sent'] = function (el) {
+    var id = el.getAttribute('data-id');
+    App.store.listMessages().then(function (rows) {
+      var m = (rows || []).filter(function (x) { return x.id === id; })[0];
+      if (!m) return;
+      m.state = 'sent';
+      m.sentAt = E.nowISO();
+      return App.store.addMessage(m).then(function () {
+        App.closeSheet();
+        App.toast('اتسجلت إنها اتبعتت');
+        setTimeout(function () { App.render(); if (App.afterRender) App.afterRender(); }, 200);
+      });
+    });
+  };
+
+  App.actions['msg.confirm-cancel'] = function () {
+    App.closeSheet();
+    App.toast('اتسجلت «اتفتحت» بس');
+    setTimeout(function () { App.render(); if (App.afterRender) App.afterRender(); }, 200);
+  };
+
   App.actions['msg.sent'] = function (el) {
     var m = App.pending.msg;
     var text = (document.getElementById('msg-text') || {}).value || '';
@@ -387,14 +428,11 @@
     var kind = el.getAttribute('data-kind') || (m ? m.kind : 'confirm');
     if (el.getAttribute('data-text')) text = el.getAttribute('data-text');
     if (!patientId) return;
-    App.store.addMessage({
-      patientId: patientId, appointmentId: apptId || '', kind: kind,
-      channel: 'whatsapp', text: text, by: App.state.role
-    }).then(function () {
-      App.toast('اتسجلت في سجل المريض');
-      if (m) App.closeSheet();
-      setTimeout(function () { App.render(); }, 400);
-    });
+    App.logOpened({ patientId: patientId, appointmentId: apptId || '', kind: kind, text: text })
+      .then(function (row) {
+        App.pending.lastMsgId = row && row.id;
+        App.askSent(row);
+      }).catch(function () { App.toast('مش عارف أسجل الرسالة', 'bad'); });
   };
 
   /* ------------------------------ الإعدادات ------------------------------ */
@@ -450,11 +488,12 @@
         '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة' +
           '<input id="backup-file" type="file" accept="application/json"></label>' +
       '</section>' +
+      (s.settings && s.settings.seeded ?
       '<section class="card danger-zone">' +
-        '<h2 class="sec">إعادة ضبط</h2>' +
-        '<p class="hint">بيمسح كل حاجة ويرجّع بيانات التجربة.</p>' +
-        '<button class="btn btn-danger btn-block" data-action="data.reset">مسح وإعادة التجربة</button>' +
-      '</section>' +
+        '<h2 class="sec">إعادة ضبط (وضع التجربة)</h2>' +
+        '<p class="hint">الزرار ده بيظهر بس لما التطبيق شغال على بيانات تجريبية.</p>' +
+        '<button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button>' +
+      '</section>' : '') +
       '<p class="foot-note">نسخة أولى للتجربة · البيانات تجريبية · مفيش سيرفر لسه</p>';
   };
 
@@ -565,20 +604,45 @@
     reader.readAsText(file);
   };
 
+  /* الخطوة الأولى: ورقة بتقول بالظبط هيتمسح إيه. الخطوة التانية: زرار المسح جوه الورقة. */
   App.actions['data.reset'] = function () {
-    if (!confirm('هيتمسح كل حاجة ويرجع بيانات التجربة. متأكد؟')) return;
+    var s = App.state;
+    Promise.all([App.store.listAppointments({}), App.store.listMessages ? App.store.listMessages() : []])
+      .then(function (r) {
+        var appts = r[0] || [], msgs = r[1] || [];
+        var row = function (label, n) {
+          return '<div class="detail-row"><span>' + label + '</span><b>' + n + '</b></div>';
+        };
+        App.openSheet('مسح بيانات التجربة',
+          '<div class="detail">' +
+            row('مرضى', s.patients.length) + row('دكاترة', s.doctors.length) +
+            row('مواعيد', appts.length) + row('رسايل', msgs.length) +
+          '</div>' +
+          '<p class="hint hint-bad">مفيش رجوع بعد المسح، ومفيش نسخة بتتعمل لوحدها. ' +
+          'لو في أي بيانات حقيقية نزّل نسخة احتياطية من فوق الأول.</p>',
+          { footer: '<button class="btn btn-danger btn-block" data-action="data.reset-confirm">امسح كل حاجة نهائي</button>' +
+                    '<button class="btn btn-ghost btn-block" data-action="sheet.close">إلغاء</button>' });
+      });
+  };
+
+  App.actions['data.reset-confirm'] = function () {
+    App.closeSheet();
     var jobs = [];
     App.state.patients.forEach(function (p) { jobs.push(App.store.deletePatient(p.id)); });
     App.state.doctors.forEach(function (d) { jobs.push(App.store.deleteDoctor(d.id)); });
-    App.store.listAppointments({}).then(function (appts) {
-      appts.forEach(function (a) { jobs.push(App.store.deleteAppointment(a.id)); });
+    return Promise.all([
+      App.store.listAppointments({}),
+      App.store.listMessages ? App.store.listMessages() : Promise.resolve([])
+    ]).then(function (r) {
+      (r[0] || []).forEach(function (a) { jobs.push(App.store.deleteAppointment(a.id)); });
+      if (App.store.deleteMessage) (r[1] || []).forEach(function (m) { jobs.push(App.store.deleteMessage(m.id)); });
       return Promise.all(jobs);
     }).then(function () {
       return App.store.saveSettings({ seeded: false });
     }).then(function () {
       App.toast('اتمسح — أعد تحميل الصفحة');
-      setTimeout(function () { location.reload(); }, 800);
-    });
+      setTimeout(function () { location.reload(); }, 700);
+    }).catch(function () { App.toast('مش عارف يمسح كل حاجة', 'bad'); });
   };
 
   /* ------------------------------ أدوات ------------------------------ */
