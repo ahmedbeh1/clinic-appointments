@@ -234,10 +234,9 @@
       text: ta ? ta.value : m.text,
       by: App.state.role
     }).then(function () {
-      App.toast('اتسجلت المتابعة');
       App.actions['sheet.close']();
       render();
-    });
+    }).catch(function () {});
   };
 
   /* ------------------------------ مدة المتابعة ------------------------------ */
