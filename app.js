@@ -72,9 +72,22 @@
     });
   }
 
+  function markInstall() {
+    try { localStorage.setItem('eyada_install_seen', '1'); } catch (e) {}
+  }
+
   function seedIfEmpty() {
     return App.store.getSettings().then(function (settings) {
-      if (settings && settings.seeded) return Promise.resolve(false);
+      if (settings && settings.seeded) { markInstall(); return Promise.resolve(false); }
+      var seen = false;
+      try { seen = localStorage.getItem('eyada_install_seen') === '1'; } catch (e) {}
+      if (seen) {
+        /* المتصفح ده كان فيه بيانات قبل كده — مش بنزرع داتا تجريبية بصمت */
+        return App.store.listPatients().then(function (ps) {
+          if (!ps || !ps.length) App.storeWiped = true;
+          return false;
+        });
+      }
       var docA = { id: 'doc_demo_a', name: 'د. تجريبي أ', title: 'أسنان عام', color: '#0e7490', active: true };
       var docB = { id: 'doc_demo_b', name: 'د. تجريبي ب', title: 'تقويم', color: '#7c3aed', active: true };
       var today = E.todayKey();
@@ -117,7 +130,7 @@
         workStart: '16:00', workEnd: '22:00', slotStep: 30, seeded: true,
         visitTypes: E.DEFAULT_VISIT_TYPES
       }));
-      return Promise.all(jobs).then(function () { return true; });
+      return Promise.all(jobs).then(function () { markInstall(); return true; });
     });
   }
 
@@ -158,6 +171,25 @@
 
   /* ------------------------------ أفعال مشتركة ------------------------------ */
   App.actions['sheet.close'] = function () { closeSheet(); };
+
+  /* بانر واضح بدل ما التطبيق يرجع لداتا تجريبية بصمت */
+  function showWipedBanner() {
+    var root = $('#app');
+    if (!root || document.getElementById('wiped-banner')) return;
+    var d = document.createElement('div');
+    d.id = 'wiped-banner';
+    d.className = 'wiped-banner';
+    d.innerHTML = '<b>مفيش بيانات في المتصفح ده.</b>' +
+      '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح. ' +
+      'لو عندك نسخة احتياطية استرجعها من الإعدادات، أو ابدأ ببيانات تجريبية لحد ما تدخل بياناتك.</small>' +
+      '<button class="btn btn-primary btn-block" data-action="data.seedDemo">ابدأ ببيانات تجريبية</button>';
+    root.insertBefore(d, root.firstChild);
+  }
+
+  App.actions['data.seedDemo'] = function () {
+    try { localStorage.removeItem('eyada_install_seen'); } catch (e) {}
+    location.reload();
+  };
 
   App.actions['role.set'] = function (el) {
     var role = el.getAttribute('data-role');
@@ -558,6 +590,7 @@
         render();
         if (App.afterRender) App.afterRender();
         document.body.classList.add('ready');
+        if (App.storeWiped) showWipedBanner();
       })
       .catch(function (err) {
         var root = $('#app');
