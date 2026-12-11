@@ -548,6 +548,8 @@
 
   /* ------------------------------ تشغيل ------------------------------ */
   function boot() {
+    /* بنطلب من المتصفح إنه مايمسحش البيانات تلقائيًا */
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     App.store = global.EyadaStorage.create();
     App.store.init()
       .then(function () { return seedIfEmpty(); })
@@ -593,6 +595,7 @@
   });
 
   window.addEventListener('hashchange', function () {
+    closeSheet(); /* أي تنقل بيقفل أي ورقة مفتوحة — الورقة بره #app ومش بتتمسح لوحدها */
     render();
     if (App.afterRender) App.afterRender();
   });
