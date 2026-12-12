@@ -9,9 +9,33 @@
   var CFG = global.EYADA_SUPA || {};
   var TOKEN_KEY = 'eyada_supa_token';
   var REFRESH_KEY = 'eyada_supa_refresh';
+  var EXP_KEY = 'eyada_supa_exp';
+  var CACHE_PREFIX = 'eyada_cache_';
 
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+
+  function httpErr(msg, status) { var e = new Error(msg); e.status = status; return e; }
+
+  /* كاش القراءة: بيتفضى مع الخروج، ومفتاحه بيوصف الطلب بالظبط */
+  function cachePut(key, val) {
+    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: val })); } catch (e) {}
+  }
+  function cacheGet(key) {
+    try {
+      var raw = localStorage.getItem(CACHE_PREFIX + key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return o ? o.val : null;
+    } catch (e) { return null; }
+  }
+  function clearCache() {
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf(CACHE_PREFIX) === 0) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
 
   var SUPA = {
     enabled: !!CFG.enabled && !!CFG.url && !!CFG.key,
@@ -22,8 +46,54 @@
     token: function () { return get(TOKEN_KEY); },
     email: function () { return get('eyada_supa_email'); },
 
+    setTokens: function (j) {
+      set(TOKEN_KEY, j.access_token);
+      set(REFRESH_KEY, j.refresh_token || '');
+      var ttl = Number(j.expires_in) || 3600;
+      set(EXP_KEY, String(Date.now() + Math.max(30, ttl - 120) * 1000));
+    },
+
     signOut: function () {
-      set(TOKEN_KEY, ''); set(REFRESH_KEY, ''); set('eyada_supa_email', '');
+      set(TOKEN_KEY, ''); set(REFRESH_KEY, ''); set(EXP_KEY, ''); set('eyada_supa_email', '');
+      clearCache();
+    },
+
+    /* التوكن بيخلص بعد ساعة — بنجدده بالـ refresh_token قبل ما يخلص */
+    refreshNow: function () {
+      if (SUPA._refreshing) return SUPA._refreshing;
+      var r = get(REFRESH_KEY);
+      if (!r) return Promise.reject(httpErr('no_refresh', 401));
+      SUPA._refreshing = fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
+        body: JSON.stringify({ refresh_token: r })
+      }).then(function (res) {
+        return res.json().then(function (j) {
+          if (!res.ok || !j.access_token) throw httpErr('refresh_failed', 401);
+          SUPA.setTokens(j);
+          if (j.user && j.user.email) set('eyada_supa_email', j.user.email);
+          return j.access_token;
+        });
+      }).then(function (t) { SUPA._refreshing = null; return t; }, function (e) {
+        SUPA._refreshing = null;
+        throw e;
+      });
+      return SUPA._refreshing;
+    },
+
+    ensureToken: function () {
+      var t = get(TOKEN_KEY);
+      if (!t) return Promise.reject(httpErr('no_session', 401));
+      var exp = Number(get(EXP_KEY) || 0);
+      if (!exp || exp - Date.now() > 60000) return Promise.resolve(t);
+      return SUPA.refreshNow();
+    },
+
+    /* الجلسة خلصت فعلاً: بنطرد لشاشة الدخول، وده مش «مفيش نت» */
+    sessionExpired: function () {
+      SUPA.signOut();
+      try { sessionStorage.setItem('eyada_signed_out', '1'); } catch (e) {}
+      if (!SUPA._leaving) { SUPA._leaving = true; location.reload(); }
     },
 
     /* دخول: اسم المستخدم + كلمة السر → توكن من Supabase Auth */
@@ -40,8 +110,7 @@
             var msg = (j && (j.error_description || j.msg || j.error)) || '';
             throw new Error(/invalid/i.test(msg) ? 'بيانات الدخول غلط' : (msg || 'مش عارف أدخل'));
           }
-          set(TOKEN_KEY, j.access_token);
-          set(REFRESH_KEY, j.refresh_token || '');
+          SUPA.setTokens(j);
           set('eyada_supa_email', email);
           return { email: email, token: j.access_token };
         });
@@ -73,49 +142,46 @@
       });
     },
 
-    /* REST على PostgREST */
+    /* REST على PostgREST — بيجدد التوكن لو 401 وبيحاول تاني مرة واحدة */
     rest: function (path, opts) {
       opts = opts || {};
-      var headers = {
-        apikey: SUPA.key,
-        Authorization: 'Bearer ' + (SUPA.token() || SUPA.key),
-        'Content-Type': 'application/json'
-      };
-      if (opts.headers) Object.assign(headers, opts.headers);
-      if (opts.prefer) headers.Prefer = opts.prefer;
-      return fetch(SUPA.url + '/rest/v1/' + path, {
-        method: opts.method || 'GET',
-        headers: headers,
-        body: opts.body ? JSON.stringify(opts.body) : undefined
-      }).then(function (r) {
-        if (r.status === 204) return null;
-        return r.text().then(function (t) {
-          var data = null;
-          try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
-          if (!r.ok) {
-            var err = new Error((data && (data.message || data.hint)) || ('HTTP ' + r.status));
-            err.status = r.status;
-            throw err;
+      function attempt(token) {
+        var headers = {
+          apikey: SUPA.key,
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        };
+        if (opts.headers) Object.assign(headers, opts.headers);
+        if (opts.prefer) headers.Prefer = opts.prefer;
+        return fetch(SUPA.url + '/rest/v1/' + path, {
+          method: opts.method || 'GET',
+          headers: headers,
+          body: opts.body ? JSON.stringify(opts.body) : undefined
+        }).then(function (r) {
+          if (r.status === 204) return null;
+          return r.text().then(function (t) {
+            var data = null;
+            try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
+            if (!r.ok) {
+              var m = (data && (data.message || data.hint)) || ('HTTP ' + r.status);
+              throw httpErr(m, r.status);
+            }
+            return data;
+          });
+        });
+      }
+      return SUPA.ensureToken().then(function (tok) {
+        return attempt(tok).catch(function (e) {
+          if (e && e.status === 401) {
+            return SUPA.refreshNow().then(function (tok2) { return attempt(tok2); })
+              .catch(function () { SUPA.sessionExpired(); throw e; });
           }
-          return data;
+          throw e;
         });
       });
     }
   };
 
-  /* ------------------------------ كاش القراءة ------------------------------ */
-  var CACHE_PREFIX = 'eyada_cache_';
-  function cachePut(key, val) {
-    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: val })); } catch (e) {}
-  }
-  function cacheGet(key) {
-    try {
-      var raw = localStorage.getItem(CACHE_PREFIX + key);
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      return o ? o.val : null;
-    } catch (e) { return null; }
-  }
   function showOfflineBar() {
     if (!document.body || document.getElementById('offline-bar')) return;
     var d = document.createElement('div');
@@ -128,7 +194,8 @@
     var d = document.getElementById('offline-bar');
     if (d) d.remove();
   }
-  /* بيقرا من السيرفر وبيحفظ آخر نتيجة؛ لو النت قطع بيرجع لآخر نسخة محفوظة */
+  /* بيقرا من السيرفر وبيحفظ آخر نتيجة بمفتاح بيوصف الطلب؛ الكاش بيتقدم بس لما النت يقطع.
+     أي خطأ من السيرفر (401/403/500) بيظهر كخطأ — مش بيتغطى ببيانات قديمة. */
   function withCache(key, run) {
     return run().then(function (data) {
       cachePut(key, data);
@@ -136,11 +203,14 @@
       hideOfflineBar();
       return data;
     }).catch(function (e) {
-      var cached = cacheGet(key);
-      if (cached !== null && cached !== undefined) {
-        SUPA.offline = true;
-        showOfflineBar();
-        return cached;
+      var network = !(e && e.status);
+      if (network) {
+        var cached = cacheGet(key);
+        if (cached !== null && cached !== undefined) {
+          SUPA.offline = true;
+          showOfflineBar();
+          return cached;
+        }
       }
       throw e;
     });
@@ -203,7 +273,7 @@
 
   SupaStore.prototype.listPatients = function () {
     if (!SUPA.token()) return Promise.resolve([]);
-    return withCache('patients', function () {
+    return withCache('patients|all', function () {
       return SUPA.rest('patients?select=*&order=name.asc').then(function (rows) {
         return (rows || []).map(mapPatient);
       });
@@ -261,7 +331,7 @@
     if (q.status) qs.push('status=eq.' + encodeURIComponent(q.status));
     if (q.statuses && q.statuses.length) qs.push('status=in.(' + q.statuses.join(',') + ')');
     qs.push('order=date.asc,time.asc');
-    return withCache('appointments', function () {
+    return withCache('appointments|' + [q.date || '', q.doctorId || '', q.patientId || '', q.status || '', (q.statuses || []).join(',')].join('|'), function () {
       return SUPA.rest('appointments?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapAppt); });
     });
   };
@@ -298,9 +368,8 @@
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
     qs.push('order=sent_at.desc');
-    return withCache('messages', function () {
-      return SUPA.rest('messages?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapMsg); });
-    });
+    /* رسايل المرضى مش بتتحفظ على الجهاز — بتتقري من السيرفر بس */
+    return SUPA.rest('messages?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapMsg); });
   };
   SupaStore.prototype.addMessage = function (m) {
     var row = unmapMsg(m);
@@ -341,25 +410,13 @@
           patients: r[0], doctors: r[1], appointments: r[2], messages: r[3], settings: r[4] };
       });
   };
+  /* الاسترجاع بقى دالة واحدة على السيرفر: مدير بس، وفي معاملة واحدة (يا كله يا مفيش) */
   SupaStore.prototype.importAll = function (data) {
-    var self = this;
     if (!data || data.app !== 'eyada-app') return Promise.reject(new Error('ملف غير معروف'));
     var counts = { patients: (data.patients || []).length, doctors: (data.doctors || []).length,
       appointments: (data.appointments || []).length, messages: (data.messages || []).length };
-    return Promise.all([
-      SUPA.rest('messages?id=not.is.null', { method: 'DELETE' }),
-      SUPA.rest('appointments?id=not.is.null', { method: 'DELETE' }),
-      SUPA.rest('patients?id=not.is.null', { method: 'DELETE' }),
-      SUPA.rest('doctors?id=not.is.null', { method: 'DELETE' })
-    ]).then(function () {
-      var jobs = [];
-      (data.patients || []).forEach(function (p) { jobs.push(self.savePatient(p)); });
-      (data.doctors || []).forEach(function (d) { jobs.push(self.saveDoctor(d)); });
-      (data.appointments || []).forEach(function (a) { jobs.push(self.saveAppointment(a)); });
-      (data.messages || []).forEach(function (m) { jobs.push(self.addMessage(m)); });
-      jobs.push(self.saveSettings(data.settings || {}));
-      return Promise.all(jobs).then(function () { return counts; });
-    });
+    return SUPA.rest('rpc/replace_clinic', { method: 'POST', body: { p_data: data } })
+      .then(function () { clearCache(); return counts; });
   };
 
   global.SUPA = SUPA;
