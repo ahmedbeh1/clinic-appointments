@@ -521,6 +521,9 @@
       }).join('') || '<p class="hint">مفيش دكاترة.</p>';
     }
     var tbox = document.getElementById('type-list');
+    /* الأنواع والأسعار للمدير بس: بنسيب صفوف الإعدادات المقفولة زي ما هي لو الحساب مش مدير */
+    var isMgr = (s.role === 'manager') || ((global.SUPA && SUPA.email && (SUPA.email() || '').indexOf('manager') === 0));
+    if (tbox && !isMgr) { tbox = null; }
     if (tbox) {
       var types = s.settings.visitTypes && s.settings.visitTypes.length ? s.settings.visitTypes : E.DEFAULT_VISIT_TYPES;
       tbox.innerHTML = types.map(function (t) {
