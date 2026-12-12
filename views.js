@@ -525,30 +525,8 @@
 
   global.paintSettings = function () {
     var s = App.state;
-    var dbox = document.getElementById('doctor-list');
-    var isMgrDoc = (s.role === 'manager') || ((global.SUPA && SUPA.email && (SUPA.email() || '').indexOf('manager') === 0));
-    /* صفوف الدكاترة الجديدة فيها زر الحذف للمدير — بنسيبها زي ما هي */
-    if (dbox && !isMgrDoc) { dbox = null; }
-    if (dbox) {
-      dbox.innerHTML = s.doctors.map(function (d) {
-        return '<div class="edit-row"><input type="text" value="' + h(d.name) + '" data-doctor-name="' + d.id + '">' +
-          '<input type="text" value="' + h(d.title || '') + '" placeholder="تخصص" data-doctor-title="' + d.id + '">' +
-          '<button class="mini" data-action="doctor.save" data-id="' + d.id + '">حفظ</button></div>';
-      }).join('') || '<p class="hint">مفيش دكاترة.</p>';
-    }
-    var tbox = document.getElementById('type-list');
-    /* الأنواع والأسعار للمدير بس: بنسيب صفوف الإعدادات المقفولة زي ما هي لو الحساب مش مدير */
-    var isMgr = (s.role === 'manager') || ((global.SUPA && SUPA.email && (SUPA.email() || '').indexOf('manager') === 0));
-    if (tbox && !isMgr) { tbox = null; }
-    if (tbox) {
-      var types = s.settings.visitTypes && s.settings.visitTypes.length ? s.settings.visitTypes : E.DEFAULT_VISIT_TYPES;
-      tbox.innerHTML = types.map(function (t) {
-        return '<div class="edit-row"><input type="text" value="' + h(t.name) + '" data-type-name="' + t.id + '">' +
-          '<input type="number" value="' + t.minutes + '" data-type-min="' + t.id + '">' +
-          '<input type="number" value="' + t.price + '" data-type-price="' + t.id + '">' +
-          '<button class="mini" data-action="type.save" data-id="' + t.id + '">حفظ</button></div>';
-      }).join('');
-    }
+    /* الدكاترة وأنواع الزيارات بقوا بيترسموا في feat-settings.js (فيهم زر الحذف والتعديل)
+       — مش بنعيد رسمهم هنا عشان منمسحش الصفوف الجديدة */
   };
 
   App.actions['settings.save'] = function () {
