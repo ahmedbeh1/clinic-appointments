@@ -117,12 +117,8 @@
           '<p class="lock-err" id="lockErr" role="alert" hidden></p>' +
           '<button class="btn btn-primary btn-block lock-btn" type="submit" id="lockBtn">دخول</button>' +
         '</form>' +
-        '<div class="lock-note">' +
-          '<div class="lock-note-head">نسخة تجريبية</div>' +
-          '<div class="lock-note-row"><span>المدير</span><bdi>admin</bdi><bdi>1234</bdi></div>' +
-          '<div class="lock-note-row"><span>الاستقبال</span><bdi>reception</bdi><bdi>1234</bdi></div>' +
-        '</div>' +
-        '<p class="lock-fine">القفل ده على الجهاز نفسه: بيمنع اللي معاه اللينك إنه يدخل، لكن مش بديل عن دخول بسيرفر لحماية بيانات مرضى حقيقية.</p>' +
+        '<p class="lock-fine">ادخل بحساب العيادة. مفيش حسابات تجريبية على الشاشة — ' +
+          'الحساب بيتعمل من إعدادات السيرفر وبكلمة سر حقيقية.</p>' +
       '</div>';
   }
 
