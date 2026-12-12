@@ -19,77 +19,8 @@
   var LEGACY_NAMES = ['ستارز دنتال', 'عيادة تجريبية', ''];
   var LEGACY_PHONES = ['010 0000 0000', '01000000000', '010 0000 0001', ''];
 
-  function seedDefaults() {
-    if (!App.store || !App.state || !App.state.settings) return Promise.resolve(false);
-    var st = App.state.settings || {};
-    var patch = {};
-    Object.keys(DEFAULTS).forEach(function (k) {
-      var cur = st[k] == null ? '' : String(st[k]).trim();
-      if (k === 'clinicName') {
-        if (LEGACY_NAMES.indexOf(cur) !== -1) patch[k] = DEFAULTS[k];
-      } else if (k === 'clinicPhone') {
-        var plain = cur.replace(/[\u2066-\u2069\s]/g, '');
-        if (LEGACY_PHONES.indexOf(cur) !== -1 || LEGACY_PHONES.indexOf(plain) !== -1 || !plain) {
-          patch[k] = DEFAULTS[k];
-        }
-      } else if (!cur) {
-        patch[k] = DEFAULTS[k];
-      }
-    });
-    if (!Object.keys(patch).length) return Promise.resolve(false);
-    return App.store.saveSettings(patch).then(function () {
-      Object.keys(patch).forEach(function (k) { App.state.settings[k] = patch[k]; });
-      return true;
-    });
-  }
-
-  /* ------------------------------ إعدادات ------------------------------ */
-  function minStars() {
-    var n = parseInt((App.state.settings || {}).reviewMinStars, 10);
-    return n >= 1 && n <= 5 ? n : DEFAULT_MIN;
-  }
-  function googleUrl() {
-    return String((App.state.settings || {}).googleReviewUrl || '').trim();
-  }
-
-  function patientById(id) {
-    var list = App.state.patients || [];
-    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
-    return null;
-  }
-  function fmt(dateKey) {
-    var p = String(dateKey).split('-');
-    return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(dateKey);
-  }
-  function stars(n) {
-    var out = '';
-    for (var i = 1; i <= 5; i++) out += (i <= n ? '★' : '☆');
-    return out;
-  }
-
-  /* ------------------------------ نص الطلب ------------------------------ */
-  function requestText(rating, patientName, appt) {
-    var s = App.state.settings || {};
-    var clinic = s.clinicName || 'العيادة';
-    var phoneRaw = s.clinicPhone || '';
-    var phone = phoneRaw ? '\u2066' + phoneRaw + '\u2069' : '';
-    var url = googleUrl();
-    var name = patientName || 'حضرتك';
-    var lines = ['أهلاً ' + name + '،', 'شكراً لزيارتك ' + clinic + '.'];
-    /* لينك جوجل بيروح لكل مريض — مش للمبسوطين بس */
-    if (url) {
-      lines.push('لو عندك دقيقة، تقييمك على جوجل بيساعد ناس تانية تلاقينا:');
-      lines.push(url);
-    } else if (phone) {
-      lines.push('لو حابب تقولنا أي حاجة تانية، إحنا موجودين على ' + phone + '.');
-    }
-    if (rating < 4) {
-      lines.push('ولو في أي حاجة ضايقتك، عايزين نعرفها — كلمنا' + (phone ? ' على ' + phone : '') +
-        '، ومدير العيادة هيتابع معاك.');
-    }
-    lines.push('— ' + clinic);
-    return lines.join('\n');
-  }
+  /* مفيش كتابة تلقائية في صف الإعدادات: أي خانة فاضية بتفضل فاضية لحد ما حد يحطها بنفسه */
+  function seedDefaults() { return Promise.resolve(false); }
 
   /* ------------------------------ شاشة التقييم ------------------------------ */
   function paintStars(box, value) {
