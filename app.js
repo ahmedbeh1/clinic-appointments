@@ -194,6 +194,9 @@
   function showWipedBanner() {
     var root = $('#app');
     if (!root || document.getElementById('wiped-banner')) return;
+    /* البانر بيختفي أول ما يبقى فيه أي بيانات حقيقية */
+    var st = App.state || {};
+    if ((st.patients && st.patients.length) || (st.appointments && st.appointments.length) || (st.doctors && st.doctors.length)) return;
     var d = document.createElement('div');
     d.id = 'wiped-banner';
     d.className = 'wiped-banner';
@@ -205,11 +208,22 @@
         : '<b>مفيش بيانات في المتصفح ده.</b>' +
           '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح. ' +
           'لو عندك نسخة احتياطية استرجعها من الإعدادات، أو ابدأ ببيانات تجريبية لحد ما تدخل بياناتك.</small>') +
-      '<button class="btn btn-primary btn-block" data-action="data.seedDemo">ابدأ ببيانات تجريبية</button>';
+      (App.isManager()
+        ? '<button class="btn btn-primary btn-block" data-action="data.seedDemo">ابدأ ببيانات تجريبية</button>'
+        : '<small>البيانات التجريبية بيضيفها المدير من حسابه.</small>');
     root.insertBefore(d, root.firstChild);
   }
 
+  /* هل الحساب الحالي مدير؟ */
+  App.isManager = function () {
+    var r = (App.state && App.state.role) || '';
+    var mail = (window.SUPA && SUPA.email && SUPA.email()) || '';
+    return r === 'manager' || mail.indexOf('manager') === 0 || mail.indexOf('admin') === 0;
+  };
+
   App.actions['data.seedDemo'] = function () {
+    if (!App.isManager()) { toast('ده للمدير بس', 'bad'); return; }
+    if (!confirm('إضافة بيانات تجريبية على السيرفر؟ البيانات دي بتتضاف جنب أي بيانات موجودة.')) return;
     try { localStorage.removeItem('eyada_install_seen'); } catch (e) {}
     if (App.store && App.store.mode === 'supa') {
       seedAll().then(function () { location.reload(); }).catch(function () { location.reload(); });
@@ -315,6 +329,8 @@
                 (canSt && (a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived') ?
                   '<button class="mini" data-action="noshow.open" data-id="' + a.id + '">مجاش</button>' : '') +
                 (canMsg ? '<button class="mini mini-wa" data-action="msg.open" data-id="' + a.id + '">واتساب</button>' : '') +
+                (canMsg ? '<button class="mini mini-rem" type="button" data-action="reminder.open" data-id="' + a.id + '" aria-label="تذكير المريض قبل الموعد" title="تذكير المريض قبل الموعد"></button>' : '') +
+                (a.status === 'done' ? '<button class="mini mini-fb" type="button" data-action="fb.open" data-id="' + a.id + '" aria-label="تقييم الزيارة" title="تقييم الزيارة"></button>' : '') +
                 '<button class="mini" data-action="appt.open" data-id="' + a.id + '">تفاصيل</button>' +
               '</div>' +
             '</div>' +
