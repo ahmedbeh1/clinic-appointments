@@ -53,6 +53,7 @@ App.views.settings=function(s){
  '<section class="card"><h2 class="sec">حسابك</h2>'+
   '<p class="hint">'+(window.SUPA&&SUPA.enabled?'مسجّل دخول بحساب: '+h(SUPA.email()||'—'):'التطبيق شغال على تخزين المتصفح.')+'</p>'+
   ((window.SUPA&&SUPA.enabled)?'<button class="btn btn-ghost btn-block" data-action="pass.open">تغيير كلمة السر</button>':'')+
+  ((window.SUPA&&SUPA.enabled&&(SUPA.email()||'').indexOf('manager')===0)?'<button class="btn btn-ghost btn-block" data-action="staff.open">إضافة موظف</button>':'')+
  '</section>'+
  '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">'+
   ((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر. النسخة دي بتنزل على الجهاز كاحتياط.':'البيانات على الجهاز ده بس.')+'</p>'+
