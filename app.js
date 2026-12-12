@@ -68,7 +68,10 @@
       s.settings = res[0] || {};
       s.doctors = res[1] || [];
       s.patients = res[2] || [];
-      s.role = s.settings.role || 'reception';
+      /* الدور جاي من الحساب اللي داخل بيه، مش من صف الإعدادات المشترك */
+      var sessionRole = '';
+      try { sessionRole = localStorage.getItem('eyada_role') || ''; } catch (e) {}
+      s.role = sessionRole || s.settings.role || 'reception';
     });
   }
 
