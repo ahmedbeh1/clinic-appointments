@@ -356,7 +356,7 @@
 
     return '' +
       '<div class="page-head"><div class="page-title"><h1>حجز موعد</h1>' +
-        '<p class="sub">بيانات تجريبية — كل حاجة محفوظة على الموبايل نفسه</p></div></div>' +
+        '<p class="sub">' + ((global.SUPA && SUPA.enabled) ? 'البيانات على السيرفر — بتظهر على كل الأجهزة' : 'كل حاجة محفوظة على الموبايل نفسه') + '</p></div></div>' +
       '<form id="book-form" class="form" autocomplete="off" data-action="book.submit">' +
         '<label class="field">' +
           '<span>رقم التليفون (هو الهوية)</span>' +
@@ -617,10 +617,20 @@
       if (!onList) return;
       var sheet = document.getElementById('sheet');
       if (sheet && !sheet.classList.contains('hidden')) return;
-      if (App.pending && (App.pending.book || App.pending.reminder || App.pending.msg || App.pending.fu || App.pending.fb)) return;
+      /* بنوقف بس لو فيه حجز/رسالة شغالين فعلاً — الكائن الفاضي مش «مشغول» */
+      var busy = false;
+      ['book', 'reminder', 'msg', 'fu', 'fb'].forEach(function (k) {
+        var v = App.pending && App.pending[k];
+        if (v && typeof v === 'object' && Object.keys(v).length) busy = true;
+      });
+      if (busy) return;
+      /* التحديث التلقائي مش بيلفّ الشاشة لفوق تحت إيد اللي بيقرا */
+      var y = window.scrollY || window.pageYOffset || 0;
       loadAll().then(function () {
         render();
         if (App.afterRender) App.afterRender();
+        window.scrollTo(0, y);
+        setTimeout(function () { window.scrollTo(0, y); }, 120);
       }).catch(function () {});
     }, 20000);
   }
