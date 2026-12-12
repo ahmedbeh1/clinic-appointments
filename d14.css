@@ -66,3 +66,13 @@
 .cn-photo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .cn-actions { display: grid; gap: 8px; margin-top: 8px; }
 .cn-view .detail-row { padding: 6px 0; }
+
+/* ------------------------------ تقييم المريض (قراءة بس) ------------------------------ */
+.fb-readonly { text-align: center; padding: 8px 0 2px; }
+.fb-stars-ro { font-size: 1.9rem; color: #d97706; letter-spacing: 2px; direction: ltr; display: inline-block; }
+.fb-note-ro { margin: 8px 0 0; color: var(--ink); }
+.fb-preview {
+  white-space: pre-wrap; background: #f7fafb; border: 1px solid var(--line);
+  border-radius: 14px; padding: 12px; margin-top: 10px; font-size: .92rem; line-height: 1.6;
+}
+.fb-actions { display: grid; gap: 8px; margin-top: 12px; }
