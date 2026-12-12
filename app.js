@@ -190,6 +190,13 @@
   App.actions['sheet.close'] = function () { closeSheet(); };
   App.actions['app.retry'] = function () { location.reload(); };
 
+  /* هل السيرفر فاضي فعلاً؟ (بيتحسب من البيانات الحالية) */
+  function wipedByState() {
+    var st = App.state || {};
+    if (!App.store || App.store.mode !== 'supa') return !!App.storeWiped;
+    return !((st.patients && st.patients.length) || (st.appointments && st.appointments.length) || (st.doctors && st.doctors.length));
+  }
+
   /* بانر واضح بدل ما التطبيق يرجع لداتا تجريبية بصمت */
   function showWipedBanner() {
     var root = $('#app');
@@ -668,15 +675,15 @@
         if (App.afterRender) App.afterRender();
         document.body.classList.add('ready');
         startLiveSync();
-        if (App.storeWiped) {
+        /* البانر بيتحسب من حالة البيانات كل مرة — مش مرة واحدة وقت الفتح */
+        var prevAR = App.afterRender;
+        App.afterRender = function () {
+          if (prevAR) { try { prevAR.apply(App, arguments); } catch (e) {} }
+          App.storeWiped = wipedByState();
           showWipedBanner();
-          /* أي إعادة رسم بتمسح #app — فبنعيد البانر بعد كل render */
-          var prevAR = App.afterRender;
-          App.afterRender = function () {
-            if (prevAR) { try { prevAR.apply(App, arguments); } catch (e) {} }
-            showWipedBanner();
-          };
-        }
+        };
+        App.storeWiped = wipedByState();
+        showWipedBanner();
       })
       .catch(function (err) {
         var root = $('#app');
