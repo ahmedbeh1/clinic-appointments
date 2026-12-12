@@ -33,8 +33,9 @@ App.views.settings=function(s){
  '</section>'+
  '<section class="card"><h2 class="sec">الدكاترة ومواعيد عملهم</h2><div id="doctor-list">'+
   s.doctors.map(function(d){var hrs=hoursOf(d),on=Object.keys(hrs).filter(function(k){return hrs[k]&&hrs[k].on;}).length,lv=(d.leave||[]).length;
-   return '<div class="doc-row"><div class="doc-main"><b>'+h(d.name)+'</b><small>'+h(d.title||'')+' · '+on+' يوم عمل'+(lv?' · '+lv+' إجازة':'')+'</small></div>'+
-    '<button class="mini" data-action="doctor.hours" data-id="'+d.id+'">المواعيد</button></div>';}).join('')+'</div>'+
+   return '<div class="doc-row"><div class="doc-main"><b>'+h(d.name)+'</b><small>'+h(d.title||'')+' · '+on+' يوم عمل'+(lv?' · '+lv+' إجازة':'')+(d.active===false?' · متوقف':'')+'</small></div>'+
+    '<button class="mini" data-action="doctor.hours" data-id="'+d.id+'">المواعيد</button>'+
+    (mgr?'<button class="mini" data-action="doctor.remove" data-id="'+d.id+'">حذف</button>':'')+'</div>';}).join('')+'</div>'+
   '<div class="field-row"><input id="doc-name" type="text" placeholder="اسم الدكتور"><button class="btn btn-ghost" data-action="doctor.add2">إضافة</button></div></section>'+
  '<section class="card"><h2 class="sec">إجازات العيادة</h2><div id="holiday-list">'+
   (hol.length?hol.map(function(x,i){return '<div class="edit-row"><span class="hint">'+h(E.formatDateAr(x.date,{withYear:true}))+' — '+h(x.reason||'إجازة')+
@@ -129,6 +130,20 @@ App.actions['leave.remove']=function(el){
  var i=Number(el.getAttribute('data-i')),d=docById(App.pending.hoursDoctor);if(!d)return;
  d.leave=(d.leave||[]).filter(function(x,idx){return idx!==i;});
  App.store.saveDoctor(d).then(refresh).then(function(){App.toast('اتشالت');App.actions['doctor.hours']({getAttribute:function(){return d.id;}});});
+};
+App.actions['doctor.remove']=function(el){
+ if(!App.isManager()){App.toast('ده للمدير بس','bad');return;}
+ var id=el.getAttribute('data-id'),d=docById(id);
+ if(!d)return;
+ if(!confirm('حذف الدكتور '+d.name+'؟ لو عليه مواعيد هيتوقف عن الحجز بدل ما يتمسح.'))return;
+ if(App.store.mode==='supa'&&window.SUPA){
+  SUPA.rest('rpc/delete_doctor',{method:'POST',body:{p_id:id}}).then(function(r){
+   App.toast(r&&r.deactivated?'الدكتور اتوقف — عليه مواعيد':'الدكتور اتحذف');
+   return refresh();
+  }).then(function(){App.render();}).catch(function(){App.toast('مش عارف','bad');});
+  return;
+ }
+ App.store.deleteDoctor(id).then(refresh).then(function(){App.toast('الدكتور اتحذف');App.render();});
 };
 App.actions['holiday.add']=function(){
  var dt=(document.getElementById('holiday-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
