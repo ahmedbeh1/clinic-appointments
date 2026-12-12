@@ -83,9 +83,9 @@
     var path = ctx.patientId + '/' + id + '.' + ext;
     var thumbPath = ctx.patientId + '/' + id + '_t.jpg';
     return makeThumb(file).then(function (thumb) {
-      return sup().uploadObject(path, file, type).then(function () {
+      return sup().uploadObject(BUCKET, path, file, type).then(function () {
         if (!thumb) return null;
-        return sup().uploadObject(thumbPath, thumb, 'image/jpeg').catch(function () { return null; });
+        return sup().uploadObject(BUCKET, thumbPath, thumb, 'image/jpeg').catch(function () { return null; });
       }).then(function () {
         return App.store.addMedia({
           id: id, patientId: ctx.patientId, appointmentId: ctx.appointmentId || null,
