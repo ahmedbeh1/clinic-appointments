@@ -71,6 +71,28 @@
     })).then(function (seeded) { writeAccounts(seeded); return seeded; });
   }
 
+  /* ------------------------------ الدور من السيرفر ------------------------------
+     الدور الحقيقي محفوظ في جدول staff على السيرفر، ومتفرض بـ RLS.
+     لو الجدول مش متاح (مفيش نت) بنرجع لاسم المستخدم زي الأول. */
+  function roleFromUser(user) {
+    user = String(user || '');
+    if (user.indexOf('manager') === 0 || user.indexOf('admin') === 0) return 'manager';
+    if (user.indexOf('doctor') === 0) return 'doctor';
+    return 'reception';
+  }
+  function defaultName(role) {
+    return role === 'manager' ? 'مدير العيادة' : (role === 'doctor' ? 'دكتور' : 'موظف استقبال');
+  }
+  function roleFor(email, user) {
+    if (!(global.SUPA && SUPA.enabled) || !SUPA.rest) {
+      return Promise.resolve({ role: roleFromUser(user), name: '' });
+    }
+    return SUPA.rest('staff?select=role,name&email=eq.' + encodeURIComponent(email)).then(function (rows) {
+      var r = rows && rows[0];
+      return { role: (r && r.role) || roleFromUser(user), name: (r && r.name) || '' };
+    }).catch(function () { return { role: roleFromUser(user), name: '' }; });
+  }
+
   /* ------------------------------ الجلسة ------------------------------ */
   function readSession() {
     try {
@@ -222,17 +244,19 @@
     var login;
     if (global.SUPA && SUPA.enabled) {
       login = SUPA.signIn(user, pass).then(function () {
-        var role = user.indexOf('manager') === 0 || user.indexOf('admin') === 0 ? 'manager' : 'reception';
-        var t = readTries(); delete t[user]; writeTries(t);
-        try { localStorage.setItem('eyada_last_user', user); } catch (e) {}
-        var session = writeSession({
-          id: user, name: role === 'manager' ? 'مدير العيادة' : 'موظف استقبال', role: role
+        var email = user.indexOf('@') < 0 ? user + '@' + SUPA.domain : user;
+        return roleFor(email, user).then(function (info) {
+          var t = readTries(); delete t[user]; writeTries(t);
+          try { localStorage.setItem('eyada_last_user', user); } catch (e) {}
+          var session = writeSession({
+            id: user, name: info.name || defaultName(info.role), role: info.role
+          });
+          hideLock();
+          applyUser(session);
+          /* إعادة تحميل عشان البيانات تتحمّل بالتوكن الجديد */
+          setTimeout(function () { location.reload(); }, 250);
+          return 'ok';
         });
-        hideLock();
-        applyUser(session);
-        /* إعادة تحميل عشان البيانات تتحمّل بالتوكن الجديد */
-        setTimeout(function () { location.reload(); }, 250);
-        return 'ok';
       }).catch(function (e) {
         return badPass(e && e.message ? e.message : 'الرمز السري غلط. جرّب تاني.');
       });
@@ -349,6 +373,7 @@
     if (!session) { showLock(); return; }
     hideLock();
     applyUser(session);
+    refreshSessionRole(session);
     idleWatch(session);
     setInterval(guardRoleSwitcher, 400);
     guardRoleSwitcher();
@@ -356,6 +381,19 @@
     setInterval(function () {
       if (!readSession() && !busy) showLock('الجلسة خلصت. ادخل تاني.');
     }, 30000);
+  }
+
+  /* الدور ممكن يتغيّر من السيرفر (المدير بيدّي حد دور دكتور) — بنقراه كل فتحة */
+  function refreshSessionRole(session) {
+    if (!(global.SUPA && SUPA.enabled)) return;
+    var email = '';
+    try { email = localStorage.getItem('eyada_supa_email') || ''; } catch (e) {}
+    if (!email) return;
+    roleFor(email, session.id).then(function (info) {
+      if (!info || !info.role || info.role === session.role) return;
+      var s2 = writeSession({ id: session.id, name: info.name || session.name, role: info.role });
+      applyUser(s2);
+    }).catch(function () {});
   }
 
   global.Auth = {
