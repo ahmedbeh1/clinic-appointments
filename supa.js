@@ -301,7 +301,8 @@
     });
   };
   SupaStore.prototype.deletePatient = function (id) {
-    return SUPA.rest('patients?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    /* الحذف المباشر مرفوض من السيرفر — بيمر على الدالة اللي بتتأكد إن اللي بيحذف مدير */
+    return SUPA.rest('rpc/delete_patient', { method: 'POST', body: { p_id: id } });
   };
 
   SupaStore.prototype.listDoctors = function () {
