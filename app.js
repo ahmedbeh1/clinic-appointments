@@ -627,6 +627,8 @@
       if (busy) return;
       /* التحديث التلقائي مش بيلفّ الشاشة لفوق تحت إيد اللي بيقرا */
       var y = window.scrollY || window.pageYOffset || 0;
+      /* لو حد بعيد عن أول الصفحة مش بنعيد الرسم — التحديث التلقائي ميحركش مكانه */
+      if (y > 24) return;
       App._keepScroll = true;
       loadAll().then(function () {
         render();
