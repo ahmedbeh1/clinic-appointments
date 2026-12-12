@@ -173,7 +173,8 @@
     $$('.tabbar a').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('href') === '#/' + route.name);
     });
-    window.scrollTo(0, 0);
+    /* التحديث التلقائي بيمنع الرجوع لأول الصفحة */
+    if (!App._keepScroll) window.scrollTo(0, 0);
   }
 
   App.go = go;
@@ -626,12 +627,13 @@
       if (busy) return;
       /* التحديث التلقائي مش بيلفّ الشاشة لفوق تحت إيد اللي بيقرا */
       var y = window.scrollY || window.pageYOffset || 0;
+      App._keepScroll = true;
       loadAll().then(function () {
         render();
         if (App.afterRender) App.afterRender();
         window.scrollTo(0, y);
         setTimeout(function () { window.scrollTo(0, y); }, 120);
-      }).catch(function () {});
+      }).catch(function () {}).then(function () { App._keepScroll = false; });
     }, 20000);
   }
 
