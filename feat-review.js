@@ -45,43 +45,24 @@
     return out;
   }
 
-  /* ------------------------------ نص الطلب ------------------------------ */
-  function requestText(rating, patientName, appt) {
-    var s = App.state.settings || {};
-    var clinic = s.clinicName || 'العيادة';
-    var phoneRaw = s.clinicPhone || '';
-    var phone = phoneRaw ? '\u2066' + phoneRaw + '\u2069' : '';
-    var url = googleUrl();
-    var name = patientName || 'حضرتك';
-    var lines = ['أهلاً ' + name + '،', 'شكراً لزيارتك ' + clinic + '.'];
-    if (url) {
-      lines.push('لو عندك دقيقة، تقييمك على جوجل بيساعد ناس تانية تلاقينا:');
-      lines.push(url);
-    } else if (phone) {
-      lines.push('لو حابب تقولنا أي حاجة تانية، إحنا موجودين على ' + phone + '.');
-    }
-    if (rating < 4) {
-      lines.push('ولو في أي حاجة ضايقتك، عايزين نعرفها — كلمنا' + (phone ? ' على ' + phone : '') +
-        '، ومدير العيادة هيتابع معاك.');
-    }
-    lines.push('— ' + clinic);
-    return lines.join('\n');
+  /* ------------------------------ نص الطلب ------------------------------
+     المريض هو اللي بيقيّم من اللينك على موبايله — مفيش نجوم على شاشة العيادة. */
+  function rateUrl(token) {
+    var base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    return base + 'rate.html?t=' + encodeURIComponent(token);
   }
 
-  /* ------------------------------ شاشة التقييم ------------------------------ */
-  function paintStars(box, value) {
-    box.setAttribute('data-value', value);
-    var btns = box.querySelectorAll('.star-btn');
-    for (var i = 0; i < btns.length; i++) {
-      var v = +btns[i].getAttribute('data-star');
-      btns[i].classList.toggle('on', v <= value);
-      btns[i].setAttribute('aria-checked', v === value ? 'true' : 'false');
-    }
-    var lbl = box.querySelector('.star-label');
-    if (lbl) {
-      var names = { 1: 'سيء', 2: 'مش كويس', 3: 'مقبول', 4: 'كويس', 5: 'ممتاز' };
-      lbl.textContent = value ? names[value] : 'اختار من ١ لـ ٥';
-    }
+  function requestText(patientName, link) {
+    var s = App.state.settings || {};
+    var clinic = s.clinicName || 'العيادة';
+    var name = patientName || 'حضرتك';
+    return [
+      'أهلاً ' + name + '،',
+      'شكراً لزيارتك ' + clinic + '.',
+      'قيّم زيارتك في دقيقة من اللينك ده:',
+      link,
+      '— ' + clinic
+    ].join('\n');
   }
 
   App.actions['fb.open'] = function (el) {
@@ -89,71 +70,38 @@
     App.store.getAppointment(id).then(function (appt) {
       if (!appt) return;
       return App.store.getPatient(appt.patientId).then(function (p) {
-        var cur = parseInt(appt.rating, 10) || 0;
-        var starBtns = [1, 2, 3, 4, 5].map(function (n) {
-          return '<button type="button" class="star-btn" role="radio" aria-checked="false" ' +
-            'data-action="fb.star" data-star="' + n + '" aria-label="' + n + ' من ٥">★</button>';
-        }).join('');
-
-        App.openSheet('تقييم زيارة ' + (p ? p.name : ''),
-          '<div class="fb-sum">' + App.h(p ? p.name : '') + ' · ' +
-            App.h(fmt(appt.date)) + ' ' + App.h(E.formatTimeAr(appt.time)) + '</div>' +
-          '<div class="stars" id="fb-stars" role="radiogroup" aria-label="التقييم">' +
-            starBtns + '<span class="star-label"></span></div>' +
-          '<label class="field"><span>ملاحظة (اختياري)</span>' +
-            '<textarea id="fb-note" rows="3" placeholder="إيه اللي عجبك أو إيه اللي محتاج يتحسن؟">' +
-            App.h(appt.ratingNote || '') + '</textarea></label>' +
-          '<div id="fb-next"></div>',
-          { footer: '<button class="btn btn-primary btn-block" data-action="fb.save" data-id="' + appt.id + '">حفظ التقييم</button>' });
-
-        var box = document.getElementById('fb-stars');
-        paintStars(box, cur);
-      });
-    });
-  };
-
-  App.actions['fb.star'] = function (el) {
-    var v = +el.getAttribute('data-star');
-    var box = document.getElementById('fb-stars');
-    if (box) paintStars(box, v);
-  };
-
-  App.actions['fb.save'] = function (el) {
-    var id = el.getAttribute('data-id');
-    var box = document.getElementById('fb-stars');
-    var note = (document.getElementById('fb-note') || {}).value || '';
-    var rating = box ? +box.getAttribute('data-value') : 0;
-    if (!rating) { App.toast('اختار عدد النجوم الأول'); return; }
-
-    App.store.getAppointment(id).then(function (appt) {
-      if (!appt) return;
-      appt.rating = rating;
-      appt.ratingNote = note.trim();
-      appt.ratingAt = E.nowISO ? E.nowISO() : new Date().toISOString();
-      appt.needsAttention = rating < 4; /* التقييم الواطي بيتسجل كملاحظة داخلية للعيادة */
-      return App.store.saveAppointment(appt).then(function () {
-        return App.store.getPatient(appt.patientId).then(function (p) {
-          var text = requestText(rating, p ? p.name : '', appt);
-          var good = rating >= minStars();
+        var rated = parseInt(appt.rating, 10) || 0;
+        var head = '<div class="fb-sum">' + App.h(p ? p.name : '') + ' · ' +
+          App.h(fmt(appt.date)) + ' ' + App.h(E.formatTimeAr(appt.time)) + '</div>';
+        if (rated) {
+          App.openSheet('تقييم زيارة ' + (p ? p.name : ''),
+            head +
+            '<div class="fb-readonly"><span class="fb-stars-ro">' + stars(rated) + '</span>' +
+            (appt.ratingNote ? '<p class="fb-note-ro">' + App.h(appt.ratingNote) + '</p>' : '') +
+            '<p class="hint">التقييم ده جه من المريض من لينك الزيارة — مش من العيادة.</p></div>');
+          return;
+        }
+        if (!(global.SUPA && SUPA.rest)) { App.toast('لينك التقييم محتاج السيرفر', 'bad'); return; }
+        App.openSheet('طلب تقييم من المريض', head + '<p class="hint">بنجهّز اللينك…</p>');
+        SUPA.rest('rpc/rating_link', { method: 'POST', body: { p_appointment_id: appt.id } }).then(function (token) {
+          var link = rateUrl(token);
+          var text = requestText(p ? p.name : '', link);
+          App.pending.fb = { appt: appt, patient: p, text: text, link: link };
           var phone = p ? p.phone : '';
-          var next = document.getElementById('fb-next');
-          if (next) {
-            next.innerHTML =
-              '<div class="fb-outcome ' + (good ? 'fb-good' : 'fb-bad') + '">' +
-                (googleUrl()
-                  ? 'الرسالة فيها لينك تقييم جوجل زي أي مريض تاني.'
-                  : 'لينك جوجل مش متسجل في الإعدادات — الرسالة هتدعوه يكلم العيادة.') +
-                (good ? '' : ' والتقييم ده اتسجل كملاحظة داخلية إن مدير العيادة يتابع معاه.') +
-              '</div>' +
-              '<div class="fb-actions">' +
-                '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fb-wa" ' +
-                  'data-action="fb.sent" data-id="' + appt.id + '" href="' + App.h(E.waLink(phone, text)) + '">' +
-                  'افتح واتساب وابعت الطلب</a>' +
-                '<button class="btn btn-ghost btn-block" data-action="fb.copy">انسخ النص</button>' +
-              '</div>';
-            App.pending.fb = { appt: appt, patient: p, text: text };
-          }
-          /* الرسالة الناتجة فوق بتقول إن التقييم اتحفظ، فمش محتاجين توست فوق الشيت */
+          App.openSheet('طلب تقييم من المريض',
+            head +
+            '<p class="hint">المريض بيفتح اللينك على موبايله، يختار النجوم ويكتب ملاحظة — من غير تسجيل دخول. ' +
+              'التقييم بيظهر هنا لوحده بعد ما يبعته.</p>' +
+            '<div class="fb-preview">' + App.h(text) + '</div>' +
+            '<div class="fb-actions">' +
+              '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fb-wa" ' +
+                'data-action="fb.sent" data-id="' + appt.id + '" href="' + App.h(E.waLink(phone, text)) + '">' +
+                'افتح واتساب وابعت اللينك</a>' +
+              '<button class="btn btn-ghost btn-block" data-action="fb.copy">انسخ اللينك</button>' +
+            '</div>');
+        }).catch(function () {
+          App.closeSheet();
+          App.toast('مش عارف أعمل لينك التقييم', 'bad');
         });
       });
     });
@@ -162,7 +110,10 @@
   App.actions['fb.copy'] = function () {
     var m = App.pending.fb;
     if (!m) return;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.text).then(function () { App.toast('النص اتنسخ'); });
+    var txt = m.link || m.text;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { App.toast('اللينك اتنسخ'); });
+    }
   };
 
   App.actions['fb.sent'] = function () {
