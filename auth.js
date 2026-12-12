@@ -267,7 +267,8 @@
       var App = global.App;
       App.state.role = session.role;
       if (App.state.settings) App.state.settings.role = session.role;
-      try { App.store.saveSettings({ role: session.role }); } catch (e) {}
+      /* الدور بقى في الجلسة على الجهاز، مش في صف الإعدادات المشترك */
+      try { localStorage.setItem('eyada_role', session.role); } catch (e) {}
       updateHeader(session);
       if (App.render) App.render();
       if (App.afterRender) App.afterRender();
