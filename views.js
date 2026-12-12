@@ -680,6 +680,41 @@
     });
   };
 
+  /* ------------------------------ إضافة موظف ------------------------------ */
+  App.actions['staff.open'] = function () {
+    if (!(global.SUPA && SUPA.enabled)) { App.toast('إضافة الموظفين محتاجة السيرفر', 'bad'); return; }
+    App.openSheet('إضافة موظف',
+      '<label class="field"><span>اسم المستخدم (حروف إنجليزي)</span>' +
+        '<input id="st-user" type="text" dir="ltr" autocapitalize="none" placeholder="sara"></label>' +
+      '<label class="field"><span>الاسم الظاهر</span><input id="st-name" type="text" placeholder="سارة"></label>' +
+      '<label class="field"><span>كلمة السر</span>' +
+        '<input id="st-pass" type="password" autocomplete="new-password" placeholder="٨ حروف على الأقل"></label>' +
+      '<p class="hint">الحساب بيتعمل على السيرفر فورًا، والموظف بيدخل بنفس اسم المستخدم ده من أي جهاز.</p>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="staff.save">إنشاء الحساب</button>' +
+                '<button class="btn btn-ghost btn-block" data-action="sheet.close">إلغاء</button>' });
+  };
+
+  App.actions['staff.save'] = function () {
+    var u = ((document.getElementById('st-user') || {}).value || '').trim().toLowerCase();
+    var n = ((document.getElementById('st-name') || {}).value || '').trim();
+    var p = (document.getElementById('st-pass') || {}).value || '';
+    if (!/^[a-z0-9._-]{3,20}$/.test(u)) { App.toast('اسم المستخدم حروف إنجليزي وأرقام، ٣ لـ ٢٠ حرف', 'bad'); return; }
+    if (p.length < 8) { App.toast('كلمة السر قصيرة — ٨ حروف على الأقل', 'bad'); return; }
+    SUPA.rest('rpc/create_staff', {
+      method: 'POST',
+      body: { p_email: u + '@' + SUPA.domain, p_password: p, p_name: n || u }
+    }).then(function () {
+      App.closeSheet();
+      App.toast('الحساب اتعمل: ' + u);
+    }).catch(function (e) {
+      var m = e && e.message ? e.message : '';
+      if (/not allowed/i.test(m)) m = 'الحساب ده مش من حقه يضيف موظفين';
+      else if (/already exists/i.test(m)) m = 'فيه حساب بنفس اسم المستخدم';
+      else if (/too short/i.test(m)) m = 'كلمة السر قصيرة';
+      App.toast(m || 'مش عارف أعمل الحساب', 'bad');
+    });
+  };
+
   /* ------------------------------ أدوات ------------------------------ */
   function loadAndGo(hash, msg) {
     return loadAll().then(function () {
