@@ -50,7 +50,9 @@
     });
 
     if (!order.length) {
-      box.innerHTML = '<div class="empty">مفيش نتايج للبحث ده.</div>';
+      box.innerHTML = '<div class="empty">' + (App.state.query
+        ? 'مفيش نتايج للبحث ده.'
+        : 'مفيش مرضى لسه — أول مريض بيتضاف من زر «حجز» فوق.') + '</div>';
       return;
     }
 
