@@ -48,6 +48,31 @@
       });
     },
 
+    /* تغيير كلمة السر للحساب الحالي */
+    changePassword: function (newPass) {
+      return fetch(SUPA.url + '/auth/v1/user', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPA.key,
+          Authorization: 'Bearer ' + SUPA.token()
+        },
+        body: JSON.stringify({ password: newPass })
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+          if (!r.ok) {
+            var m = (j && (j.msg || j.message || j.error_description)) || '';
+            if (/should be different/i.test(m)) throw new Error('كلمة السر الجديدة لازم تكون مختلفة عن القديمة');
+            if (/weak|password/i.test(m) && r.status === 422) throw new Error('كلمة السر ضعيفة — جرّب واحدة أقوى');
+            throw new Error(m || 'مش عارف أغير كلمة السر');
+          }
+          return true;
+        });
+      });
+    },
+
     /* REST على PostgREST */
     rest: function (path, opts) {
       opts = opts || {};
@@ -77,6 +102,49 @@
       });
     }
   };
+
+  /* ------------------------------ كاش القراءة ------------------------------ */
+  var CACHE_PREFIX = 'eyada_cache_';
+  function cachePut(key, val) {
+    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: val })); } catch (e) {}
+  }
+  function cacheGet(key) {
+    try {
+      var raw = localStorage.getItem(CACHE_PREFIX + key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return o ? o.val : null;
+    } catch (e) { return null; }
+  }
+  function showOfflineBar() {
+    if (!document.body || document.getElementById('offline-bar')) return;
+    var d = document.createElement('div');
+    d.id = 'offline-bar';
+    d.className = 'offline-bar';
+    d.textContent = 'مفيش اتصال — اللي بتشوفه آخر بيانات محفوظة على الجهاز. أي تعديل دلوقتي مش هيتحفظ.';
+    document.body.insertBefore(d, document.body.firstChild);
+  }
+  function hideOfflineBar() {
+    var d = document.getElementById('offline-bar');
+    if (d) d.remove();
+  }
+  /* بيقرا من السيرفر وبيحفظ آخر نتيجة؛ لو النت قطع بيرجع لآخر نسخة محفوظة */
+  function withCache(key, run) {
+    return run().then(function (data) {
+      cachePut(key, data);
+      SUPA.offline = false;
+      hideOfflineBar();
+      return data;
+    }).catch(function (e) {
+      var cached = cacheGet(key);
+      if (cached !== null && cached !== undefined) {
+        SUPA.offline = true;
+        showOfflineBar();
+        return cached;
+      }
+      throw e;
+    });
+  }
 
   /* =========================================================================
      SupaStore — نفس واجهة LocalStore بالظبط، بس على السيرفر
@@ -135,8 +203,10 @@
 
   SupaStore.prototype.listPatients = function () {
     if (!SUPA.token()) return Promise.resolve([]);
-    return SUPA.rest('patients?select=*&order=name.asc').then(function (rows) {
-      return (rows || []).map(mapPatient);
+    return withCache('patients', function () {
+      return SUPA.rest('patients?select=*&order=name.asc').then(function (rows) {
+        return (rows || []).map(mapPatient);
+      });
     });
   };
   SupaStore.prototype.getPatient = function (id) {
@@ -166,7 +236,9 @@
 
   SupaStore.prototype.listDoctors = function () {
     if (!SUPA.token()) return Promise.resolve([]);
-    return SUPA.rest('doctors?select=*&order=name.asc').then(function (rows) { return (rows || []).map(mapDoctor); });
+    return withCache('doctors', function () {
+      return SUPA.rest('doctors?select=*&order=name.asc').then(function (rows) { return (rows || []).map(mapDoctor); });
+    });
   };
   SupaStore.prototype.saveDoctor = function (d) {
     var row = unmapDoctor(d);
@@ -189,7 +261,9 @@
     if (q.status) qs.push('status=eq.' + encodeURIComponent(q.status));
     if (q.statuses && q.statuses.length) qs.push('status=in.(' + q.statuses.join(',') + ')');
     qs.push('order=date.asc,time.asc');
-    return SUPA.rest('appointments?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapAppt); });
+    return withCache('appointments', function () {
+      return SUPA.rest('appointments?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapAppt); });
+    });
   };
   SupaStore.prototype.getAppointment = function (id) {
     if (!SUPA.token()) return Promise.resolve(null);
@@ -224,7 +298,9 @@
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
     qs.push('order=sent_at.desc');
-    return SUPA.rest('messages?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapMsg); });
+    return withCache('messages', function () {
+      return SUPA.rest('messages?' + qs.join('&')).then(function (rows) { return (rows || []).map(mapMsg); });
+    });
   };
   SupaStore.prototype.addMessage = function (m) {
     var row = unmapMsg(m);
@@ -239,9 +315,11 @@
 
   SupaStore.prototype.getSettings = function () {
     if (!SUPA.token()) return Promise.resolve({});
-    return SUPA.rest('settings?select=*&id=eq.app').then(function (rows) {
-      var d = (rows && rows[0] && rows[0].data) || {};
-      return Object.assign({ id: 'app' }, d);
+    return withCache('settings', function () {
+      return SUPA.rest('settings?select=*&id=eq.app').then(function (rows) {
+        var d = (rows && rows[0] && rows[0].data) || {};
+        return Object.assign({ id: 'app' }, d);
+      });
     });
   };
   SupaStore.prototype.saveSettings = function (patch) {
