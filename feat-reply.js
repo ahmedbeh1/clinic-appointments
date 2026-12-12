@@ -28,6 +28,8 @@
       state.msgs.forEach(function (m) {
         if (!m.appointmentId) return;
         if (SENT_KINDS.indexOf(m.kind) < 0) return;
+        /* رسالة اتفتحت بس ما اتبعتتش مش بتستاهل زرار «رد» */
+        if ((m.state || 'sent') !== 'sent') return;
         var cur = byAppt[m.appointmentId];
         if (!cur || String(m.sentAt) > String(cur.sentAt)) byAppt[m.appointmentId] = m;
       });
