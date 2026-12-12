@@ -440,7 +440,7 @@
     var roles = ['reception', 'doctor'];
     return '' +
       '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1>' +
-        '<p class="sub">نسخة أولى — البيانات على الجهاز بس</p></div></div>' +
+        '<p class="sub">' + ((global.SUPA && SUPA.enabled) ? 'البيانات على السيرفر' : 'نسخة أولى — البيانات على الجهاز بس') + '</p></div></div>' +
       '<section class="card">' +
         '<h2 class="sec">الدور على الجهاز ده</h2>' +
         '<div class="segmented">' + roles.map(function (r) {
@@ -503,7 +503,9 @@
         '<p class="hint">الزرار ده بيظهر بس لما التطبيق شغال على بيانات تجريبية.</p>' +
         '<button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button>' +
       '</section>' : '') +
-      '<p class="foot-note">نسخة أولى للتجربة · البيانات تجريبية · مفيش سيرفر لسه</p>';
+      '<p class="foot-note">' + ((global.SUPA && SUPA.enabled)
+        ? 'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة'
+        : 'نسخة أولى للتجربة · البيانات تجريبية · مفيش سيرفر لسه') + '</p>';
   };
 
   global.paintSettings = function () {
