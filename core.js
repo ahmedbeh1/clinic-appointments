@@ -242,13 +242,19 @@
       id: 'reception',
       label: 'استقبال',
       can: { book: true, editPatients: true, changeStatus: true, message: true,
-        settings: true, clinicalNotes: false, delete: true }
+        settings: true, clinicalNotes: false, delete: true, deletePatient: false }
     },
     doctor: {
       id: 'doctor',
       label: 'دكتور',
       can: { book: false, editPatients: false, changeStatus: true, message: false,
-        settings: false, clinicalNotes: true, delete: false }
+        settings: false, clinicalNotes: true, delete: false, deletePatient: false }
+    },
+    manager: {
+      id: 'manager',
+      label: 'مدير العيادة',
+      can: { book: true, editPatients: true, changeStatus: true, message: true,
+        settings: true, clinicalNotes: true, delete: true, deletePatient: true }
     }
   };
 
