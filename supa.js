@@ -391,14 +391,13 @@
       });
     });
   };
+  /* الحفظ بقى دمج على السيرفر نفسه: جهازين بيحفظوا حقول مختلفة مش بيمسحوا شغل بعض */
   SupaStore.prototype.saveSettings = function (patch) {
-    var self = this;
-    return self.getSettings().then(function (cur) {
-      var next = Object.assign({}, cur, patch);
-      delete next.id;
-      return SUPA.rest('settings?on_conflict=id', {
-        method: 'POST', body: [{ id: 'app', data: next }], prefer: 'resolution=merge-duplicates,return=representation'
-      }).then(function () { return Object.assign({ id: 'app' }, next); });
+    var clean = Object.assign({}, patch);
+    delete clean.id;
+    return SUPA.rest('rpc/merge_settings', { method: 'POST', body: { p_patch: clean } }).then(function (data) {
+      var d = data || {};
+      return Object.assign({ id: 'app' }, d);
     });
   };
 
