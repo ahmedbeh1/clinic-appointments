@@ -184,6 +184,7 @@
 
   /* ------------------------------ أفعال مشتركة ------------------------------ */
   App.actions['sheet.close'] = function () { closeSheet(); };
+  App.actions['app.retry'] = function () { location.reload(); };
 
   /* بانر واضح بدل ما التطبيق يرجع لداتا تجريبية بصمت */
   function showWipedBanner() {
@@ -600,6 +601,27 @@
       });
   }
 
+  /* ------------------------------ تحديث تلقائي ------------------------------ */
+  /* الشاشات اللي بتتغير بسرعة (النهاردة/المرضى) بتقرا من السيرفر كل ٢٠ ثانية
+     عشان حجز على جهاز يظهر على جهاز تاني من غير ما حد يعمل تحديث */
+  function startLiveSync() {
+    if (startLiveSync._on) return;
+    startLiveSync._on = true;
+    setInterval(function () {
+      if (document.hidden) return;
+      var h = String(location.hash || '');
+      var onList = (h === '' || h === '#' || h === '#/' || h.indexOf('#/today') === 0 || h.indexOf('#/patients') === 0);
+      if (!onList) return;
+      var sheet = document.getElementById('sheet');
+      if (sheet && !sheet.classList.contains('hidden')) return;
+      if (App.pending && (App.pending.book || App.pending.reminder || App.pending.msg || App.pending.fu || App.pending.fb)) return;
+      loadAll().then(function () {
+        render();
+        if (App.afterRender) App.afterRender();
+      }).catch(function () {});
+    }, 20000);
+  }
+
   /* ------------------------------ تشغيل ------------------------------ */
   function boot() {
     /* بنطلب من المتصفح إنه مايمسحش البيانات تلقائيًا */
@@ -612,6 +634,7 @@
         render();
         if (App.afterRender) App.afterRender();
         document.body.classList.add('ready');
+        startLiveSync();
         if (App.storeWiped) {
           showWipedBanner();
           /* أي إعادة رسم بتمسح #app — فبنعيد البانر بعد كل render */
@@ -624,9 +647,13 @@
       })
       .catch(function (err) {
         var root = $('#app');
+        var offline = !(err && err.status);
         if (root) {
-          root.innerHTML = '<div class="empty">في مشكلة في تشغيل التطبيق.<br><small>' +
-            h(err && err.message ? err.message : String(err)) + '</small></div>';
+          root.innerHTML = '<div class="empty">' +
+            '<b>' + (offline ? 'مفيش اتصال بالسيرفر.' : 'السيرفر رفض الطلب.') + '</b><br>' +
+            '<small>البيانات مش موجودة على الجهاز ده لسه، فمحتاجين نت مرة واحدة على الأقل.</small><br><br>' +
+            '<button class="btn btn-primary" data-action="app.retry">حاول تاني</button>' +
+            '</div>';
         }
       });
   }
