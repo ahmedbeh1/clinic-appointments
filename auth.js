@@ -74,6 +74,8 @@
   /* ------------------------------ الجلسة ------------------------------ */
   function readSession() {
     try {
+      /* مع السيرفر: الجلسة المحلية لوحدها مش كفاية — لازم توكن Supabase كمان */
+      if (global.SUPA && SUPA.enabled && !SUPA.token()) return null;
       var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
       if (!s || !s.exp || s.exp < Date.now()) return null;
       return s;
