@@ -141,6 +141,12 @@
   }
 
   function showLock(msg) {
+    try {
+      if (sessionStorage.getItem('eyada_signed_out') === '1') {
+        sessionStorage.removeItem('eyada_signed_out');
+        msg = 'الجلسة خلصت — ادخل تاني بنفس الحساب.';
+      }
+    } catch (e) {}
     buildLock();
     lockEl.hidden = false;
     document.documentElement.classList.add('locked');
