@@ -289,18 +289,23 @@
   };
 
   /* ------------------------------ ملف المريض ------------------------------ */
+  var patientSeq = 0;
   function renderPatient() {
     var m = String(location.hash).match(/^#\/patient\/(.+)$/);
     if (!m) return;
     var pid = m[1];
-    var old = document.getElementById('rv-patient');
-    if (old) old.remove();
+    var my = ++patientSeq;
+    var olds = document.querySelectorAll('.rv-patient, #rv-patient');
+    for (var k = 0; k < olds.length; k++) olds[k].remove();
     App.store.listAppointments({ patientId: pid }).then(function (rows) {
+      if (my !== patientSeq) return; /* رندر أحدث بدأ — منضيفش نسخة زيادة */
       var rated = (rows || []).filter(function (a) { return a.rating; })
         .sort(function (x, y) { return String(y.date) < String(x.date) ? -1 : 1; });
       if (!rated.length) return;
       var main = document.getElementById('app');
       if (!main) return;
+      var dups = document.querySelectorAll('.rv-patient, #rv-patient');
+      for (var q = 0; q < dups.length; q++) dups[q].remove();
       var box = document.createElement('section');
       box.id = 'rv-patient';
       box.className = 'fu-section rv-patient';
