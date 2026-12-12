@@ -76,7 +76,7 @@
     try { localStorage.setItem('eyada_install_seen', '1'); } catch (e) {}
   }
 
-  function seedIfEmpty() {
+  function seedAll() {
     return App.store.getSettings().then(function (settings) {
       if (settings && settings.seeded) { markInstall(); return Promise.resolve(false); }
       var seen = false;
@@ -134,6 +134,19 @@
     });
   }
 
+  /* الزرع: على السيرفر مفيش زرع تلقائي خالص — السيرفر الفاضي بيعرض بانر
+     والاستقبال هو اللي يختار يبدأ ببيانات تجريبية. محليًا بنحترم أثر التركيب. */
+  function seedIfEmpty() {
+    if (App.store && App.store.mode === 'supa') {
+      return App.store.listPatients().then(function (ps) {
+        markInstall();
+        if (!ps || !ps.length) App.storeWiped = true;
+        return false;
+      });
+    }
+    return seedAll();
+  }
+
   /* ------------------------------ الراوتر ------------------------------ */
   function parseHash() {
     var raw = (location.hash || '#/today').replace(/^#\/?/, '');
@@ -179,15 +192,24 @@
     var d = document.createElement('div');
     d.id = 'wiped-banner';
     d.className = 'wiped-banner';
-    d.innerHTML = '<b>مفيش بيانات في المتصفح ده.</b>' +
-      '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح. ' +
-      'لو عندك نسخة احتياطية استرجعها من الإعدادات، أو ابدأ ببيانات تجريبية لحد ما تدخل بياناتك.</small>' +
+    var remote = App.store && App.store.mode === 'supa';
+    d.innerHTML = (remote
+        ? '<b>مفيش بيانات على السيرفر لسه.</b>' +
+          '<small>الحساب شغال ومربوط بالسيرفر، بس مفيش مرضى ولا مواعيد متسجلين. ' +
+          'ابدأ بإدخال بيانات العيادة، أو جرّب ببيانات تجريبية لحد ما تدخل الحقيقي.</small>'
+        : '<b>مفيش بيانات في المتصفح ده.</b>' +
+          '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح. ' +
+          'لو عندك نسخة احتياطية استرجعها من الإعدادات، أو ابدأ ببيانات تجريبية لحد ما تدخل بياناتك.</small>') +
       '<button class="btn btn-primary btn-block" data-action="data.seedDemo">ابدأ ببيانات تجريبية</button>';
     root.insertBefore(d, root.firstChild);
   }
 
   App.actions['data.seedDemo'] = function () {
     try { localStorage.removeItem('eyada_install_seen'); } catch (e) {}
+    if (App.store && App.store.mode === 'supa') {
+      seedAll().then(function () { location.reload(); }).catch(function () { location.reload(); });
+      return;
+    }
     location.reload();
   };
 
