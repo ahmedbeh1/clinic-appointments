@@ -122,17 +122,14 @@
         '<h2 class="sec">المواعيد الجاية</h2>' +
         (upcoming.length ? upcoming.map(function (a) { return apptLine(a, true); }).join('') :
           '<p class="hint">مفيش مواعيد جاية.</p>') +
-        '<h2 class="sec">مواعيد فاتت</h2>' +
-        (past.length ? past.map(function (a) { return apptLine(a, false); }).join('') :
-          '<p class="hint">مفيش مواعيد قديمة.</p>') +
-        '<h2 class="sec">سجل الرسايل</h2>' +
-        '<p class="hint">' + (lastMsg ? 'آخر رسالة: ' + h(E.relativeDayLabel(E.todayKey(new Date(lastMsg.sentAt)))) + ' — ' + h(kindLabel(lastMsg.kind)) : 'لسه مبعتنالهوش أي رسالة.') + '</p>' +
-        (msgs.length ? msgs.map(function (m) {
-          return '<div class="msg-row"><span class="msg-kind">' + h(kindLabel(m.kind)) +
-            (m.state === 'opened' ? ' <span class="msg-state">اتفتحت</span>' : '') + '</span>' +
-            '<span class="msg-text">' + h(m.text) + '</span>' +
-            '<span class="msg-time">' + h(E.relativeDayLabel(E.todayKey(new Date(m.sentAt)))) + '</span></div>';
-        }).join('') : '');
+        '<h2 class="sec">الملف الزمني</h2>' +
+        '<div id="pt-timeline" class="tl-wrap"><p class="hint">بيتحمّل…</p></div>' +
+        (can('clinicalNotes')
+          ? '<h2 class="sec">الصور والأشعة</h2><div id="pt-media" class="media-wrap"></div>'
+          : '');
+      /* الملف الزمني بيتجمع في feat-clinical.js — الزيارات والملاحظات والصور
+         والرسايل والتقييمات والمتابعات في ترتيب واحد */
+      if (global.paintClinical) global.paintClinical(id);
     });
   };
 
@@ -268,11 +265,13 @@
           }
           return '<button class="chip ' + (a.status === x.id ? 'chip-active' : '') + '" data-action="appt.status" data-id="' + a.id + '" data-status="' + x.id + '">' + h(x.label) + '</button>';
         }).join('') + '</div>' +
-        '<h3 class="sec">سجل الحالة</h3><div class="log">' + log + '</div>',
+        '<h3 class="sec">سجل الحالة</h3><div class="log">' + log + '</div>' +
+        (can('clinicalNotes') ? '<div id="visit-clinical" class="visit-clinical"><p class="hint">بنجهّز الملاحظة…</p></div>' : ''),
         { footer:
           '<button class="btn btn-wa btn-block" data-action="msg.open" data-id="' + a.id + '">رسالة واتساب</button>' +
           (can('delete') ? '<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="' + a.id + '">حذف الموعد</button>' : '')
         });
+      if (can('clinicalNotes') && global.paintVisitClinical) global.paintVisitClinical(a);
     });
   };
 
@@ -305,9 +304,21 @@
       return App.store.listAppointments({ patientId: id }).then(function (appts) {
         var n = appts.length;
         if (!confirm('حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. مش ممكن نرجّعهم.')) return;
-        /* على السيرفر الحذف بيتم في دالة بتتأكد إن اللي بيحذف مدير */
+        /* على السيرفر الحذف بيتم في دالة بتتأكد إن اللي بيحذف مدير.
+           صور المريض بتتشال من التخزين الأول — الصفوف بتتشال مع المريض تلقائيًا. */
         if (App.store.mode === 'supa' && window.SUPA) {
-          return SUPA.rest('rpc/delete_patient', { method: 'POST', body: { p_id: id } }).then(function () {
+          var wipeFiles = (App.store.listMedia && E.roleCan(App.state.role, 'clinicalNotes'))
+            ? App.store.listMedia({ patientId: id }).then(function (files) {
+                return Promise.all((files || []).map(function (m) {
+                  var jobs = [SUPA.deleteObject('clinic-media', m.path).catch(function () {})];
+                  if (m.thumbPath) jobs.push(SUPA.deleteObject('clinic-media', m.thumbPath).catch(function () {}));
+                  return Promise.all(jobs);
+                }));
+              }).catch(function () {})
+            : Promise.resolve();
+          return wipeFiles.then(function () {
+            return SUPA.rest('rpc/delete_patient', { method: 'POST', body: { p_id: id } });
+          }).then(function () {
             App.toast('المريض اتحذف');
             return loadAll();
           }).then(function () {
@@ -737,7 +748,14 @@
       '<label class="field"><span>الاسم الظاهر</span><input id="st-name" type="text" placeholder="سارة"></label>' +
       '<label class="field"><span>كلمة السر</span>' +
         '<input id="st-pass" type="password" autocomplete="new-password" placeholder="٨ حروف على الأقل"></label>' +
-      '<p class="hint">الحساب بيتعمل على السيرفر فورًا، والموظف بيدخل بنفس اسم المستخدم ده من أي جهاز.</p>',
+      '<label class="field"><span>الدور</span>' +
+        '<select id="st-role">' +
+          '<option value="reception">استقبال</option>' +
+          '<option value="doctor">دكتور</option>' +
+          '<option value="manager">مدير</option>' +
+        '</select></label>' +
+      '<p class="hint">الحساب بيتعمل على السيرفر فورًا، والموظف بيدخل بنفس اسم المستخدم ده من أي جهاز. ' +
+        'الدكتور والمدير بس هما اللي بيشوفوا الملاحظات السريرية والصور.</p>',
       { footer: '<button class="btn btn-primary btn-block" data-action="staff.save">إنشاء الحساب</button>' +
                 '<button class="btn btn-ghost btn-block" data-action="sheet.close">إلغاء</button>' });
   };
@@ -748,9 +766,10 @@
     var p = (document.getElementById('st-pass') || {}).value || '';
     if (!/^[a-z0-9._-]{3,20}$/.test(u)) { App.toast('اسم المستخدم حروف إنجليزي وأرقام، ٣ لـ ٢٠ حرف', 'bad'); return; }
     if (p.length < 8) { App.toast('كلمة السر قصيرة — ٨ حروف على الأقل', 'bad'); return; }
+    var role = (document.getElementById('st-role') || {}).value || 'reception';
     SUPA.rest('rpc/create_staff', {
       method: 'POST',
-      body: { p_email: u + '@' + SUPA.domain, p_password: p, p_name: n || u }
+      body: { p_email: u + '@' + SUPA.domain, p_password: p, p_name: n || u, p_role: role }
     }).then(function () {
       App.closeSheet();
       App.toast('الحساب اتعمل: ' + u);
