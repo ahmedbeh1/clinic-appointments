@@ -20,15 +20,14 @@ App.views.settings=function(s){
    '<label class="field"><span>نهاية العمل</span><input id="set-end" type="time" value="'+h(s.settings.workEnd||'22:00')+'"></label></div>'+
   '<label class="field"><span>الفاصل بين المواعيد (دقيقة)</span><input id="set-step" type="number" min="5" step="5" value="'+(s.settings.slotStep||30)+'"></label>'+
   '<button class="btn btn-primary btn-block" data-action="settings.save2">حفظ بيانات العيادة</button></section>'+
- '<section class="card"><h2 class="sec">المستخدمين والأدوار</h2><div id="users-list">'+
-  users.map(function(u){return '<div class="edit-row user-row"><input type="text" value="'+h(u.name)+'" data-user-name="'+u.id+'">'+
-   '<select data-user-role="'+u.id+'">'+['reception','doctor'].map(function(r){
-    return '<option value="'+r+'"'+(u.role===r?' selected':'')+'>'+h(E.ROLES[r].label)+'</option>';}).join('')+'</select>'+
-   '<button class="mini" data-action="user.save" data-id="'+u.id+'">حفظ</button></div>';}).join('')+'</div>'+
-  '<div class="field-row"><input id="user-name" type="text" placeholder="اسم المستخدم"><button class="btn btn-ghost" data-action="user.add">إضافة</button></div>'+
-  '<div class="segmented" style="margin-top:10px">'+['reception','doctor'].map(function(r){
-    return '<button class="seg '+(s.role===r?'seg-active':'')+'" data-action="role.set" data-role="'+r+'">'+h(E.ROLES[r].label)+'</button>';}).join('')+'</div>'+
-  '<p class="hint">الدور الحالي على الجهاز ده (الأدوار تنظيمية، مفيش تسجيل دخول لسه).</p></section>'+
+ '<section class="card"><h2 class="sec">الحسابات والدور</h2>'+
+  ((window.SUPA&&SUPA.enabled)
+    ? '<p class="hint">كل موظف ليه حساب على السيرفر بيدخل بيه من أي جهاز. '+
+      'الدور بيجي من الحساب نفسه، ومش بيتحفظ في إعدادات العيادة.</p>'+
+      '<p class="hint">الحساب اللي داخل بيه دلوقتي: <b dir="ltr">'+h(SUPA.email()||'—')+'</b></p>'+
+      (((SUPA.email()||'').indexOf('manager')===0)?'<p class="hint">لإضافة موظف جديد استخدم زر «إضافة موظف» في كارت «حسابك» تحت.</p>':'')
+    : '<p class="hint">التطبيق شغال على تخزين المتصفح — الأدوار تنظيمية بس، مفيش حسابات على سيرفر.</p>')+
+ '</section>'+
  '<section class="card"><h2 class="sec">الدكاترة ومواعيد عملهم</h2><div id="doctor-list">'+
   s.doctors.map(function(d){var hrs=hoursOf(d),on=Object.keys(hrs).filter(function(k){return hrs[k]&&hrs[k].on;}).length,lv=(d.leave||[]).length;
    return '<div class="doc-row"><div class="doc-main"><b>'+h(d.name)+'</b><small>'+h(d.title||'')+' · '+on+' يوم عمل'+(lv?' · '+lv+' إجازة':'')+'</small></div>'+
