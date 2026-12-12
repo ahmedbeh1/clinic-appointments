@@ -50,7 +50,12 @@ App.views.settings=function(s){
   '<p class="hint">متغيّرات: {patient} {doctor} {date} {day} {time} {type} {clinic} {address}</p>'+
   E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||'')+'</textarea></label>';}).join('')+
   '<button class="btn btn-primary btn-block" data-action="tpl.save">حفظ القوالب</button></section>'+
- '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">البيانات على الجهاز ده بس.</p>'+
+ '<section class="card"><h2 class="sec">حسابك</h2>'+
+  '<p class="hint">'+(window.SUPA&&SUPA.enabled?'مسجّل دخول بحساب: '+h(SUPA.email()||'—'):'التطبيق شغال على تخزين المتصفح.')+'</p>'+
+  ((window.SUPA&&SUPA.enabled)?'<button class="btn btn-ghost btn-block" data-action="pass.open">تغيير كلمة السر</button>':'')+
+ '</section>'+
+ '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">'+
+  ((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر. النسخة دي بتنزل على الجهاز كاحتياط.':'البيانات على الجهاز ده بس.')+'</p>'+
   '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>'+
   '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة<input id="backup-file" type="file" accept="application/json"></label></section>'+
  (s.settings&&s.settings.seeded?'<section class="card danger-zone"><h2 class="sec">إعادة ضبط (وضع التجربة)</h2><button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button></section>':'')+
