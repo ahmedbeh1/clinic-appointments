@@ -10,7 +10,7 @@ function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours
 function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
 App.views.settings=function(s){
  var mgr=(s.role==='manager')||((window.SUPA&&SUPA.email&&((SUPA.email()||'').indexOf('manager')===0)));
- var ro=mgr?'':' disabled';
+ var ro=mgr?'':' disabled style="background:#f1f1f4;color:#6f6f78"';
  var lockNote='<p class="hint">الحقول دي للمدير بس — ظاهرة للمراجعة ومش بتتعدل من حساب الاستقبال.</p>';
  var users=(s.settings.users&&s.settings.users.length)?s.settings.users:[{id:'u1',name:'استقبال',role:'reception'}];
  var tpl=E.tpls(s.settings),tps=types(s),hol=s.settings.holidays||[];
