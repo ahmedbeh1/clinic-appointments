@@ -142,6 +142,57 @@
       });
     },
 
+    /* ======================= ملفات (Supabase Storage) =======================
+       البكت خاص (private): مفيش لينك عام. الرفع والتنزيل بالتوكن، والقراءة
+       متاحة للمدير والدكتور بس — نفس صلاحية الملاحظات السريرية. */
+    uploadObject: function (bucket, path, blob, contentType) {
+      return SUPA.ensureToken().then(function (tok) {
+        return fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
+          method: 'POST',
+          headers: {
+            apikey: SUPA.key,
+            Authorization: 'Bearer ' + tok,
+            'Content-Type': contentType || 'application/octet-stream',
+            'x-upsert': 'true'
+          },
+          body: blob
+        }).then(function (r) {
+          if (r.ok) return true;
+          return r.text().then(function (t) {
+            var m = 'HTTP ' + r.status;
+            try { var j = JSON.parse(t); m = j.message || j.error || m; } catch (e) {}
+            throw httpErr(m, r.status);
+          });
+        });
+      });
+    },
+
+    deleteObject: function (bucket, path) {
+      return SUPA.ensureToken().then(function (tok) {
+        return fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
+          method: 'DELETE',
+          headers: { apikey: SUPA.key, Authorization: 'Bearer ' + tok }
+        }).then(function (r) {
+          if (r.ok || r.status === 404) return true;
+          return r.text().then(function (t) { throw httpErr('HTTP ' + r.status, r.status); });
+        });
+      });
+    },
+
+    /* الصورة بترجع كـ blob URL على الجهاز — مفيش لينك بيتخزن ولا بيتشارك */
+    objectUrl: function (bucket, path) {
+      return SUPA.ensureToken().then(function (tok) {
+        return fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
+          headers: { apikey: SUPA.key, Authorization: 'Bearer ' + tok }
+        }).then(function (r) {
+          if (!r.ok) throw httpErr('HTTP ' + r.status, r.status);
+          return r.blob();
+        });
+      }).then(function (blob) {
+        return URL.createObjectURL(blob);
+      });
+    },
+
     /* REST على PostgREST — بيجدد التوكن لو 401 وبيحاول تاني مرة واحدة */
     rest: function (path, opts) {
       opts = opts || {};
@@ -381,6 +432,85 @@
   };
   SupaStore.prototype.deleteMessage = function (id) {
     return SUPA.rest('messages?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+
+  /* ---------- الملاحظات السريرية (مدير/دكتور بس — RLS على السيرفر) ---------- */
+  function mapNote(r) {
+    return { id: r.id, patientId: r.patient_id || '', appointmentId: r.appointment_id || '',
+      complaint: r.complaint || '', diagnosis: r.diagnosis || '', treatment: r.treatment || '',
+      notes: r.notes || '', teeth: r.teeth || '', createdBy: r.created_by || '',
+      createdAt: r.created_at || '', updatedAt: r.updated_at || '' };
+  }
+  function unmapNote(n) {
+    return { id: n.id, patient_id: n.patientId, appointment_id: n.appointmentId || null,
+      complaint: n.complaint || '', diagnosis: n.diagnosis || '', treatment: n.treatment || '',
+      notes: n.notes || '', teeth: n.teeth || '', created_by: n.createdBy || '' };
+  }
+  SupaStore.prototype.listClinicalNotes = function (q) {
+    q = q || {};
+    if (!SUPA.token()) return Promise.resolve([]);
+    var qs = ['select=*'];
+    if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
+    qs.push('order=created_at.desc');
+    return SUPA.rest('clinical_notes?' + qs.join('&')).then(function (rows) {
+      return (rows || []).map(mapNote);
+    });
+  };
+  SupaStore.prototype.saveClinicalNote = function (n) {
+    var row = unmapNote(n);
+    if (!row.id) row.id = uid('cn');
+    row.updated_at = new Date().toISOString();
+    return SUPA.rest('clinical_notes?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) { return rows && rows[0] ? mapNote(rows[0]) : n; });
+  };
+  SupaStore.prototype.deleteClinicalNote = function (id) {
+    return SUPA.rest('clinical_notes?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+  /* ---------- الصور والأشعة ---------- */
+  function mapMedia(r) {
+    return { id: r.id, patientId: r.patient_id || '', appointmentId: r.appointment_id || '',
+      path: r.path || '', thumbPath: r.thumb_path || '', kind: r.kind || 'photo',
+      caption: r.caption || '', mimeType: r.mime_type || '', byteSize: Number(r.byte_size) || 0,
+      createdBy: r.created_by || '', createdAt: r.created_at || '' };
+  }
+  function unmapMedia(m) {
+    return { id: m.id, patient_id: m.patientId, appointment_id: m.appointmentId || null,
+      path: m.path, thumb_path: m.thumbPath || '', kind: m.kind || 'photo',
+      caption: m.caption || '', mime_type: m.mimeType || '', byte_size: m.byteSize || 0,
+      created_by: m.createdBy || '' };
+  }
+  SupaStore.prototype.listMedia = function (q) {
+    q = q || {};
+    if (!SUPA.token()) return Promise.resolve([]);
+    var qs = ['select=*'];
+    if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
+    qs.push('order=created_at.desc');
+    return SUPA.rest('patient_media?' + qs.join('&')).then(function (rows) {
+      return (rows || []).map(mapMedia);
+    });
+  };
+  SupaStore.prototype.addMedia = function (m) {
+    var row = unmapMedia(m);
+    if (!row.id) row.id = uid('med');
+    return SUPA.rest('patient_media?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) { return rows && rows[0] ? mapMedia(rows[0]) : m; });
+  };
+  SupaStore.prototype.deleteMedia = function (id) {
+    return SUPA.rest('patient_media?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+  };
+
+  /* ---------- دور الحساب من السيرفر (مصدر الحقيقة للصلاحيات) ---------- */
+  SupaStore.prototype.myRole = function () {
+    if (!SUPA.token()) return Promise.resolve(null);
+    return SUPA.rest('staff?select=role,name').then(function (rows) {
+      return rows && rows[0] ? rows[0] : null;
+    }).catch(function () { return null; });
   };
 
   SupaStore.prototype.getSettings = function () {
