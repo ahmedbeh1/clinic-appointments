@@ -1,0 +1,68 @@
+/* =========================================================================
+   d14.css — الملف الزمني + الملاحظة السريرية + الصور والأشعة
+   ========================================================================= */
+
+.tl-wrap, .media-wrap { margin-top: 4px; }
+
+/* ------------------------------ الملف الزمني ------------------------------ */
+.tl { position: relative; padding-inline-start: 18px; }
+.tl::before {
+  content: ""; position: absolute; inset-block: 6px; inset-inline-start: 5px;
+  width: 2px; background: var(--line); border-radius: 2px;
+}
+.tl-row {
+  position: relative;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px 12px; margin-bottom: 8px; box-shadow: var(--shadow);
+}
+.tl-row::before {
+  content: ""; position: absolute; inset-inline-start: -18px; top: 16px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--brand);
+}
+.tl-visit::before { background: var(--brand); }
+.tl-note::before { border-color: var(--warn); }
+.tl-media::before { border-color: #7c3aed; }
+.tl-rating::before { border-color: #d97706; background: #fde68a; }
+.tl-msg-row::before { border-color: var(--wa-dark); }
+
+.tl-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .95rem; }
+.tl-top b { font-weight: 700; }
+.tl-meta { color: var(--ink-soft); font-size: .8rem; margin-top: 2px; }
+.tl-snip {
+  font-size: .9rem; margin-top: 6px; color: var(--ink);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.tl-snip.tl-msg { color: var(--ink-soft); }
+.tl-teeth { font-size: .8rem; color: var(--brand-dark); margin-top: 4px; }
+.tl-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+.tl-stars { display: inline-flex; gap: 1px; }
+.tl-star { color: #d6dde0; font-size: .95rem; line-height: 1; }
+.tl-star.on { color: #d97706; }
+
+/* صور مصغّرة */
+.tl-photos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tl-thumb {
+  padding: 0; border: 1px solid var(--line); background: #eef3f5; border-radius: 10px;
+  width: 64px; height: 64px; overflow: hidden; cursor: pointer; display: block;
+}
+.tl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ------------------------------ جاليري الصور ------------------------------ */
+.media-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.media-cell { margin: 0; }
+.media-thumb { width: 100%; height: 96px; border-radius: 12px; }
+.media-cell figcaption { font-size: .72rem; color: var(--ink-soft); text-align: center; margin-top: 2px; }
+
+.lightbox { text-align: center; }
+.lightbox img { max-width: 100%; max-height: 62vh; border-radius: 12px; display: block; margin: 0 auto; }
+
+/* ------------------------------ الملاحظة السريرية ------------------------------ */
+.visit-clinical { margin-top: 6px; }
+.visit-clinical textarea { min-height: 54px; }
+.cn-photos { margin: 10px 0; }
+.cn-photo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.cn-actions { display: grid; gap: 8px; margin-top: 8px; }
+.cn-view .detail-row { padding: 6px 0; }
