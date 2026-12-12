@@ -11,7 +11,7 @@ function docById(id){return App.state.doctors.filter(function(x){return x.id===i
 App.views.settings=function(s){
  var users=(s.settings.users&&s.settings.users.length)?s.settings.users:[{id:'u1',name:'استقبال',role:'reception'}];
  var tpl=E.tpls(s.settings),tps=types(s),hol=s.settings.holidays||[];
- return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1><p class="sub">كل حاجة محفوظة على الجهاز ده</p></div></div>'+
+ return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1><p class="sub">'+((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر':'كل حاجة محفوظة على الجهاز ده')+'</p></div></div>'+
  '<section class="card"><h2 class="sec">بيانات العيادة</h2>'+
   '<label class="field"><span>اسم العيادة (بيظهر في الرسايل)</span><input id="set-clinic" type="text" value="'+h(s.settings.clinicName||'')+'"></label>'+
   '<label class="field"><span>رقم واتساب العيادة</span><input id="set-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(s.settings.clinicPhone||'')+'"></label>'+
