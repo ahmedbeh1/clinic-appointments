@@ -61,7 +61,10 @@
       var msgs = res[1] || [];
       var sentFor = {};
       msgs.forEach(function (m) {
-        if (m && (m.kind === 'followup' || m.kind === 'follow-up') && m.appointmentId) sentFor[m.appointmentId] = true;
+        /* «اتفتحت» مش «اتبعتت» — المتابعة بتتحسب خلصت بس لما الرسالة تتبعت فعلاً */
+        if (m && (m.kind === 'followup' || m.kind === 'follow-up') && m.appointmentId && (m.state || 'sent') === 'sent') {
+          sentFor[m.appointmentId] = true;
+        }
       });
       /* صف واحد لكل مريض — بأقدم متابعة مستحقة، مش صف لكل زيارة */
       var byPatient = {};
