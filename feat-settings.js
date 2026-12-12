@@ -9,17 +9,20 @@ function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VI
 function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours();}
 function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
 App.views.settings=function(s){
+ var mgr=(s.role==='manager')||((window.SUPA&&SUPA.email&&((SUPA.email()||'').indexOf('manager')===0)));
+ var ro=mgr?'':' disabled';
+ var lockNote='<p class="hint">الحقول دي للمدير بس — ظاهرة للمراجعة ومش بتتعدل من حساب الاستقبال.</p>';
  var users=(s.settings.users&&s.settings.users.length)?s.settings.users:[{id:'u1',name:'استقبال',role:'reception'}];
  var tpl=E.tpls(s.settings),tps=types(s),hol=s.settings.holidays||[];
  return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1><p class="sub">'+((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر':'كل حاجة محفوظة على الجهاز ده')+'</p></div></div>'+
  '<section class="card"><h2 class="sec">بيانات العيادة</h2>'+
-  '<label class="field"><span>اسم العيادة (بيظهر في الرسايل)</span><input id="set-clinic" type="text" value="'+h(s.settings.clinicName||'')+'"></label>'+
-  '<label class="field"><span>رقم واتساب العيادة</span><input id="set-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(s.settings.clinicPhone||'')+'"></label>'+
-  '<label class="field"><span>العنوان</span><input id="set-address" type="text" placeholder="الشارع، المنطقة" value="'+h(s.settings.clinicAddress||'')+'"></label>'+
-  '<div class="field-row"><label class="field"><span>بداية العمل</span><input id="set-start" type="time" value="'+h(s.settings.workStart||'16:00')+'"></label>'+
-   '<label class="field"><span>نهاية العمل</span><input id="set-end" type="time" value="'+h(s.settings.workEnd||'22:00')+'"></label></div>'+
-  '<label class="field"><span>الفاصل بين المواعيد (دقيقة)</span><input id="set-step" type="number" min="5" step="5" value="'+(s.settings.slotStep||30)+'"></label>'+
-  '<button class="btn btn-primary btn-block" data-action="settings.save2">حفظ بيانات العيادة</button></section>'+
+  '<label class="field"><span>اسم العيادة (بيظهر في الرسايل)</span><input id="set-clinic" type="text" value="'+h(s.settings.clinicName||'')+'"'+ro+'></label>'+
+  '<label class="field"><span>رقم واتساب العيادة</span><input id="set-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(s.settings.clinicPhone||'')+'"'+ro+'></label>'+
+  '<label class="field"><span>العنوان</span><input id="set-address" type="text" placeholder="الشارع، المنطقة" value="'+h(s.settings.clinicAddress||'')+'"'+ro+'></label>'+
+  '<div class="field-row"><label class="field"><span>بداية العمل</span><input id="set-start" type="time" value="'+h(s.settings.workStart||'16:00')+'"'+ro+'></label>'+
+   '<label class="field"><span>نهاية العمل</span><input id="set-end" type="time" value="'+h(s.settings.workEnd||'22:00')+'"'+ro+'></label></div>'+
+  '<label class="field"><span>الفاصل بين المواعيد (دقيقة)</span><input id="set-step" type="number" min="5" step="5" value="'+(s.settings.slotStep||30)+'"'+ro+'></label>'+
+  (mgr?'<button class="btn btn-primary btn-block" data-action="settings.save2">حفظ بيانات العيادة</button>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">الحسابات والدور</h2>'+
   ((window.SUPA&&SUPA.enabled)
     ? '<p class="hint">كل موظف ليه حساب على السيرفر بيدخل بيه من أي جهاز. '+
@@ -38,13 +41,13 @@ App.views.settings=function(s){
    '</span><button class="mini" data-action="holiday.remove" data-i="'+i+'">حذف</button></div>';}).join(''):'<p class="hint">مفيش إجازات مسجلة.</p>')+'</div>'+
   '<div class="field-row"><input id="holiday-date" type="date"><input id="holiday-reason" type="text" placeholder="السبب"><button class="btn btn-ghost" data-action="holiday.add">إضافة</button></div></section>'+
  '<section class="card"><h2 class="sec">أنواع الزيارات (المدة والسعر واللون)</h2><div id="type-list">'+
-  tps.map(function(t){return '<div class="type-row"><input type="color" value="'+h(t.color||'#0d3b66')+'" data-type-color="'+t.id+'">'+
-   '<input type="text" value="'+h(t.name)+'" data-type-name="'+t.id+'">'+
-   '<input type="number" value="'+t.minutes+'" data-type-min="'+t.id+'">'+
-   '<input type="number" value="'+t.price+'" data-type-price="'+t.id+'">'+
-   '<button class="mini" data-action="type.save2" data-id="'+t.id+'">حفظ</button></div>';}).join('')+'</div>'+
-  '<div class="field-row three"><input id="type-name" type="text" placeholder="نوع جديد"><input id="type-min" type="number" placeholder="دقيقة"><input id="type-price" type="number" placeholder="جنيه"></div>'+
-  '<button class="btn btn-ghost btn-block" data-action="type.add2">إضافة نوع</button></section>'+
+  tps.map(function(t){return '<div class="type-row"><input type="color" value="'+h(t.color||'#0d3b66')+'" data-type-color="'+t.id+'"'+ro+'>'+
+   '<input type="text" value="'+h(t.name)+'" data-type-name="'+t.id+'"'+ro+'>'+
+   '<input type="number" value="'+t.minutes+'" data-type-min="'+t.id+'"'+ro+'>'+
+   '<input type="number" value="'+t.price+'" data-type-price="'+t.id+'"'+ro+'>'+
+   (mgr?'<button class="mini" data-action="type.save2" data-id="'+t.id+'">حفظ</button>':'<span class="hint">—</span>')+'</div>';}).join('')+'</div>'+
+  (mgr?'<div class="field-row three"><input id="type-name" type="text" placeholder="نوع جديد"><input id="type-min" type="number" placeholder="دقيقة"><input id="type-price" type="number" placeholder="جنيه"></div>'+
+  '<button class="btn btn-ghost btn-block" data-action="type.add2">إضافة نوع</button>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">قوالب الرسايل</h2>'+
   '<p class="hint">متغيّرات: {patient} {doctor} {date} {day} {time} {type} {clinic} {address}</p>'+
   E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||'')+'</textarea></label>';}).join('')+
