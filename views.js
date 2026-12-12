@@ -597,22 +597,58 @@
     });
   };
 
+  /* الاسترجاع: مدير بس، وبعد ما يشوف الملف هيمسح إيه قبل ما ينفذ */
   App.actions['backup.import'] = function (el) {
     var file = el.files && el.files[0];
     if (!file) return;
+    if (global.SUPA && SUPA.enabled && String(SUPA.email() || '').indexOf('manager') !== 0) {
+      App.toast('استرجاع النسخة للمدير بس', 'bad');
+      el.value = '';
+      return;
+    }
     var reader = new FileReader();
     reader.onload = function () {
-      try {
-        var data = JSON.parse(reader.result);
-        App.store.importAll(data).then(function (c) {
-          el.value = '';
-          var msg = 'اترجعت النسخة: ' + (c.patients || 0) + ' مريض · ' + (c.doctors || 0) +
-            ' دكتور · ' + (c.appointments || 0) + ' موعد · ' + (c.messages || 0) + ' رسالة';
-          return loadAndGo('/settings', msg);
-        }).catch(function (e) { App.toast(e.message || 'ملف غلط', 'bad'); });
-      } catch (e) { App.toast('الملف مش JSON صح', 'bad'); }
+      var data = null;
+      try { data = JSON.parse(reader.result); } catch (e) { data = null; }
+      el.value = '';
+      if (!data || data.app !== 'eyada-app') { App.toast('الملف مش نسخة من التطبيق', 'bad'); return; }
+      Promise.all([App.store.listPatients(), App.store.listDoctors(), App.store.listAppointments({}), App.store.listMessages()])
+        .then(function (r) {
+          var now = { p: (r[0] || []).length, d: (r[1] || []).length, a: (r[2] || []).length, m: (r[3] || []).length };
+          var line = function (label, inFile, current) {
+            return '<div class="detail-row"><span>' + label + '</span><b>' + inFile + ' (عندك ' + current + ')</b></div>';
+          };
+          App.pending.restore = data;
+          App.openSheet('استرجاع نسخة',
+            '<p class="hint">الملف: ' + h(file.name) + '</p>' +
+            '<div class="detail">' +
+              line('مرضى', (data.patients || []).length, now.p) +
+              line('دكاترة', (data.doctors || []).length, now.d) +
+              line('مواعيد', (data.appointments || []).length, now.a) +
+              line('رسايل', (data.messages || []).length, now.m) +
+            '</div>' +
+            '<p class="hint hint-bad">ده بيمسح كل بيانات العيادة الحالية ويحط محتوى الملف مكانها، مرة واحدة. ' +
+            'لو حصل أي خطأ في النص، مفيش حاجة بتتغير.</p>',
+            { footer: '<button class="btn btn-danger btn-block" data-action="backup.confirm">امسح واسترجع</button>' +
+                      '<button class="btn btn-ghost btn-block" data-action="sheet.close">إلغاء</button>' });
+        });
     };
     reader.readAsText(file);
+  };
+
+  App.actions['backup.confirm'] = function () {
+    var data = App.pending.restore;
+    if (!data) return;
+    App.closeSheet();
+    App.store.importAll(data).then(function (c) {
+      App.pending.restore = null;
+      var msg = 'اترجعت النسخة: ' + (c.patients || 0) + ' مريض · ' + (c.doctors || 0) +
+        ' دكتور · ' + (c.appointments || 0) + ' موعد · ' + (c.messages || 0) + ' رسالة';
+      return loadAndGo('/settings', msg);
+    }).catch(function (e) {
+      App.pending.restore = null;
+      App.toast(e && e.message ? e.message : 'فشل الاسترجاع — مفيش حاجة اتغيرت', 'bad');
+    });
   };
 
   /* الخطوة الأولى: ورقة بتقول بالظبط هيتمسح إيه. الخطوة التانية: زرار المسح جوه الورقة. */
