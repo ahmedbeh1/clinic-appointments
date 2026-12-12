@@ -17,12 +17,12 @@
 
   /* ------------------------------ الأدوار ------------------------------ */
   if (E.ROLES) {
+    /* نفس صلاحيات core.js بالظبط — ممنوع أي نسخة تانية تختلف عنها */
     E.ROLES.manager = {
       id: 'manager', label: 'مدير',
       can: { book: true, editPatients: true, changeStatus: true, message: true,
-        settings: true, clinicalNotes: true, delete: true }
+        settings: true, clinicalNotes: true, delete: true, deletePatient: true }
     };
-    if (E.ROLES.reception && E.ROLES.reception.can) E.ROLES.reception.can.settings = false;
   }
 
   var SEED = [
