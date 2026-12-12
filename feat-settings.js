@@ -60,7 +60,7 @@ App.views.settings=function(s){
   '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>'+
   '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة<input id="backup-file" type="file" accept="application/json"></label></section>'+
  (s.settings&&s.settings.seeded?'<section class="card danger-zone"><h2 class="sec">إعادة ضبط (وضع التجربة)</h2><button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button></section>':'')+
- '<p class="foot-note">نسخة تجريبية · البيانات محلية · مفيش سيرفر لسه</p>';
+ '<p class="foot-note">'+((window.SUPA&&SUPA.enabled)?'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة':'البيانات على الجهاز ده بس')+'</p>';
 };
 App.actions['settings.save2']=function(){
  var ph=(document.getElementById('set-phone')||{}).value||'',n=E.normalizePhone(ph);
