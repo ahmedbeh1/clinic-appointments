@@ -111,7 +111,7 @@
           (can('message') ? '<button class="btn btn-wa" data-action="msg.patient" data-id="' + p.id + '">واتساب</button>' : '') +
           (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
           (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
-          (can('delete') ? '<button class="btn btn-ghost btn-danger-text" data-action="patient.delete" data-id="' + p.id + '">حذف</button>' : '') +
+          (can('deletePatient') ? '<button class="btn btn-ghost btn-danger-text" data-action="patient.delete" data-id="' + p.id + '">حذف</button>' : '') +
         '</div>' +
         (p.medicalAlert ? '<div class="alert-box">⚠ تنبيه طبي: ' + h(p.medicalAlert) + '</div>' : '') +
         (p.notes ? '<div class="note-box">' + h(p.notes) + '</div>' : '') +
@@ -299,11 +299,24 @@
 
   App.actions['patient.delete'] = function (el) {
     var id = el.getAttribute('data-id');
+    if (!E.roleCan(App.state.role, 'deletePatient')) { App.toast('حذف المريض للمدير بس', 'bad'); return; }
     App.store.getPatient(id).then(function (p) {
       if (!p) return;
       return App.store.listAppointments({ patientId: id }).then(function (appts) {
         var n = appts.length;
         if (!confirm('حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. مش ممكن نرجّعهم.')) return;
+        /* على السيرفر الحذف بيتم في دالة بتتأكد إن اللي بيحذف مدير */
+        if (App.store.mode === 'supa' && window.SUPA) {
+          return SUPA.rest('rpc/delete_patient', { method: 'POST', body: { p_id: id } }).then(function () {
+            App.toast('المريض اتحذف');
+            return loadAll();
+          }).then(function () {
+            App.go('/patients');
+            App.render();
+          }).catch(function (e) {
+            App.toast((e && /not allowed/.test(e.message)) ? 'الحذف للمدير بس' : 'مش عارف أحذف', 'bad');
+          });
+        }
         var jobs = appts.map(function (a) { return App.store.deleteAppointment(a.id); });
         return App.store.listMessages({ patientId: id }).then(function (msgs) {
           (msgs || []).forEach(function (m) {
@@ -679,6 +692,17 @@
 
   App.actions['data.reset-confirm'] = function () {
     App.closeSheet();
+    /* على السيرفر المسح بيتم في دالة واحدة ذرّية بتتأكد إن اللي بيمسح مدير */
+    if (App.store.mode === 'supa' && window.SUPA) {
+      return SUPA.rest('rpc/replace_clinic', { method: 'POST', body: { p_data: {
+        app: 'eyada-app', patients: [], doctors: [], appointments: [], messages: [], settings: {}
+      } } }).then(function () { return loadAll(); }).then(function () {
+        App.toast('كل حاجة اتمسحت');
+        App.render();
+      }).catch(function (e) {
+        App.toast((e && /not allowed/.test(e.message)) ? 'المسح للمدير بس' : 'مش عارف أمسح', 'bad');
+      });
+    }
     var jobs = [];
     App.state.patients.forEach(function (p) { jobs.push(App.store.deletePatient(p.id)); });
     App.state.doctors.forEach(function (d) { jobs.push(App.store.deleteDoctor(d.id)); });
