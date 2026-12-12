@@ -112,7 +112,7 @@
             '<input type="text" id="lockUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="اسم المستخدم">' +
           '</label>' +
           '<label class="field"><span>الرمز السري</span>' +
-            '<input type="password" id="lockPass" name="password" inputmode="numeric" autocomplete="current-password" placeholder="الرمز">' +
+            '<input type="password" id="lockPass" name="password" inputmode="text" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="الرمز">' +
           '</label>' +
           '<p class="lock-err" id="lockErr" role="alert" hidden></p>' +
           '<button class="btn btn-primary btn-block lock-btn" type="submit" id="lockBtn">دخول</button>' +
@@ -152,9 +152,17 @@
     document.documentElement.classList.add('locked');
     var err = lockEl.querySelector('#lockErr');
     if (msg) { err.textContent = msg; err.hidden = false; } else { err.hidden = true; err.textContent = ''; }
+    /* بنفتكر اسم الحساب على الجهاز ده — الرمز السري بس هو اللي بيتكتب كل مرة */
+    try {
+      var last = localStorage.getItem('eyada_last_user') || '';
+      var u0 = lockEl.querySelector('#lockUser');
+      if (u0 && last && !u0.value) u0.value = last;
+    } catch (e) {}
     setTimeout(function () {
       var u = lockEl.querySelector('#lockUser');
-      if (u && !u.value) u.focus();
+      var p = lockEl.querySelector('#lockPass');
+      if (u && u.value && p) p.focus();
+      else if (u && !u.value) u.focus();
     }, 120);
   }
 
@@ -182,8 +190,9 @@
     var uEl = lockEl.querySelector('#lockUser');
     var pEl = lockEl.querySelector('#lockPass');
     var btn = lockEl.querySelector('#lockBtn');
+    /* الموبايل بيكبّر أول حرف وبيسيب مسافة في الآخر — بننضّف الاتنين قبل ما نبعت */
     var user = (uEl.value || '').trim().toLowerCase();
-    var pass = pEl.value || '';
+    var pass = (pEl.value || '').trim();
 
     if (!user || !pass) return fail('اكتب اسم المستخدم والرمز السري.');
 
@@ -215,6 +224,7 @@
       login = SUPA.signIn(user, pass).then(function () {
         var role = user.indexOf('manager') === 0 || user.indexOf('admin') === 0 ? 'manager' : 'reception';
         var t = readTries(); delete t[user]; writeTries(t);
+        try { localStorage.setItem('eyada_last_user', user); } catch (e) {}
         var session = writeSession({
           id: user, name: role === 'manager' ? 'مدير العيادة' : 'موظف استقبال', role: role
         });
