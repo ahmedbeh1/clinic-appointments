@@ -488,6 +488,15 @@
         '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة' +
           '<input id="backup-file" type="file" accept="application/json"></label>' +
       '</section>' +
+      '<section class="card">' +
+        '<h2 class="sec">حسابك</h2>' +
+        '<p class="hint">' + (global.SUPA && SUPA.enabled
+          ? 'مسجّل دخول بحساب: ' + h(SUPA.email() || '—')
+          : 'التطبيق شغال على تخزين المتصفح — تغيير كلمة السر بيشتغل لما يتفعّل السيرفر.') + '</p>' +
+        ((global.SUPA && SUPA.enabled)
+          ? '<button class="btn btn-ghost btn-block" data-action="pass.open">تغيير كلمة السر</button>'
+          : '') +
+      '</section>' +
       (s.settings && s.settings.seeded ?
       '<section class="card danger-zone">' +
         '<h2 class="sec">إعادة ضبط (وضع التجربة)</h2>' +
@@ -643,6 +652,32 @@
       App.toast('اتمسح — أعد تحميل الصفحة');
       setTimeout(function () { location.reload(); }, 700);
     }).catch(function () { App.toast('مش عارف يمسح كل حاجة', 'bad'); });
+  };
+
+  /* ------------------------------ كلمة السر ------------------------------ */
+  App.actions['pass.open'] = function () {
+    if (!(global.SUPA && SUPA.enabled)) { App.toast('تغيير كلمة السر محتاج السيرفر', 'bad'); return; }
+    App.openSheet('تغيير كلمة السر',
+      '<p class="hint">بتغيّر كلمة سر الحساب اللي داخل بيه دلوقتي: ' + h(SUPA.email() || '') + '</p>' +
+      '<label class="field"><span>كلمة السر الجديدة</span>' +
+        '<input id="np1" type="password" autocomplete="new-password" placeholder="٨ حروف على الأقل"></label>' +
+      '<label class="field"><span>تأكيد كلمة السر</span>' +
+        '<input id="np2" type="password" autocomplete="new-password"></label>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="pass.save">حفظ كلمة السر</button>' +
+                '<button class="btn btn-ghost btn-block" data-action="sheet.close">إلغاء</button>' });
+  };
+
+  App.actions['pass.save'] = function () {
+    var a = (document.getElementById('np1') || {}).value || '';
+    var b = (document.getElementById('np2') || {}).value || '';
+    if (a.length < 8) { App.toast('كلمة السر قصيرة — ٨ حروف على الأقل', 'bad'); return; }
+    if (a !== b) { App.toast('الكلمتين مش زي بعض', 'bad'); return; }
+    SUPA.changePassword(a).then(function () {
+      App.closeSheet();
+      App.toast('كلمة السر اتغيرت');
+    }).catch(function (e) {
+      App.toast(e && e.message ? e.message : 'مش عارف أغير كلمة السر', 'bad');
+    });
   };
 
   /* ------------------------------ أدوات ------------------------------ */
