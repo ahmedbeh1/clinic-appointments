@@ -54,7 +54,7 @@
 
   function requestText(patientName, link) {
     var s = App.state.settings || {};
-    var clinic = s.clinicName || 'العيادة';
+    var clinic = App.state.settingsOk ? String(s.clinicName || '').trim() : '';
     var name = patientName || 'حضرتك';
     return [
       'أهلاً ' + name + '،',
@@ -66,6 +66,7 @@
   }
 
   App.actions['fb.open'] = function (el) {
+    if (!App.state.settingsOk) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هبعت رسالة', 'bad'); return; }
     var id = el.getAttribute('data-id');
     App.store.getAppointment(id).then(function (appt) {
       if (!appt) return;
