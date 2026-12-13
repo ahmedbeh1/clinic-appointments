@@ -235,7 +235,6 @@ App.actions['appt.open']=function(el){
     '<div class="detail-row"><span>الميعاد</span><b>'+h(E.formatDateAr(a.date,{withYear:true}))+' · '+h(E.formatTimeAr(a.time))+'</b></div>'+
     '<div class="detail-row"><span>الزيارة</span><b>'+h(vt.name)+' · '+a.durationMin+'د · '+a.price+' ج</b></div>'+
     '<div class="detail-row"><span>الحالة</span><b><span class="badge '+st.cls+'">'+h(st.label)+'</span></b></div>'+
-    '<div class="detail-row"><span>الدفع</span><b>'+(a.paid?'اتحصّل':'لسه')+'</b></div>'+
     (a.note?'<div class="detail-row"><span>ملاحظة</span><b>'+h(a.note)+'</b></div>':'')+'</div>'+
    '<h3 class="sec">تغيير الحالة</h3><div class="chips">'+
     E.STATUSES.filter(function(x){return x.id!=='no_show'&&x.id!=='cancelled';}).map(function(x){
@@ -246,8 +245,6 @@ App.actions['appt.open']=function(el){
     '<label class="field"><span>يوم جديد</span><input id="rs-date" type="date" value="'+h(a.date)+'"></label>'+
     '<label class="field"><span>وقت جديد</span><input id="rs-time" type="time" value="'+h(a.time)+'"></label></div>'+
    '<button class="btn btn-ghost btn-block" data-action="appt.reschedule" data-id="'+a.id+'">تأجيل وإرسال رسالة</button>'+
-   '<h3 class="sec">الدفع</h3><button class="btn btn-ghost btn-block" data-action="appt.paid" data-id="'+a.id+'">'+
-    (a.paid?'إلغاء التحصيل':'تسجيل تحصيل '+a.price+' ج')+'</button>'+
    '<h3 class="sec">سجل الحالة</h3><div class="log">'+log+'</div>',
    {footer:'<button class="btn btn-ghost btn-block" data-action="msg.open" data-id="'+a.id+'">رسالة واتساب</button>'+
     (E.roleCan(App.state.role,'delete')?'<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="'+a.id+'">حذف الموعد</button>':'')});
@@ -287,10 +284,6 @@ App.actions['appt.reschedule']=function(el){
     '" data-action="msg.sent" data-patient="'+a.patientId+'" data-appt="'+a.id+'" data-kind="reschedule" data-text="'+h(text)+'">ابعت على واتساب</a>'});
  }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أأجل','bad');});
 };
-App.actions['appt.paid']=function(el){
- App.store.getAppointment(el.getAttribute('data-id')).then(function(a){
-  if(!a)return;a.paid=!a.paid;
-  return App.store.saveAppointment(a).then(function(){App.closeSheet();App.toast(a.paid?'اتسجل التحصيل':'اتشال التحصيل');App.render();});});
 };
 document.addEventListener('input',function(e){if(e.target&&e.target.id==='f-phone')paintFamily();});
 document.addEventListener('change',function(e){if(!e.target)return;
