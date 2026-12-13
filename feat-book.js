@@ -71,7 +71,7 @@ App.views.book=function(s,params){
  var b=bs(),pre=params&&params[0]?s.patients.filter(function(p){return p.id===params[0];})[0]:null;
  if(pre&&!b.patientId)b.patientId=pre.id;
  var activeDocs=(s.doctors||[]).filter(function(d){return d.active!==false;});
- var docs=activeDocs.length?activeDocs:[{id:'',name:'مفيش دكاترة مسجلين'}],tps=types(s),today=E.todayKey();
+ var docs=activeDocs.length?activeDocs:[{id:'',name:(s.dataReady?'مفيش دكاترة مسجلين':'بنجهّز الدكاترة…')}],tps=types(s),today=E.todayKey();
  return '<div class="page-head"><div class="page-title"><h1>حجز موعد</h1>'+
   '<p class="sub">المريض، الدكتور، والوقت من الجريد</p></div></div>'+
  '<form id="book-form" class="form" autocomplete="off" data-action="book.submit">'+
