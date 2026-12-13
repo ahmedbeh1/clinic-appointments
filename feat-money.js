@@ -11,6 +11,15 @@
   if (!E || !App) return;
   var h = App.h;
 
+  /* ستايل الشاشة جوه الملف نفسه — عشان الفلوس تشتغل من غير ملف CSS زيادة */
+  function injectCss() {
+    if (document.getElementById('money-css')) return;
+    var st = document.createElement('style');
+    st.id = 'money-css';
+    st.textContent = "/* =========================================================================\n   d15.css \u2014 \u0627\u0644\u0641\u0644\u0648\u0633: \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629\u060c \u0627\u0644\u062f\u0641\u0639\u0627\u062a\u060c \u0627\u0644\u0631\u0635\u064a\u062f\u060c \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641\u060c \u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631\n   ========================================================================= */\n.inv { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }\n.inv-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }\n.inv-line input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font: inherit; }\n.inv-line .inv-line-label { flex: 2; }\n.inv-line .inv-line-amount { flex: 1; text-align: center; }\n.inv-line-label-ro { flex: 2; }\n.inv-line-amount-ro { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }\n.inv-disc { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink-soft); }\n.inv-total { display: flex; justify-content: space-between; padding: 3px 0; font-size: .95rem; }\n.inv-total b { font-variant-numeric: tabular-nums; }\n.inv-due b { color: var(--warn); }\n\n.pay-add { display: flex; gap: 8px; margin-top: 8px; }\n.pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }\n.pay-add .btn { white-space: nowrap; }\n.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }\n.pay-row:last-child { border-bottom: 0; }\n.pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }\n.pay-row small { color: var(--ink-soft); flex: 1; font-size: .82rem; }\n\n.badge.money-unpaid, .money-badge.money-unpaid { background: var(--bad-soft); color: var(--bad); }\n.badge.money-partial, .money-badge.money-partial { background: var(--warn-soft); color: var(--warn); }\n.badge.money-paid, .money-badge.money-paid { background: var(--ok-soft); color: var(--ok); }\n.money-badge {\n  display: inline-block; font-size: .72rem; padding: 3px 8px; border-radius: 999px;\n  margin-bottom: 6px; white-space: nowrap; font-weight: 600;\n}\n\n.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.money-cell { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }\n.money-cell span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }\n.money-cell small { color: var(--ink-soft); font-size: .74rem; }\n.money-cell.money-due span { color: var(--warn); }\n\n.money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 6px; }\n.money-big { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; }\n.money-big span { display: block; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }\n.money-big small { color: var(--ink-soft); font-size: .74rem; }\n.money-big.money-warn span { color: var(--warn); }\n.money-big.money-bad span { color: var(--bad); }\n.money-big.money-ok span { color: var(--ok); }\n\n.exp-form { display: grid; gap: 8px; margin: 10px 0; }\n.exp-form input, .exp-form select { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fbfcfd; }\n";
+    document.head.appendChild(st);
+  }
+
   function sup() { return global.SUPA; }
   function money(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isNaN(n) ? 0 : n; }
@@ -412,6 +421,7 @@
 
   /* ------------------------------ الربط ------------------------------ */
   function hook() {
+    injectCss();
     var prev = App.afterRender;
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
