@@ -244,15 +244,18 @@
         tries++;
         var body = document.querySelector('.sheet-body');
         if (body && !document.getElementById('visit-teeth')) {
-          var a = (App.state.appointments || []).filter(function (x) { return x.id === id; })[0];
-          if (!a) { if (tries > 20) clearInterval(timer); return; }
-          var div = document.createElement('div');
-          div.innerHTML = teethBlockHtml(a);
-          body.appendChild(div);
           clearInterval(timer);
-          paintVisitTeeth(a);
+          rest('appointments?id=eq.' + encodeURIComponent(id) + '&select=*').then(function (rows) {
+            var a = (rows && rows[0]) ? { id: rows[0].id, patientId: rows[0].patient_id, date: rows[0].date, time: rows[0].time } : null;
+            if (!a) return;
+            var div = document.createElement('div');
+            div.innerHTML = teethBlockHtml(a);
+            body.appendChild(div);
+            paintVisitTeeth(a);
+          }).catch(function () {});
+          return;
         }
-        if (tries > 20) clearInterval(timer);
+        if (tries > 25) clearInterval(timer);
       }, 150);
       return out;
     };
