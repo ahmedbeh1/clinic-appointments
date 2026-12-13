@@ -176,6 +176,8 @@
           (isManager() ? '<button class="btn btn-ghost btn-danger-text" data-action="rem.cancel" data-id="' + r.id + '">إلغاء</button>' : '') +
           (isManager() ? '<button class="btn btn-ghost btn-danger-text" data-action="rem.del" data-id="' + r.id + '">حذف</button>' : '') +
           '</div>';
+      } else if (st === 'sent' || st === 'cancelled') {
+        acts = isManager() ? '<div class="rem-acts"><button class="btn btn-ghost btn-danger-text" data-action="rem.del" data-id="' + r.id + '">حذف</button></div>' : '';
       } else if (st === 'opened') {
         acts = '<div class="rem-acts">' +
           '<button class="btn btn-primary" data-action="rem.sent" data-id="' + r.id + '">اتبعتت</button>' +
@@ -204,9 +206,8 @@
   }
 
   function rowById(id) {
-    return listQueue({ from: '2000-01-01T00:00:00' }).then(function (rows) {
-      for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i];
-      return null;
+    return rest('message_queue?select=*&id=eq.' + encodeURIComponent(id)).then(function (rows) {
+      return (rows && rows[0]) || null;
     });
   }
 
