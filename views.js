@@ -329,7 +329,9 @@
             App.go('/patients');
             App.render();
           }).catch(function (e) {
-            App.toast((e && /not allowed/.test(e.message)) ? 'الحذف للمدير بس' : 'مش عارف أحذف', 'bad');
+            var msg = (e && e.message) || '';
+            if (/not allowed|permission|42501/i.test(msg)) msg = 'الحذف للمدير بس';
+            App.toast(msg || 'مش عارف أحذف', 'bad');
           });
         }
         var jobs = appts.map(function (a) { return App.store.deleteAppointment(a.id); });
