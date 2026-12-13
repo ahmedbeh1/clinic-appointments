@@ -25,10 +25,9 @@
     };
   }
 
-  var SEED = [
-    { id: 'u_manager', name: 'مدير العيادة', username: 'admin', role: 'manager', pass: '1234' },
-    { id: 'u_reception', name: 'موظف استقبال', username: 'reception', role: 'reception', pass: '1234' }
-  ];
+  /* مفيش حسابات تجريبية على الجهاز: الدخول بس بحساب على السيرفر.
+     (كان هنا admin/reception بكلمة سر 1234 — اتشالوا) */
+  var SEED = [];
 
   /* ------------------------------ تشفير الرمز ------------------------------ */
   function toHex(buf) {
@@ -61,6 +60,10 @@
     try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(list)); } catch (e) {}
   }
   function ensureAccounts() {
+    if (!SEED.length) {
+      try { localStorage.removeItem(ACCOUNTS_KEY); } catch (e) {}
+      return Promise.resolve([]);
+    }
     var list = readAccounts();
     if (list && list.length) return Promise.resolve(list);
     return Promise.all(SEED.map(function (a) {
@@ -338,6 +341,15 @@
 
   function logout() {
     clearSession();
+    /* الخروج لازم يمسح التوكن والكاش كمان — وإلا بيانات المرضى تفضل على الجهاز */
+    try { if (global.SUPA && SUPA.signOut) SUPA.signOut(); } catch (e) {}
+    try { localStorage.removeItem(ACCOUNTS_KEY); } catch (e) {}
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('eyada_cache_') === 0) localStorage.removeItem(k);
+      }
+    } catch (e) {}
     global.location.hash = '#/today';
     global.location.reload();
   }
