@@ -1,0 +1,47 @@
+/* =========================================================================
+   d15.css — الفلوس: الفاتورة، الدفعات، الرصيد، المصاريف، التقارير
+   ========================================================================= */
+.inv { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.inv-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.inv-line input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font: inherit; }
+.inv-line .inv-line-label { flex: 2; }
+.inv-line .inv-line-amount { flex: 1; text-align: center; }
+.inv-line-label-ro { flex: 2; }
+.inv-line-amount-ro { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.inv-disc { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink-soft); }
+.inv-total { display: flex; justify-content: space-between; padding: 3px 0; font-size: .95rem; }
+.inv-total b { font-variant-numeric: tabular-nums; }
+.inv-due b { color: var(--warn); }
+
+.pay-add { display: flex; gap: 8px; margin-top: 8px; }
+.pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }
+.pay-add .btn { white-space: nowrap; }
+.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.pay-row:last-child { border-bottom: 0; }
+.pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }
+.pay-row small { color: var(--ink-soft); flex: 1; font-size: .82rem; }
+
+.badge.money-unpaid, .money-badge.money-unpaid { background: var(--bad-soft); color: var(--bad); }
+.badge.money-partial, .money-badge.money-partial { background: var(--warn-soft); color: var(--warn); }
+.badge.money-paid, .money-badge.money-paid { background: var(--ok-soft); color: var(--ok); }
+.money-badge {
+  display: inline-block; font-size: .72rem; padding: 3px 8px; border-radius: 999px;
+  margin-bottom: 6px; white-space: nowrap; font-weight: 600;
+}
+
+.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.money-cell { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
+.money-cell span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }
+.money-cell small { color: var(--ink-soft); font-size: .74rem; }
+.money-cell.money-due span { color: var(--warn); }
+
+.money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 6px; }
+.money-big { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; }
+.money-big span { display: block; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.money-big small { color: var(--ink-soft); font-size: .74rem; }
+.money-big.money-warn span { color: var(--warn); }
+.money-big.money-bad span { color: var(--bad); }
+.money-big.money-ok span { color: var(--ok); }
+
+.exp-form { display: grid; gap: 8px; margin: 10px 0; }
+.exp-form input, .exp-form select { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fbfcfd; }
