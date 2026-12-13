@@ -209,12 +209,14 @@ App.actions['book.submit']=function(el,ev){
 };
 function showSaved(appt,patient){
  var s=App.state,vt=E.visitTypeById(s.settings.visitTypes,appt.typeId),doc=docById(appt.doctorId)||{};
- var text=E.renderTpl('confirm',{settings:s.settings,patientName:patient.name,doctorName:doc.name,date:appt.date,time:appt.time,visitType:vt.name});
- App.openSheet('الموعد اتحفظ','<div class="ok-big">✓</div><p class="center">'+h(patient.name)+' — '+h(E.formatDateAr(appt.date))+
-  ' الساعة '+h(E.formatTimeAr(appt.time))+'</p><p class="hint center">'+h(vt.name)+' · '+appt.durationMin+' دقيقة · '+appt.price+' ج</p>',
-  {footer:'<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="'+h(E.waLink(patient.phone,text))+
-   '" data-action="msg.sent" data-patient="'+patient.id+'" data-appt="'+appt.id+'" data-kind="confirm" data-text="'+h(text)+'">ابعت تأكيد على واتساب</a>'+
-   '<button class="btn btn-primary btn-block" data-action="sheet.close">تمام</button>'});
+ E.patientMsg(appt.id,patient.id,'confirm').then(function(text){
+  var foot=text?'<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="'+h(E.waLink(patient.phone,text))+
+   '" data-action="msg.sent" data-patient="'+patient.id+'" data-appt="'+appt.id+'" data-kind="confirm" data-text="'+h(text)+'">ابعت تأكيد على واتساب</a>':'';
+  App.openSheet('الموعد اتحفظ','<div class="ok-big">✓</div><p class="center">'+h(patient.name)+' — '+h(E.formatDateAr(appt.date))+
+   ' الساعة '+h(E.formatTimeAr(appt.time))+'</p><p class="hint center">'+h(vt.name)+' · '+appt.durationMin+' دقيقة · '+appt.price+' ج</p>',
+   {footer:foot+'<button class="btn btn-primary btn-block" data-action="sheet.close">تمام</button>'});
+  if(!text)App.toast('مفيش نص محفوظ للتأكيد — اكتبه في القوالب الأول','bad');
+ });
 }
 /* ---------- ورقة الموعد ---------- */
 var CANCEL=['المريض طلب التأجيل','الموعد اتلغى من العيادة','الدكتور عنده ظرف','اتحجز بالغلط'];
@@ -275,12 +277,15 @@ App.actions['appt.reschedule']=function(el){
   if(!a)return;
   var p=App.state.patients.filter(function(x){return x.id===a.patientId;})[0]||{},d=docById(a.doctorId)||{},
    vt=E.visitTypeById(App.state.settings.visitTypes,a.typeId);
-  var text=E.renderTpl('reschedule',{settings:App.state.settings,patientName:p.name,doctorName:d.name,date:a.date,time:a.time,visitType:vt.name});
   App.closeSheet();App.toast('اتأجل');App.render();
-  App.openSheet('اتأجل — ابعت للمريض','<p class="hint">الموعد الجديد: '+h(E.formatDateAr(a.date))+' الساعة '+h(E.formatTimeAr(a.time))+
-   '</p><label class="field"><span>نص الرسالة</span><textarea id="msg-text" rows="4">'+h(text)+'</textarea></label>',
-   {footer:'<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="'+h(E.waLink(p.phone,text))+
-    '" data-action="msg.sent" data-patient="'+a.patientId+'" data-appt="'+a.id+'" data-kind="reschedule" data-text="'+h(text)+'">ابعت على واتساب</a>'});
+  E.patientMsg(a.id,a.patientId,'reschedule').then(function(text){
+   var foot=text?'<a class="btn btn-ghost btn-block" target="_blank" rel="noopener" href="'+h(E.waLink(p.phone,text))+
+    '" data-action="msg.sent" data-patient="'+a.patientId+'" data-appt="'+a.id+'" data-kind="reschedule" data-text="'+h(text)+'">ابعت على واتساب</a>':'';
+   App.openSheet('اتأجل — ابعت للمريض','<p class="hint">الموعد الجديد: '+h(E.formatDateAr(a.date))+' الساعة '+h(E.formatTimeAr(a.time))+
+    '</p><label class="field"><span>نص الرسالة</span><textarea id="msg-text" rows="4">'+h(text||'')+'</textarea></label>',
+    {footer:foot});
+   if(!text)App.toast('مفيش نص محفوظ لتغيير الموعد — اكتبه في القوالب الأول','bad');
+  });
  }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أأجل','bad');});
 };
 document.addEventListener('input',function(e){if(e.target&&e.target.id==='f-phone')paintFamily();});
