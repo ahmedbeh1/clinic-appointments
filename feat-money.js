@@ -420,8 +420,45 @@
   };
 
   /* ------------------------------ الربط ------------------------------ */
+  /* feat-book.js بيعيد تعريف appt.open بعد views.js، فالفاتورة بتتضاف بعد ما الورقة تفتح */
+  function whenSheet(cb) {
+    var n = 0;
+    var t = setInterval(function () {
+      n++;
+      var sheet = document.getElementById('sheet');
+      var body = sheet && !sheet.classList.contains('hidden') ? sheet.querySelector('.sheet-body') : null;
+      if (body && body.innerText.length > 30) { clearInterval(t); cb(body); return; }
+      if (n > 30) clearInterval(t);
+    }, 120);
+  }
+
+  function wrapOpen() {
+    var prev = App.actions['appt.open'];
+    if (!prev || prev._moneyWrapped) return;
+    var wrapped = function (el) {
+      var id = el && el.getAttribute ? el.getAttribute('data-id') : '';
+      var out = prev.apply(App, arguments);
+      if (App.state.role !== 'manager' && App.state.role !== 'reception') return out;
+      whenSheet(function (body) {
+        if (!body || body.querySelector('#visit-money')) return;
+        var div = document.createElement('div');
+        div.id = 'visit-money';
+        div.className = 'visit-money';
+        body.appendChild(div);
+        if (id && App.store && App.store.getAppointment) {
+          App.store.getAppointment(id).then(function (a) { if (a) global.paintInvoice(a); });
+        }
+      });
+      return out;
+    };
+    wrapped._moneyWrapped = true;
+    App.actions['appt.open'] = wrapped;
+  }
+
   function hook() {
     injectCss();
+    wrapOpen();
+    setTimeout(wrapOpen, 800);
     var prev = App.afterRender;
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
