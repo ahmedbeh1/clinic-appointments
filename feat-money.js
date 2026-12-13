@@ -178,7 +178,8 @@
           '<button class="btn btn-primary" data-action="money.pay" data-id="' + inv.id + '" data-appt="' + appt.id + '">سجّل دفعة</button></div>' +
           '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p>'
         : '') +
-      (isManager() && !locked ? '<button class="btn btn-ghost btn-danger-text btn-block" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button>' : '');
+      (isManager() && !locked ? '<button class="btn btn-ghost btn-danger-text btn-block" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button>' : '') +
+      (isManager() && locked ? '<p class="hint">الفاتورة مدفوعة — عشان تحذفها امسح الدفعة الأول من تحت.</p>' : '');
   }
 
   App.actions['money.create'] = function (el) {
@@ -289,10 +290,15 @@
         var rows = (pays || []).map(function (p) {
           return '<tr><td>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(whoName(p.taken_by)) + '</td></tr>';
         }).join('');
+        var st = App.state.settings || {};
         var html = '<div class="receipt" id="receipt">' +
-          '<div class="rc-head"><b>' + h(clinic) + '</b><div class="hint">إيصال رقم ' + (inv.number || '—') + '</div></div>' +
+          '<div class="rc-head"><b>' + h(clinic) + '</b>' +
+            (st.clinicPhone ? '<div class="hint" dir="ltr">' + h(st.clinicPhone) + '</div>' : '') +
+            (st.clinicAddress ? '<div class="hint">' + h(st.clinicAddress) + '</div>' : '') +
+            '<div class="hint">إيصال رقم ' + (inv.number || '—') + '</div></div>' +
           '<div class="rc-row"><span>المريض</span><b>' + h((pname && pname.name) || '') + '</b></div>' +
           (a ? '<div class="rc-row"><span>الزيارة</span><b>' + h(E.formatDateAr(a.date, { withYear: true })) + ' · ' + h(E.formatTimeAr(a.time)) + '</b></div>' : '') +
+          (Number(inv.discount) ? '<div class="rc-row"><span>خصم</span><b>' + money(inv.discount) + ' ج</b></div>' : '') +
           '<div class="rc-row"><span>الإجمالي</span><b>' + money(inv.total) + ' ج</b></div>' +
           '<div class="rc-row"><span>اتدفع</span><b>' + money(inv.paid) + ' ج</b></div>' +
           '<div class="rc-row"><span>الباقي</span><b>' + money(Math.max(0, Number(inv.total) - Number(inv.paid))) + ' ج</b></div>' +
@@ -323,7 +329,11 @@
     rest('payments?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
       App.toast('الدفعة اتحذفت');
       return App.store.getAppointment(apptId);
-    }).then(function (a) { if (a) global.paintInvoice(a); decorateCards(); })
+    }).then(function (a) {
+      if (a) global.paintInvoice(a);
+      decorateCards();
+      if (a && global.paintBalance) global.paintBalance(a.patientId);
+    })
       .catch(function (e) { App.toast(errText(e, 'مش عارف أحذف الدفعة'), 'bad'); });
   };
 
@@ -389,9 +399,9 @@
     return '<div class="page-head"><div class="page-title"><h1>المال</h1>' +
         '<p class="sub">' + (isManager() ? 'المحصّل والمستحق والمصاريف' : 'المحصّل والمستحق') + '</p></div></div>' +
       '<div class="segmented" id="money-tabs">' +
-        '<button class="seg seg-active" data-action="money.tab" data-tab="today">النهاردة</button>' +
-        '<button class="seg" data-action="money.tab" data-tab="month">الشهر</button>' +
-        (isManager() ? '<button class="seg" data-action="money.tab" data-tab="expenses">المصاريف</button>' : '') +
+        '<button class="seg' + (App.pending.moneyTab === 'today' || !App.pending.moneyTab ? ' seg-active' : '') + '" data-action="money.tab" data-tab="today">النهاردة</button>' +
+        '<button class="seg' + (App.pending.moneyTab === 'month' ? ' seg-active' : '') + '" data-action="money.tab" data-tab="month">الشهر</button>' +
+        (isManager() ? '<button class="seg' + (App.pending.moneyTab === 'expenses' ? ' seg-active' : '') + '" data-action="money.tab" data-tab="expenses">المصاريف</button>' : '') +
       '</div>' +
       '<div id="money-body"></div>';
   };
