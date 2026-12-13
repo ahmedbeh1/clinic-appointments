@@ -138,10 +138,9 @@ function paintSummary(){
  var b=bs();if(!b.patientId){box.innerHTML='';return;}
  Promise.all([App.store.listAppointments({patientId:b.patientId}),App.store.getPatient(b.patientId)]).then(function(r){
   var ap=r[0],p=r[1];if(!p){box.innerHTML='';return;}
-  var bal=E.balanceFor(ap),up=ap.filter(function(a){return a.status==='booked'||a.status==='confirmed';}).length;
+  var up=ap.filter(function(a){return a.status==='booked'||a.status==='confirmed';}).length;
   box.innerHTML='<div class="pat-strip">'+
-   '<div class="pat-cell"><span>آخر زيارة</span><b>'+(bal.lastVisit?h(E.formatDateAr(bal.lastVisit)):'أول مرة')+'</b></div>'+
-   '<div class="pat-cell"><span>مستحق</span><b class="'+(bal.outstanding>0?'due':'')+'">'+bal.outstanding+' ج</b></div>'+
+   '<div class="pat-cell"><span>آخر زيارة</span><b>'+(function(){var last='';ap.forEach(function(a){if(a.status==='done'&&(!last||a.date>last))last=a.date;});return last?h(E.formatDateAr(last)):'أول مرة';})()+'</b></div>'+
    '<div class="pat-cell"><span>مواعيد جاية</span><b>'+up+'</b></div></div>';
  });
 }
