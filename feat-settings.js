@@ -198,21 +198,33 @@ App.actions['holiday.remove']=function(el){
  var l=(App.state.settings.holidays||[]).filter(function(x,idx){return idx!==i;});
  saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();}).catch(saveErr);
 };
+/* تحقق قبل أي حفظ: الاسم مش فاضي، السعر صفر أو أكتر، المدة ٥ دقايق على الأقل */
+function badType(name, minRaw, priceRaw){
+ if(!String(name||'').trim())return 'اسم الخدمة مينفعش يفضل فاضي';
+ if(String(priceRaw).trim()===''||!(Number(priceRaw)>=0))return 'السعر لازم يكون رقم صفر أو أكتر';
+ if(String(minRaw).trim()===''||!(Number(minRaw)>=5))return 'المدة لازم تكون ٥ دقايق على الأقل';
+ return '';
+}
 App.actions['type.save2']=function(el){
  var id=el.getAttribute('data-id'),list=types(App.state).map(function(t){return Object.assign({},t);});
  var t=list.filter(function(x){return x.id===id;})[0];if(!t)return;
  var a=document.querySelector('[data-type-name="'+id+'"]'),b=document.querySelector('[data-type-min="'+id+'"]'),
   c=document.querySelector('[data-type-price="'+id+'"]'),d=document.querySelector('[data-type-color="'+id+'"]');
- if(a)t.name=a.value;if(b)t.minutes=Number(b.value)||t.minutes;if(c)t.price=Number(c.value)||0;if(d)t.color=d.value;
+ var why=badType(a&&a.value,b&&b.value,c&&c.value);
+ if(why){App.toast(why,'bad');return;}
+ t.name=String(a.value).trim();t.minutes=Number(b.value);t.price=Number(c.value);if(d)t.color=d.value;
  saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتحفظ');App.render();}).catch(saveErr);
 };
 App.actions['type.add2']=function(){
  var nm=(document.getElementById('type-name')||{}).value||'';
- if(!nm.trim()){App.toast('اكتب اسم النوع','bad');return;}
+ var minRaw=(document.getElementById('type-min')||{}).value;
+ var priceRaw=(document.getElementById('type-price')||{}).value;
+ var why=badType(nm, minRaw, priceRaw);
+ if(why){App.toast(why,'bad');return;}
  var list=types(App.state).map(function(t){return Object.assign({},t);});
- list.push({id:'vt_'+Date.now().toString(36),name:nm.trim(),
-  minutes:Number((document.getElementById('type-min')||{}).value)||30,
-  price:Number((document.getElementById('type-price')||{}).value)||0,color:'#0d3b66'});
+ list.push({id:'vt_'+Date.now().toString(36),name:String(nm).trim(),
+  minutes:Number(minRaw),
+  price:Number(priceRaw),color:'#0d3b66'});
  saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();}).catch(saveErr);
 };
 App.actions['tpl.save']=function(){
