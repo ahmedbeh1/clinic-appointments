@@ -140,7 +140,7 @@
       listQueue(tab === 'waiting'
         ? { from: addDays(today, -7) + 'T00:00:00', to: to + 'T00:00:00', statuses: ['queued', 'opened', 'failed'] }
         : { from: addDays(today, -30) + 'T00:00:00', statuses: ['sent', 'cancelled'] }),
-      App.store.listPatients ? App.store.listPatients() : Promise.resolve([])
+      rest('patients?select=id,name&order=name.asc&limit=500').catch(function () { return []; })
     ];
     Promise.all(jobs).then(function (res) {
       var rows = res[0] || [], pats = res[1] || [];
