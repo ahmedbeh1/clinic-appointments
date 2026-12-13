@@ -73,12 +73,14 @@
   var STAFF = null;
   function staffMap() {
     if (STAFF) return Promise.resolve(STAFF);
-    return rest('staff?select=email,name').then(function (rows) {
+    return rest('staff?select=email,name,role').then(function (rows) {
       STAFF = {};
+      var roleAr = { manager: 'المدير', reception: 'الاستقبال', doctor: 'دكتور' };
       (rows || []).forEach(function (r) {
         if (!r || !r.email) return;
-        STAFF[r.email] = r.name || r.email;
-        STAFF[String(r.email).toLowerCase()] = r.name || r.email;
+        var label = (r.name && String(r.name).trim()) || roleAr[r.role] || r.email;
+        STAFF[r.email] = label;
+        STAFF[String(r.email).toLowerCase()] = label;
       });
       return STAFF;
     }).catch(function () { STAFF = {}; return STAFF; });
