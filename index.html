@@ -166,30 +166,44 @@
     })();
   </script>
   <script src="app.js?v=35"></script>
-  <script src="views.js?v=38"></script>
-  <script src="feat-book.js?v=37"></script>
+  <script src="views.js?v=39"></script>
+  <script src="feat-book.js?v=38"></script>
   <script src="feat-settings.js?v=35"></script>
-  <script src="feat-msg.js?v=11"></script>
+  <script src="feat-msg.js?v=12"></script>
   <script src="feat-followup.js?v=20"></script>
   <script src="feat-review.js?v=36"></script>
   <script src="wa-fix.js?v=3"></script>
   <script src="feat-reply.js?v=20"></script>
   <script src="feat-clinical.js?v=2"></script>
-  <script src="feat-money.js?v=5"></script>
-  <script src="feat-reminders.js?v=4"></script>
+  <script src="feat-money.js?v=6"></script>
+  <script src="feat-reminders.js?v=5"></script>
   <script src="feat-chart.js?v=3"></script>
   <script src="auth.js?v=36"></script>
 
   <script>
-    /* تحديث خفيف للشاشات اللي بيشتغل عليها أكتر من واحد */
+    /* تحديث خفيف للشاشات اللي بيشتغل عليها أكتر من واحد — من غير ما يهد الشاشة */
     (function () {
+      var lastInput = 0;
+      document.addEventListener('input', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('main')) lastInput = Date.now();
+      }, true);
+      function busy() {
+        var a = document.activeElement;
+        if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('main')) return true;
+        return Date.now() - lastInput < 120000;
+      }
       function tick() {
         try {
           if (document.visibilityState !== 'visible') return;
           if (document.querySelector('.sheet:not(.hidden)')) return;
+          if (busy()) return;
           var hash = String(location.hash || '').replace(/^#/, '');
           if (!/^\/(today|patient|money|reminders)/.test(hash)) return;
-          if (window.App && App.render) App.render();
+          var y = window.scrollY;
+          if (!window.App || !App.render) return;
+          App.render();
+          requestAnimationFrame(function () { window.scrollTo(0, y); });
         } catch (e) {}
       }
       window.addEventListener('load', function () { setInterval(tick, 25000); });
