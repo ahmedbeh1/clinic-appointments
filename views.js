@@ -289,7 +289,7 @@
 
   App.actions['appt.delete'] = function (el) {
     var id = el.getAttribute('data-id');
-    if (!confirm('حذف الموعد نهائي؟ الرسايل المسجلة عليه هتفضل في سجل المريض.')) return;
+    if (!confirm('حذف الموعد نهائي؟ لو عليه فاتورة أو دفعة مش هيتحذف — ساعتها الغيه. الرسايل المستنية عليه هتتلغي.')) return;
     App.store.deleteAppointment(id).then(function () {
       App.closeSheet();
       App.toast('الموعد اتحذف');
@@ -297,7 +297,7 @@
     }).then(function () {
       App.render();
       if (App.afterRender) App.afterRender();
-    }).catch(function () { App.toast('مش عارف أحذف', 'bad'); });
+    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحذف', 'bad'); });
   };
 
   App.actions['patient.delete'] = function (el) {
@@ -307,7 +307,7 @@
       if (!p) return;
       return App.store.listAppointments({ patientId: id }).then(function (appts) {
         var n = appts.length;
-        if (!confirm('حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. مش ممكن نرجّعهم.')) return;
+        if (!confirm('حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. لو عليه فلوس (فاتورة أو دفعة) مش هيتحذف. مش ممكن نرجّعهم.')) return;
         /* على السيرفر الحذف بيتم في دالة بتتأكد إن اللي بيحذف مدير.
            صور المريض بتتشال من التخزين الأول — الصفوف بتتشال مع المريض تلقائيًا. */
         if (App.store.mode === 'supa' && window.SUPA) {
