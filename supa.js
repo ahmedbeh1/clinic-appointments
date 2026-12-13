@@ -517,8 +517,13 @@
     if (!SUPA.token()) return Promise.resolve({});
     return withCache('settings', function () {
       return SUPA.rest('settings?select=*&id=eq.app').then(function (rows) {
-        var d = (rows && rows[0] && rows[0].data) || {};
-        return Object.assign({ id: 'app' }, d);
+        var row = rows && rows[0];
+        var d = (row && row.data) || {};
+        var out = Object.assign({ id: 'app' }, d);
+        /* __ok = فيه صف حقيقي واسم عيادة حقيقي. مفيش أي بديل من الكود */
+        out.__ok = !!(row && String(d.clinicName || '').trim());
+        out.__missing = !out.__ok;
+        return out;
       });
     });
   };
