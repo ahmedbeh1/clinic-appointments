@@ -126,7 +126,7 @@
       if (!inv) {
         box.innerHTML = '<h3 class="sec">الفاتورة</h3>' +
           '<p class="hint">مفيش فاتورة على الزيارة دي.</p>' +
-          (canTakeMoney() ? '<button class="btn btn-primary btn-block" data-action="money.create" data-appt="' + appt.id + '">اعمل فاتورة (' + money(Number((visitTypeOf(appt) || {}).price) || 0) + ' ج)</button>' : '');
+          (canTakeMoney() ? '<button class="btn btn-primary btn-block" data-action="money.create" data-appt="' + appt.id + '">اعمل فاتورة (' + money(Number(appt.price) || 0) + ' ج)</button>' : '');
         return;
       }
       return Promise.all([listPayments({ invoiceId: inv.id }), staffMap()]).then(function (r2) {
