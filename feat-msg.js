@@ -54,6 +54,29 @@
     return null;
   }
 
+  /* نفس نص الطابور بالظبط: القالب من message_templates */
+  var _tplCache = {};
+  function templateText(kind, base) {
+    if (_tplCache[kind] != null) return Promise.resolve(_renderTpl(_tplCache[kind], base));
+    if (!global.SUPA || !SUPA.rest) return Promise.resolve(null);
+    return SUPA.rest('message_templates?select=key,body&key=eq.' + encodeURIComponent(kind))
+      .then(function (rows) {
+        _tplCache[kind] = (rows && rows[0] && rows[0].body) || '';
+        return _tplCache[kind] ? _renderTpl(_tplCache[kind], base) : null;
+      })
+      .catch(function () { return null; });
+  }
+  function _renderTpl(tpl, base) {
+    var s = (base && base.settings) || {};
+    var when = [base && base.date ? E.relativeDayLabel(base.date) : '',
+      base && base.time ? E.formatTimeAr(base.time) : ''].filter(Boolean).join(' الساعة ');
+    return String(tpl || '')
+      .replace(/\{\{name\}\}/g, (base && base.patientName) || 'حضرتك')
+      .replace(/\{\{when\}\}/g, when)
+      .replace(/\{\{clinic\}\}/g, s.clinicName || 'العيادة')
+      .replace(/\{\{link\}\}/g, (base && base.link) || '');
+  }
+
   App.actions['reminder.open'] = function (el) {
     var id = el.getAttribute('data-id');
     App.store.getAppointment(id).then(function (appt) {
@@ -72,6 +95,13 @@
         };
         var text = E.buildMessage('reminder', base);
         App.pending.reminder = { appt: appt, patient: p, base: base, text: text };
+        templateText('reminder', base).then(function (t) {
+          if (!t) return;
+          var ta0 = document.getElementById('rem-text');
+          if (ta0 && !ta0.dataset.edited) { ta0.value = t; App.pending.reminder.text = t; }
+          var l0 = document.getElementById('rem-wa');
+          if (l0) l0.setAttribute('href', E.waLink(p ? p.phone : '', (ta0 && ta0.value) || t));
+        });
 
         var when = [E.relativeDayLabel(appt.date), E.formatTimeAr(appt.time)].filter(Boolean).join(' · ');
         var summary =
@@ -96,6 +126,7 @@
         var link = document.getElementById('rem-wa');
         if (ta && link) {
           ta.addEventListener('input', function () {
+            ta.dataset.edited = '1';
             App.pending.reminder.text = ta.value;
             link.setAttribute('href', E.waLink(p ? p.phone : '', ta.value));
           });
