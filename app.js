@@ -217,6 +217,7 @@
         : '<b>مفيش بيانات في المتصفح ده.</b>' +
           '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح. ' +
           'لو عندك نسخة احتياطية استرجعها من الإعدادات، أو ابدأ ببيانات تجريبية لحد ما تدخل بياناتك.</small>') +
+      '<button class="btn btn-ghost btn-block" data-action="patient.new">أضف أول مريض</button>' +
       (App.isManager()
         ? '<button class="btn btn-primary btn-block" data-action="data.seedDemo">ابدأ ببيانات تجريبية</button>'
         : '<small>البيانات التجريبية بيضيفها المدير من حسابه.</small>');
