@@ -60,7 +60,7 @@ App.views.settings=function(s){
   (mgr?'<div class="field-row three"><input id="type-name" type="text" placeholder="نوع جديد"><input id="type-min" type="number" placeholder="دقيقة"><input id="type-price" type="number" placeholder="جنيه"></div>'+
   '<button class="btn btn-ghost btn-block" data-action="type.add2">إضافة نوع</button>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">قوالب الرسايل</h2>'+
-  '<p class="hint">متغيّرات: {patient} {doctor} {date} {day} {time} {type} {clinic} {address}</p>'+
+  '<p class="hint">متغيّرات: {{name}} {{when}} {{clinic}} {{link}} — النص اللي بيتحفظ هنا هو نفسه اللي المريض بياخده على واتساب.</p>'+
   E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||'')+'</textarea></label>';}).join('')+
   '<button class="btn btn-primary btn-block" data-action="tpl.save">حفظ القوالب</button></section>'+
  '<section class="card"><h2 class="sec">حسابك</h2>'+
@@ -75,6 +75,22 @@ App.views.settings=function(s){
  (s.settings&&s.settings.seeded?'<section class="card danger-zone"><h2 class="sec">إعادة ضبط (وضع التجربة)</h2><button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button></section>':'')+
  '<p class="foot-note">'+((window.SUPA&&SUPA.enabled)?'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة':'البيانات على الجهاز ده بس')+'</p>';
 };
+/* القوالب بتتقرأ من جدول message_templates — نفس اللي الرسايل بتتبني منه */
+function loadServerTemplates(){
+ if(!(window.SUPA&&SUPA.rest))return;
+ SUPA.rest('message_templates?select=key,body').then(function(rows){
+  (rows||[]).forEach(function(r){
+   var el=document.querySelector('[data-tpl="'+r.key+'"]');
+   if(el&&!el.dataset.touched)el.value=r.body||'';
+  });
+ }).catch(function(){});
+}
+document.addEventListener('input',function(e){
+ if(e.target&&e.target.getAttribute&&e.target.getAttribute('data-tpl'))e.target.dataset.touched='1';
+});
+App.afterRender=(function(orig){return function(){if(orig)orig.apply(this,arguments);
+ if((location.hash||'').indexOf('/settings')>=0)loadServerTemplates();};})(App.afterRender);
+
 var PLACEHOLDER_NAMES=['العيادة','ستارز دنتال','عيادة تجريبية'];
 App.actions['settings.save2']=function(){
  var nm=((document.getElementById('set-clinic')||{}).value||'').trim();
