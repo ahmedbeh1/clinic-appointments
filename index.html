@@ -200,10 +200,16 @@
           if (busy()) return;
           var hash = String(location.hash || '').replace(/^#/, '');
           if (!/^\/(today|patient|money|reminders)/.test(hash)) return;
-          var y = window.scrollY;
           if (!window.App || !App.render) return;
+          var y = window.scrollY;
           App.render();
-          requestAnimationFrame(function () { window.scrollTo(0, y); });
+          /* الرسم بيحصل بعد ما البيانات توصل — نرجّع المكان كام مرة لحد ما يثبت */
+          var tries = 0;
+          var keep = setInterval(function () {
+            tries++;
+            if (window.scrollY !== y) window.scrollTo(0, y);
+            if (tries >= 16) clearInterval(keep);
+          }, 75);
         } catch (e) {}
       }
       window.addEventListener('load', function () { setInterval(tick, 25000); });
