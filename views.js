@@ -349,7 +349,7 @@
           if (App.afterRender) App.afterRender();
         });
       });
-    }).catch(function () { App.toast('مش عارف أحذف المريض', 'bad'); });
+    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحذف المريض', 'bad'); });
   };
 
   /* ------------------------------ الرسايل ------------------------------ */
