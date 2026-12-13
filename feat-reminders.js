@@ -236,13 +236,29 @@
       .catch(function (e) { App.toast(errText(e, 'مش عارف ألغي الرسالة'), 'bad'); });
   };
 
-  /* أول رسم للشاشة */
+  /* أول رسم للشاشة: الرسم بيحصل بعد ما الشاشة تتحط في الصفحة */
+  function maybePaint() {
+    var box = document.getElementById('rem-body');
+    if (!box || box.getAttribute('data-painted') === '1') return;
+    box.setAttribute('data-painted', '1');
+    paint();
+  }
   var origRender = App.render;
   App.render = function () {
     var out = origRender.apply(this, arguments);
-    setTimeout(function () { if (document.getElementById('rem-body')) paint(); }, 0);
+    setTimeout(maybePaint, 0);
+    setTimeout(maybePaint, 250);
     return out;
   };
+  if (typeof App.afterRender === 'function') {
+    var origAfter = App.afterRender;
+    App.afterRender = function () {
+      var r = origAfter.apply(this, arguments);
+      maybePaint();
+      return r;
+    };
+  }
+  setInterval(maybePaint, 500);
 
   injectCss();
 })(window);
