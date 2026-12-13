@@ -86,20 +86,24 @@
         App.openSheet('طلب تقييم من المريض', head + '<p class="hint">بنجهّز اللينك…</p>');
         SUPA.rest('rpc/rating_link', { method: 'POST', body: { p_appointment_id: appt.id } }).then(function (token) {
           var link = rateUrl(token);
-          var text = requestText(p ? p.name : '', link);
-          App.pending.fb = { appt: appt, patient: p, text: text, link: link };
-          var phone = p ? p.phone : '';
-          App.openSheet('طلب تقييم من المريض',
-            head +
-            '<p class="hint">المريض بيفتح اللينك على موبايله، يختار النجوم ويكتب ملاحظة — من غير تسجيل دخول. ' +
-              'التقييم بيظهر هنا لوحده بعد ما يبعته.</p>' +
-            '<div class="fb-preview">' + App.h(text) + '</div>' +
-            '<div class="fb-actions">' +
-              '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fb-wa" ' +
-                'data-action="fb.sent" data-id="' + appt.id + '" href="' + App.h(E.waLink(phone, text)) + '">' +
-                'افتح واتساب وابعت اللينك</a>' +
-              '<button class="btn btn-ghost btn-block" data-action="fb.copy">انسخ اللينك</button>' +
-            '</div>');
+          /* نص طلب التقييم من الصف المحفوظ على السيرفر */
+          E.patientMsg(appt.id, p ? p.id : '', 'review').then(function (body) {
+            if (!body) { App.toast('مفيش نص محفوظ لطلب التقييم — اكتبه في القوالب الأول', 'bad'); return; }
+            var text = body;
+            App.pending.fb = { appt: appt, patient: p, text: text, link: link };
+            var phone = p ? p.phone : '';
+            App.openSheet('طلب تقييم من المريض',
+              head +
+              '<p class="hint">المريض بيفتح اللينك على موبايله، يختار النجوم ويكتب ملاحظة — من غير تسجيل دخول. ' +
+                'التقييم بيظهر هنا لوحده بعد ما يبعته.</p>' +
+              '<div class="fb-preview">' + App.h(text) + '</div>' +
+              '<div class="fb-actions">' +
+                '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fb-wa" ' +
+                  'data-action="fb.sent" data-id="' + appt.id + '" href="' + App.h(E.waLink(phone, text)) + '">' +
+                  'افتح واتساب وابعت اللينك</a>' +
+                '<button class="btn btn-ghost btn-block" data-action="fb.copy">انسخ اللينك</button>' +
+              '</div>');
+          });
         }).catch(function () {
           App.closeSheet();
           App.toast('مش عارف أعمل لينك التقييم', 'bad');
