@@ -339,6 +339,15 @@
     });
   }
 
+  function purgeCaches() {
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('eyada_cache_') === 0) localStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
+
   function logout() {
     clearSession();
     /* الخروج لازم يمسح التوكن والكاش كمان — وإلا بيانات المرضى تفضل على الجهاز */
@@ -382,7 +391,8 @@
   function boot() {
     var session = readSession();
     ensureAccounts();
-    if (!session) { showLock(); return; }
+    /* من غير جلسة: مفيش أي بيانات مرضى تتسيب على الجهاز */
+    if (!session) { purgeCaches(); showLock(); return; }
     hideLock();
     applyUser(session);
     refreshSessionRole(session);
