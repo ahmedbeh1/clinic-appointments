@@ -83,6 +83,16 @@
     var s = App.state.settings || {};
     return App.state.settingsOk ? String(s.clinicName || '').trim() : '';
   }
+  /* نص أي رسالة للمريض بييجي من صف محفوظ على السيرفر — مش من تركيب على المتصفح */
+  E.patientMsg = function (apptId, patientId, kind) {
+    if (!global.SUPA || !SUPA.rest) return Promise.resolve(null);
+    return SUPA.rest('rpc/mq_body_for', { method: 'POST', body: {
+      p_appt: apptId || '', p_patient: patientId || '', p_kind: kind
+    } })
+      .then(function (body) { return (typeof body === 'string' && body.trim()) ? body : null; })
+      .catch(function () { return null; });
+  };
+
   function needClinic() {
     if (clinicName()) return true;
     App.toast('مش قادر أقرأ إعدادات العيادة — مش هبعت رسالة باسم مش متأكد منه', 'bad');
@@ -106,30 +116,18 @@
           time: appt.time,
           visitType: vt ? vt.name : ''
         };
-        var text = E.buildMessage('reminder', base);
-        /* النص المعروض لازم يكون نفس نص الطابور بالحرف */
-        var queued = null;
-        App.pending.reminder = { appt: appt, patient: p, base: base, text: text };
-        if (global.SUPA && SUPA.rest) {
-          SUPA.rest('message_queue?select=body,template_key&appointment_id=eq.' + encodeURIComponent(appt.id) +
-                    '&template_key=like.reminder*&status=eq.queued&order=scheduled_at&limit=1')
-            .then(function (rows) { queued = rows && rows[0] && rows[0].body ? rows[0].body : null; return null; })
-            .catch(function () { return null; })
-            .then(function () {
-              if (!queued) return;
-              var ta1 = document.getElementById('rem-text');
-              if (ta1 && !ta1.dataset.edited) { ta1.value = queued; App.pending.reminder.text = queued; }
-              var l1 = document.getElementById('rem-wa');
-              if (l1) l1.setAttribute('href', E.waLink(p ? p.phone : '', (ta1 && ta1.value) || queued));
-            });
-        }
-        templateText('reminder', base).then(function (t) {
-          if (queued) return;
-          if (!t) return;
-          var ta0 = document.getElementById('rem-text');
-          if (ta0 && !ta0.dataset.edited) { ta0.value = t; App.pending.reminder.text = t; }
-          var l0 = document.getElementById('rem-wa');
-          if (l0) l0.setAttribute('href', E.waLink(p ? p.phone : '', (ta0 && ta0.value) || t));
+        /* النص المعروض هو نص الرسالة المحفوظة على السيرفر بالحرف */
+        var text = '';
+        App.pending.reminder = { appt: appt, patient: p, base: base, text: '' };
+        E.patientMsg(appt.id, p ? p.id : '', 'reminder').then(function (body) {
+          if (!body) {
+            App.toast('مفيش نص محفوظ للتذكير — اكتبه في القوالب الأول', 'bad');
+            return;
+          }
+          var ta1 = document.getElementById('rem-text');
+          if (ta1 && !ta1.dataset.edited) { ta1.value = body; App.pending.reminder.text = body; }
+          var l1 = document.getElementById('rem-wa');
+          if (l1) l1.setAttribute('href', E.waLink(p ? p.phone : '', (ta1 && ta1.value) || body));
         });
 
         var when = [E.relativeDayLabel(appt.date), E.formatTimeAr(appt.time)].filter(Boolean).join(' · ');
