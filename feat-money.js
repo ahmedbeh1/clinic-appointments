@@ -26,6 +26,14 @@
   function isManager() { return App.state.role === 'manager'; }
   function canTakeMoney() { return App.state.role === 'manager' || App.state.role === 'reception'; }
   function today() { return E.todayKey(); }
+  /* تاريخ اليوم بتوقيت مصر لأي لحظة — الدفعة بعد نص الليل تتحسب على اليوم الجديد */
+  function cairoDay(iso) {
+    var d = new Date(iso);
+    if (!d || isNaN(d.getTime())) return String(iso || '').slice(0, 10);
+    var p = E.cairoParts(d);
+    return p.year + '-' + pad2(p.month) + '-' + pad2(p.day);
+  }
+  function dayStartISO(dateKey) { return E.cairoToInstant(dateKey, '00:00').toISOString(); }
   function monthStart() { return today().slice(0, 8) + '01'; }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function uid(p) { return p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -38,7 +46,7 @@
     var qs = ['select=*'];
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
-    if (q.from) qs.push('created_at=gte.' + encodeURIComponent(q.from + 'T00:00:00'));
+    if (q.from) qs.push('created_at=gte.' + encodeURIComponent(dayStartISO(q.from)));
     qs.push('order=created_at.desc');
     return rest('invoices?' + qs.join('&'));
   }
@@ -46,8 +54,8 @@
     q = q || {};
     var qs = ['select=*'];
     if (q.invoiceId) qs.push('invoice_id=eq.' + encodeURIComponent(q.invoiceId));
-    if (q.from) qs.push('paid_at=gte.' + encodeURIComponent(q.from + 'T00:00:00'));
-    if (q.to) qs.push('paid_at=lt.' + encodeURIComponent(q.to + 'T00:00:00'));
+    if (q.from) qs.push('paid_at=gte.' + encodeURIComponent(dayStartISO(q.from)));
+    if (q.to) qs.push('paid_at=lt.' + encodeURIComponent(dayStartISO(q.to)));
     qs.push('order=paid_at.desc');
     return rest('payments?' + qs.join('&'));
   }
@@ -140,8 +148,11 @@
   };
 
   function renderInvoice(box, appt, inv, pays) {
-    var locked = inv.status === 'paid';
-    var canEdit = !locked && (isManager() || Number(inv.paid) === 0);
+    /* الحالة الحقيقية = المدفوع مقابل الإجمالي، مش قيمة مخزّنة */
+    var paidN = Number(inv.paid) || 0, totalN = Number(inv.total) || 0;
+    var shown = (totalN > 0 && paidN >= totalN) ? 'paid' : (paidN > 0 ? 'partial' : 'unpaid');
+    var locked = shown === 'paid';
+    var canEdit = isManager() || paidN === 0;
     var lines = (inv.lines || []).map(function (l, i) {
       return '<div class="inv-line">' +
         (canEdit
@@ -154,12 +165,12 @@
     var left = Math.max(0, Number(inv.total) - Number(inv.paid));
     var paysHtml = pays.length ? pays.map(function (p) {
       return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
-        '<small>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + ' · ' + h(whoName(p.taken_by)) + '</small>' +
+        '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(whoName(p.taken_by)) + '</small>' +
         (isManager() ? '<button class="mini" data-action="money.delpay" data-id="' + p.id + '" data-appt="' + appt.id + '">حذف</button>' : '') +
         '</div>';
     }).join('') : '<p class="hint">مفيش دفعات لسه.</p>';
 
-    box.innerHTML = '<h3 class="sec">الفاتورة' + (inv.number ? ' #' + inv.number : '') + ' <span class="badge money-' + inv.status + '">' + STATUS_AR[inv.status] + '</span></h3>' +
+    box.innerHTML = '<h3 class="sec">الفاتورة' + (inv.number ? ' #' + inv.number : '') + ' <span class="badge money-' + shown + '">' + STATUS_AR[shown] + '</span></h3>' +
       '<div class="inv">' + lines +
         '<div class="inv-line inv-disc"><span>خصم</span>' +
           (canEdit && isManager()
@@ -178,8 +189,7 @@
           '<button class="btn btn-primary" data-action="money.pay" data-id="' + inv.id + '" data-appt="' + appt.id + '">سجّل دفعة</button></div>' +
           '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p>'
         : '') +
-      (isManager() && !locked ? '<button class="btn btn-ghost btn-danger-text btn-block" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button>' : '') +
-      (isManager() && locked ? '<p class="hint">الفاتورة مدفوعة — عشان تحذفها امسح الدفعة الأول من تحت.</p>' : '');
+      (isManager() ? '<button class="btn btn-ghost btn-danger-text btn-block" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button>' : '');
   }
 
   App.actions['money.create'] = function (el) {
@@ -237,7 +247,13 @@
     });
     var patch = { lines: lines };
     var disc = document.getElementById('inv-discount');
-    if (disc) patch.discount = num(disc.value);
+    if (disc) {
+      var sub = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0);
+      var dval = num(disc.value);
+      if (dval < 0) { App.toast('الخصم مينفعش يكون سالب', 'bad'); return; }
+      if (dval > sub) { App.toast('الخصم أكبر من إجمالي الفاتورة (' + money(sub) + ' ج)', 'bad'); return; }
+      patch.discount = dval;
+    }
     el.disabled = true;
     patchInvoice(id, patch).then(function () {
       App.toast('الفاتورة اتحفظت');
@@ -289,7 +305,7 @@
         if (!clinic) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هطلع إيصال باسم مش متأكد منه', 'bad'); return; }
         var pname = (App.state.patients || []).filter(function (p) { return p.id === inv.patient_id; })[0];
         var rows = (pays || []).map(function (p) {
-          return '<tr><td>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(whoName(p.taken_by)) + '</td></tr>';
+          return '<tr><td>' + h(E.formatDateAr(cairoDay(p.paid_at))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(whoName(p.taken_by)) + '</td></tr>';
         }).join('');
         var st = App.state.settings || {};
         var html = '<div class="receipt" id="receipt">' +
@@ -433,7 +449,8 @@
       listPayments({ from: from, to: to || undefined }),
       listInvoices({ from: from }),
       isManager() ? listExpenses({ from: from, to: to || undefined }) : Promise.resolve([]),
-      App.store.listAppointments({ from: from, to: to || undefined }).catch(function () { return []; })
+      App.store.listAppointments({ from: from, to: to || undefined }).catch(function () { return []; }),
+      staffMap()
     ]).then(function (res) {
       var pays = res[0] || [], invs = res[1] || [], exps = res[2] || [], appts = res[3] || [];
       var collected = pays.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
@@ -454,7 +471,7 @@
         '<h2 class="sec">دفعات ' + (tab === 'today' ? 'النهاردة' : 'الشهر') + '</h2>' +
         (pays.length ? pays.map(function (p) {
           return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
-            '<small>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + ' · ' + h(p.taken_by || '') + '</small></div>';
+            '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(whoName(p.taken_by) || '') + '</small></div>';
         }).join('') : '<p class="hint">مفيش دفعات في الفترة دي.</p>') +
         '<h2 class="sec">فواتير مستحقة</h2>' +
         (due.length ? due.slice(0, 20).map(function (i) {
