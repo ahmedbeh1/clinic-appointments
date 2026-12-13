@@ -58,6 +58,8 @@
         <button class="star" type="button" data-v="5" aria-label="٥ نجوم">★</button>
       </div>
       <p class="hint" id="hint">اختار عدد النجوم</p>
+      <label><span>آخر ٤ أرقام من تليفونك (للتأكيد إنك صاحب الزيارة)</span>
+        <input id="phone4" type="tel" inputmode="numeric" maxlength="4" placeholder="مثال: ٥٥١١" dir="ltr"></label>
       <label><span>تحب تقولنا حاجة؟ (اختياري)</span>
         <textarea id="comment" maxlength="400" placeholder="اكتب ملاحظتك"></textarea></label>
       <button class="btn" id="send" type="button" disabled>إرسال التقييم</button>
@@ -123,7 +125,8 @@
         body: JSON.stringify({
           p_token: token,
           p_stars: stars,
-          p_comment: (document.getElementById('comment').value || '').slice(0, 400)
+          p_comment: (document.getElementById('comment').value || '').slice(0, 400),
+          p_phone4: String((document.getElementById('phone4') || {}).value || '').replace(/[^0-9٠-٩]/g, '').replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
         })
       }).then(function (r) {
         return r.text().then(function (t) {
@@ -142,6 +145,8 @@
             document.getElementById('done-msg').textContent = 'التقييم ده اتسجل قبل كده — شكراً ليك.';
           } else if (j.error === 'stars') {
             fail('اختار من ١ لـ ٥ نجوم.');
+          } else if (j.error === 'phone') {
+            fail('آخر ٤ أرقام مش مطابقة لرقم المريض. جرّب تاني.');
           } else {
             fail('اللينك مش صالح. اطلب من العيادة تبعتلك لينك جديد.');
           }
@@ -151,6 +156,7 @@
         elDone.hidden = false;
         var g = document.getElementById('google');
         if (j.google) { g.href = j.google; g.hidden = false; }
+        else { g.hidden = false; g.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('عيادة د. صلاح الجمال'); }
       }).catch(function () {
         busy = false;
         elSend.textContent = 'إرسال التقييم';
