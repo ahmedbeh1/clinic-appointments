@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
   <link rel="stylesheet" href="d1.css?v=3">
   <link rel="stylesheet" href="d2.css?v=3">
   <link rel="stylesheet" href="d3.css?v=3">
@@ -166,19 +166,35 @@
     })();
   </script>
   <script src="app.js?v=35"></script>
-  <script src="views.js?v=37"></script>
-  <script src="feat-book.js?v=35"></script>
+  <script src="views.js?v=38"></script>
+  <script src="feat-book.js?v=36"></script>
   <script src="feat-settings.js?v=35"></script>
-  <script src="feat-msg.js?v=10"></script>
+  <script src="feat-msg.js?v=11"></script>
   <script src="feat-followup.js?v=20"></script>
   <script src="feat-review.js?v=36"></script>
   <script src="wa-fix.js?v=3"></script>
   <script src="feat-reply.js?v=20"></script>
   <script src="feat-clinical.js?v=2"></script>
-  <script src="feat-money.js?v=2"></script>
-  <script src="feat-reminders.js?v=3"></script>
+  <script src="feat-money.js?v=3"></script>
+  <script src="feat-reminders.js?v=4"></script>
   <script src="feat-chart.js?v=3"></script>
   <script src="auth.js?v=36"></script>
+
+  <script>
+    /* تحديث خفيف للشاشات اللي بيشتغل عليها أكتر من واحد */
+    (function () {
+      function tick() {
+        try {
+          if (document.visibilityState !== 'visible') return;
+          if (document.querySelector('.sheet:not(.hidden)')) return;
+          var hash = String(location.hash || '').replace(/^#/, '');
+          if (!/^\/(today|patient|money|reminders)/.test(hash)) return;
+          if (window.App && App.render) App.render();
+        } catch (e) {}
+      }
+      window.addEventListener('load', function () { setInterval(tick, 25000); });
+    })();
+  </script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
