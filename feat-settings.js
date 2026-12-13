@@ -10,6 +10,13 @@ function saveSettingsGuarded(patch){
  if(!App.state.settingsOk){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return Promise.reject(new Error('settings_unreadable'));}
  return App.store.saveSettings(patch);
 }
+/* أي حفظ يترفض من السيرفر لازم يبان سببه، والشاشة ترجع للقيمة الحقيقية */
+function saveErr(e){
+ var m=(e&&e.message)?String(e.message):'';
+ if(/settings_unreadable/.test(m))return;
+ App.toast(m||'مش عارف أحفظ — جرّب تاني','bad');
+ return refresh().then(function(){App.render();}).catch(function(){});
+}
 function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VISIT_TYPES;}
 function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours();}
 function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
@@ -51,7 +58,10 @@ App.views.settings=function(s){
   (hol.length?hol.map(function(x,i){return '<div class="edit-row"><span class="hint">'+h(E.formatDateAr(x.date,{withYear:true}))+' — '+h(x.reason||'إجازة')+
    '</span><button class="mini" data-action="holiday.remove" data-i="'+i+'">حذف</button></div>';}).join(''):'<p class="hint">مفيش إجازات مسجلة.</p>')+'</div>'+
   '<div class="field-row"><input id="holiday-date" type="date"><input id="holiday-reason" type="text" placeholder="السبب"><button class="btn btn-ghost" data-action="holiday.add">إضافة</button></div></section>'+
- '<section class="card"><h2 class="sec">أنواع الزيارات (المدة والسعر واللون)</h2><div id="type-list">'+
+ '<section class="card"><h2 class="sec">أنواع الزيارات (المدة والسعر واللون)</h2>'+
+  '<div class="type-head"><span></span><span class="th-name">الخدمة</span>'+
+   '<span class="th-min">المدة<small>دقيقة</small></span><span class="th-price">السعر<small>جنيه</small></span><span></span></div>'+
+  '<div id="type-list">'+
   tps.map(function(t){return '<div class="type-row"><input type="color" value="'+h(t.color||'#0d3b66')+'" data-type-color="'+t.id+'"'+ro+'>'+
    '<input type="text" value="'+h(t.name)+'" data-type-name="'+t.id+'"'+ro+'>'+
    '<input type="number" value="'+t.minutes+'" data-type-min="'+t.id+'"'+ro+'>'+
@@ -104,19 +114,19 @@ App.actions['settings.save2']=function(){
   workStart:(document.getElementById('set-start')||{}).value||'16:00',
   workEnd:(document.getElementById('set-end')||{}).value||'22:00',
   slotStep:Number((document.getElementById('set-step')||{}).value)||30})
- .then(refresh).then(function(){App.toast('اتحفظ');App.render();});
+ .then(refresh).then(function(){App.toast('اتحفظ');App.render();}).catch(saveErr);
 };
 App.actions['user.add']=function(){
  var nm=(document.getElementById('user-name')||{}).value||'';
  if(!nm.trim()){App.toast('اكتب الاسم','bad');return;}
  var us=(App.state.settings.users||[]).slice();us.push({id:'u'+Date.now().toString(36),name:nm.trim(),role:'reception'});
- saveSettingsGuarded({users:us}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
+ saveSettingsGuarded({users:us}).then(refresh).then(function(){App.toast('اتضاف');App.render();}).catch(saveErr);
 };
 App.actions['user.save']=function(el){
  var id=el.getAttribute('data-id'),us=(App.state.settings.users||[]).slice();
  us.forEach(function(u){if(u.id!==id)return;var a=document.querySelector('[data-user-name="'+id+'"]'),b=document.querySelector('[data-user-role="'+id+'"]');
   if(a)u.name=a.value;if(b)u.role=b.value;});
- saveSettingsGuarded({users:us}).then(refresh).then(function(){App.toast('اتحفظ');});
+ saveSettingsGuarded({users:us}).then(refresh).then(function(){App.toast('اتحفظ');App.render();}).catch(saveErr);
 };
 App.actions['doctor.add2']=function(){
  var nm=(document.getElementById('doc-name')||{}).value||'';
@@ -181,12 +191,12 @@ App.actions['holiday.add']=function(){
  var dt=(document.getElementById('holiday-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
  var rs=(document.getElementById('holiday-reason')||{}).value||'إجازة';
  var l=(App.state.settings.holidays||[]).concat([{date:dt,reason:rs}]);
- saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتضافت');App.render();});
+ saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتضافت');App.render();}).catch(saveErr);
 };
 App.actions['holiday.remove']=function(el){
  var i=Number(el.getAttribute('data-i'));
  var l=(App.state.settings.holidays||[]).filter(function(x,idx){return idx!==i;});
- saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();});
+ saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();}).catch(saveErr);
 };
 App.actions['type.save2']=function(el){
  var id=el.getAttribute('data-id'),list=types(App.state).map(function(t){return Object.assign({},t);});
@@ -194,7 +204,7 @@ App.actions['type.save2']=function(el){
  var a=document.querySelector('[data-type-name="'+id+'"]'),b=document.querySelector('[data-type-min="'+id+'"]'),
   c=document.querySelector('[data-type-price="'+id+'"]'),d=document.querySelector('[data-type-color="'+id+'"]');
  if(a)t.name=a.value;if(b)t.minutes=Number(b.value)||t.minutes;if(c)t.price=Number(c.value)||0;if(d)t.color=d.value;
- saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتحفظ');App.render();});
+ saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتحفظ');App.render();}).catch(saveErr);
 };
 App.actions['type.add2']=function(){
  var nm=(document.getElementById('type-name')||{}).value||'';
@@ -203,7 +213,7 @@ App.actions['type.add2']=function(){
  list.push({id:'vt_'+Date.now().toString(36),name:nm.trim(),
   minutes:Number((document.getElementById('type-min')||{}).value)||30,
   price:Number((document.getElementById('type-price')||{}).value)||0,color:'#0d3b66'});
- saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
+ saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();}).catch(saveErr);
 };
 App.actions['tpl.save']=function(){
  var out={};E.MESSAGE_KINDS.forEach(function(k){var el=document.querySelector('[data-tpl="'+k.id+'"]');
