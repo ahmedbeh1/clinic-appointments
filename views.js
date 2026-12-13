@@ -122,6 +122,7 @@
         '<h2 class="sec">المواعيد الجاية</h2>' +
         (upcoming.length ? upcoming.map(function (a) { return apptLine(a, true); }).join('') :
           '<p class="hint">مفيش مواعيد جاية.</p>') +
+        '<h2 class="sec">الفلوس</h2><div id="pt-money"></div>' +
         '<h2 class="sec">الملف الزمني</h2>' +
         '<div id="pt-timeline" class="tl-wrap"><p class="hint">بيتحمّل…</p></div>' +
         (can('clinicalNotes')
@@ -130,6 +131,7 @@
       /* الملف الزمني بيتجمع في feat-clinical.js — الزيارات والملاحظات والصور
          والرسايل والتقييمات والمتابعات في ترتيب واحد */
       if (global.paintClinical) global.paintClinical(id);
+      if (global.paintBalance) global.paintBalance(id);
     });
   };
 
@@ -266,12 +268,14 @@
           return '<button class="chip ' + (a.status === x.id ? 'chip-active' : '') + '" data-action="appt.status" data-id="' + a.id + '" data-status="' + x.id + '">' + h(x.label) + '</button>';
         }).join('') + '</div>' +
         '<h3 class="sec">سجل الحالة</h3><div class="log">' + log + '</div>' +
-        (can('clinicalNotes') ? '<div id="visit-clinical" class="visit-clinical"><p class="hint">بنجهّز الملاحظة…</p></div>' : ''),
+        (can('clinicalNotes') ? '<div id="visit-clinical" class="visit-clinical"><p class="hint">بنجهّز الملاحظة…</p></div>' : '') +
+        ((App.state.role === 'manager' || App.state.role === 'reception') ? '<div id="visit-money" class="visit-money"></div>' : ''),
         { footer:
           '<button class="btn btn-wa btn-block" data-action="msg.open" data-id="' + a.id + '">رسالة واتساب</button>' +
           (can('delete') ? '<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="' + a.id + '">حذف الموعد</button>' : '')
         });
       if (can('clinicalNotes') && global.paintVisitClinical) global.paintVisitClinical(a);
+      if (global.paintInvoice) global.paintInvoice(a);
     });
   };
 
