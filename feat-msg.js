@@ -76,6 +76,7 @@
       .replace(/\{\{when\}\}/g, when)
       .replace(/\{\{clinic\}\}/g, clinicName())
       .replace(/\{\{link\}\}/g, (base && base.link) || '')
+      .replace(/\{\{google\}\}/g, String((App.state && App.state.settings && App.state.settings.googleReviewUrl) || '').trim())
       .replace(/[0-9]/g, function (d) { return AR[d]; });
   }
 
