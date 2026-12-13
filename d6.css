@@ -21,6 +21,10 @@
 .doc-row:last-child{border-bottom:0}
 .doc-main{display:flex;flex-direction:column}
 .doc-main small{color:var(--muted);font-size:.76rem}
+.type-head{display:grid;grid-template-columns:30px 1fr 58px 66px auto;gap:6px;align-items:end;padding:0 0 3px;font-size:.68rem;font-weight:700;color:var(--ink-soft)}
+.type-head .th-name{text-align:right}
+.type-head .th-min,.type-head .th-price{text-align:center;line-height:1.15}
+.type-head small{display:block;font-size:.6rem;font-weight:600;opacity:.85}
 .type-row{display:grid;grid-template-columns:30px 1fr 58px 66px auto;gap:6px;align-items:center;margin-bottom:6px}
 .type-row input[type="color"]{width:30px;height:34px;padding:0;border:1px solid var(--line);border-radius:var(--r-xs);background:var(--surface)}
 .type-row input[type="text"],.type-row input[type="number"]{min-height:34px;font-size:.8rem;padding:4px 8px}
