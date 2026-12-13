@@ -140,13 +140,20 @@
       listQueue(tab === 'waiting'
         ? { from: addDays(today, -7) + 'T00:00:00', to: to + 'T00:00:00', statuses: ['queued', 'opened', 'failed'] }
         : { from: addDays(today, -30) + 'T00:00:00', statuses: ['sent', 'cancelled'] }),
-      rest('patients?select=id,name&order=name.asc&limit=500').catch(function () { return []; })
+      Promise.resolve(null)
     ];
     Promise.all(jobs).then(function (res) {
-      var rows = res[0] || [], pats = res[1] || [];
+      var rows = res[0] || [];
+      var ids = [];
+      rows.forEach(function (r0) { if (r0.patient_id && ids.indexOf(r0.patient_id) < 0) ids.push(r0.patient_id); });
       var names = {};
-      for (var i = 0; i < pats.length; i++) names[pats[i].id] = pats[i].name;
-      render(box, rows, names, tab);
+      if (!ids.length) { render(box, rows, names, tab); return; }
+      return rest('patients?select=id,name&id=in.(' + ids.map(encodeURIComponent).join(',') + ')')
+        .then(function (pats) {
+          (pats || []).forEach(function (p) { names[p.id] = p.name; });
+          render(box, rows, names, tab);
+        })
+        .catch(function () { render(box, rows, names, tab); });
     }).catch(function (e) {
       box.innerHTML = '<div class="rem-empty">' + errText(e, 'مش عارف أقرا التذكيرات') + '</div>';
     });
@@ -167,6 +174,7 @@
         acts = '<div class="rem-acts">' +
           '<button class="btn btn-primary" data-action="rem.open" data-id="' + r.id + '">افتح واتساب</button>' +
           (isManager() ? '<button class="btn btn-ghost btn-danger-text" data-action="rem.cancel" data-id="' + r.id + '">إلغاء</button>' : '') +
+          (isManager() ? '<button class="btn btn-ghost btn-danger-text" data-action="rem.del" data-id="' + r.id + '">حذف</button>' : '') +
           '</div>';
       } else if (st === 'opened') {
         acts = '<div class="rem-acts">' +
@@ -215,7 +223,8 @@
           else App.toast('مفيش رقم للمريض', 'bad');
           return patchRow(row.id, { status: 'opened', opened_at: new Date().toISOString(), opened_by: who() });
         }).then(function () {
-          App.toast(mode === 'manual' ? 'واتساب اتفتح — ابعت الرسالة وبعدين أكّد' : 'اتبعتت', 'ok');
+          var manual = (mode && mode.mode === 'manual') || mode === 'manual';
+          App.toast(manual ? 'واتساب اتفتح — ابعت الرسالة وبعدين اضغط اتبعتت' : 'اتبعتت', 'ok');
           paint();
         });
       }).catch(function (e) { App.toast(errText(e, 'مش عارف أفتح الرسالة'), 'bad'); });
@@ -227,6 +236,14 @@
     patchRow(id, { status: 'sent', sent_at: new Date().toISOString(), sent_by: who() })
       .then(function () { App.toast('اتسجلت اتبعتت', 'ok'); paint(); })
       .catch(function (e) { App.toast(errText(e, 'مش عارف أسجل الإرسال'), 'bad'); });
+  };
+
+  App.actions['rem.del'] = function (el) {
+    if (!isManager()) { App.toast('حذف الرسالة للمدير بس', 'bad'); return; }
+    if (!confirm('حذف الرسالة من الطابور نهائي؟')) return;
+    rest('message_queue?id=eq.' + encodeURIComponent(el.getAttribute('data-id')), { method: 'DELETE' })
+      .then(function () { App.toast('اتحذفت', 'ok'); paint(); })
+      .catch(function (e) { App.toast(errText(e, 'مش عارف أحذف الرسالة'), 'bad'); });
   };
 
   App.actions['rem.cancel'] = function (el) {
