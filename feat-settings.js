@@ -192,6 +192,11 @@ App.actions['type.add2']=function(){
 App.actions['tpl.save']=function(){
  var out={};E.MESSAGE_KINDS.forEach(function(k){var el=document.querySelector('[data-tpl="'+k.id+'"]');
   if(el&&el.value.trim())out[k.id]=el.value.trim();});
- saveSettingsGuarded({templates:out}).then(refresh).then(function(){App.toast('القوالب اتحفظت');App.render();});
+ /* القوالب بتتحفظ في جدول message_templates — الرسايل بتتبني منه على السيرفر */
+ var p=(window.SUPA&&SUPA.rest)?SUPA.rest('rpc/mq_save_templates',{method:'POST',body:{p_patch:out}}):Promise.resolve(0);
+ p.then(function(){return saveSettingsGuarded({templates:out});})
+  .then(refresh)
+  .then(function(){App.toast('القوالب اتحفظت');App.render();})
+  .catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أحفظ القوالب','bad');});
 };
 })(window);
