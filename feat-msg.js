@@ -14,7 +14,7 @@
   E.buildMessage = function (kind, ctx) {
     if (kind === 'reminder' || kind === 'confirm') {
       var s = (ctx && ctx.settings) || {};
-      var clinic = s.clinicName || 'العيادة';
+      var clinic = s.clinicName || '';
       var phoneRaw = s.clinicPhone || '';
       // عزل الرقم عشان ميتقلبش في العرض العربي
       var phone = phoneRaw ? '\u2066' + phoneRaw + '\u2069' : '';
@@ -74,12 +74,23 @@
     return String(tpl || '')
       .replace(/\{\{name\}\}/g, (base && base.patientName) || 'حضرتك')
       .replace(/\{\{when\}\}/g, when)
-      .replace(/\{\{clinic\}\}/g, s.clinicName || 'العيادة')
+      .replace(/\{\{clinic\}\}/g, clinicName())
       .replace(/\{\{link\}\}/g, (base && base.link) || '')
       .replace(/[0-9]/g, function (d) { return AR[d]; });
   }
 
+  function clinicName() {
+    var s = App.state.settings || {};
+    return App.state.settingsOk ? String(s.clinicName || '').trim() : '';
+  }
+  function needClinic() {
+    if (clinicName()) return true;
+    App.toast('مش قادر أقرأ إعدادات العيادة — مش هبعت رسالة باسم مش متأكد منه', 'bad');
+    return false;
+  }
+
   App.actions['reminder.open'] = function (el) {
+    if (!needClinic()) return;
     var id = el.getAttribute('data-id');
     App.store.getAppointment(id).then(function (appt) {
       if (!appt) return;
