@@ -219,16 +219,22 @@
     global.paintPatient = function (id) {
       var out = origPaintPatient.apply(this, arguments);
       if (!canClinical()) return out;
-      setTimeout(function () {
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
         var page = document.getElementById('patient-page');
-        if (!page || document.getElementById('pt-chart')) return;
-        var sec = document.createElement('div');
-        sec.innerHTML = '<h2 class="sec">خريطة الأسنان</h2><div id="pt-chart"><p class="hint">بيتحمّل…</p></div>';
-        var timeline = document.getElementById('pt-timeline');
-        if (timeline && timeline.parentNode === page) page.insertBefore(sec, timeline);
-        else page.appendChild(sec);
-        paintMouth(id);
-      }, 120);
+        if (page && !document.getElementById('pt-chart') && page.innerText.indexOf('لحظة') < 0) {
+          clearInterval(timer);
+          var sec = document.createElement('div');
+          sec.innerHTML = '<h2 class="sec">خريطة الأسنان</h2><div id="pt-chart"><p class="hint">بيتحمّل…</p></div>';
+          var timeline = document.getElementById('pt-timeline');
+          if (timeline && timeline.parentNode === page) page.insertBefore(sec, timeline);
+          else page.appendChild(sec);
+          paintMouth(id);
+          return;
+        }
+        if (tries > 25) clearInterval(timer);
+      }, 150);
       return out;
     };
   }
