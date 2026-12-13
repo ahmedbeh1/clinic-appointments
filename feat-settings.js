@@ -13,8 +13,11 @@ function saveSettingsGuarded(patch){
 function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VISIT_TYPES;}
 function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours();}
 function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
+function hasRealName(s){
+ return !!(s && s.settingsOk && String(((s.settings||{}).clinicName)||'').trim());
+}
 App.views.settings=function(s){
- if(!s.settingsOk){return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
+ if(!hasRealName(s)){return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
   '<section class="card"><div class="alert-box">مش قادر أقرأ إعدادات العيادة — مش هعرض ولا أحفظ أي بيانات لحد ما القراءة تنجح. حدّث الصفحة، ولو المشكلة فضلت قول للمدير.</div></section>';}
  var mgr=(s.role==='manager')||((window.SUPA&&SUPA.email&&((SUPA.email()||'').indexOf('manager')===0)));
  var ro=mgr?'':' disabled style="background:#f1f1f4;color:#6f6f78"';
@@ -72,10 +75,13 @@ App.views.settings=function(s){
  (s.settings&&s.settings.seeded?'<section class="card danger-zone"><h2 class="sec">إعادة ضبط (وضع التجربة)</h2><button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button></section>':'')+
  '<p class="foot-note">'+((window.SUPA&&SUPA.enabled)?'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة':'البيانات على الجهاز ده بس')+'</p>';
 };
+var PLACEHOLDER_NAMES=['العيادة','ستارز دنتال','عيادة تجريبية'];
 App.actions['settings.save2']=function(){
  var nm=((document.getElementById('set-clinic')||{}).value||'').trim();
- if(!App.state.settingsOk){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return;}
+ if(!hasRealName(App.state)){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return;}
  if(!nm){App.toast('اكتب اسم العيادة الأول','bad');return;}
+ var loaded=String(((App.state.settings||{}).clinicName)||'').trim();
+ if(PLACEHOLDER_NAMES.indexOf(nm)>=0 && nm===loaded){App.toast('الاسم ده مش اسم عيادة — اكتب الاسم الصح','bad');return;}
  var ph=(document.getElementById('set-phone')||{}).value||'',n=E.normalizePhone(ph);
  saveSettingsGuarded({clinicName:nm,
   clinicPhone:n.ok?n.display:ph,clinicAddress:(document.getElementById('set-address')||{}).value||'',
