@@ -70,6 +70,7 @@
       s.settingsError = !s.settingsOk;
       s.doctors = res[1] || [];
       s.patients = res[2] || [];
+      s.dataReady = true; /* البيانات وصلت — قبل كده الشاشة بتقول بنجهّز مش مريض محذوف */
       /* الدور جاي من الحساب اللي داخل بيه، مش من صف الإعدادات المشترك */
       var sessionRole = '';
       try { sessionRole = localStorage.getItem('eyada_role') || ''; } catch (e) {}
@@ -305,6 +306,10 @@
 
       var list = $('#today-list');
       if (!list) return;
+      if (!s.dataReady) {
+        list.innerHTML = '<div class="empty">بنجهّز المواعيد…</div>';
+        return;
+      }
       if (!appts.length) {
         list.innerHTML = '<div class="empty">مفيش مواعيد في اليوم ده.<br>' +
           (E.roleCan(s.role, 'book') ? 'اضغط <b>+ حجز</b> تضيف موعد.' : '') + '</div>';
