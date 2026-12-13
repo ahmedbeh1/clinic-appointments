@@ -383,14 +383,35 @@
             return '<button class="chip ' + (k.id === defaultKind ? 'chip-active' : '') + '" data-action="msg.kind" data-kind="' + k.id + '">' + h(k.label) + '</button>';
           }).join('') + '</div>' +
           '<label class="field"><span>نص الرسالة (تقدر تعدله)</span>' +
-            '<textarea id="msg-text" rows="5">' + h(E.buildMessage(defaultKind, base)) + '</textarea></label>' +
+            '<textarea id="msg-text" rows="5"></textarea></label>' +
           '<p class="hint">الرسالة بتتفتح في واتساب على رقم المريض، وبنسجل إننا بعتناها في سجله.</p>',
           { footer:
-            '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="' + h(E.waLink(p.phone, E.buildMessage(defaultKind, base))) + '" ' +
+            '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="#" ' +
               'id="msg-wa-link" data-action="msg.sent">افتح واتساب وابعت</a>' +
             '<button class="btn btn-ghost btn-block" data-action="msg.copy">انسخ النص</button>'
           });
+        fillMsgText(defaultKind);
       });
+    });
+  }
+
+  /* النص من صف محفوظ على السيرفر — لو مفيش قالب بنرفض، مش بنألّف رسالة */
+  function fillMsgText(kind) {
+    var m = App.pending.msg;
+    if (!m) return Promise.resolve(null);
+    var ta = document.getElementById('msg-text');
+    var link = document.getElementById('msg-wa-link');
+    if (ta) ta.value = '';
+    if (link) link.setAttribute('href', '#');
+    return E.patientMsg(m.appointmentId, m.patientId, kind).then(function (body) {
+      if (!body) {
+        App.toast('مفيش نص محفوظ للرسالة دي — اكتبه في الإعدادات الأول', 'bad');
+        return null;
+      }
+      if (m.kind !== kind) return body;
+      if (ta) ta.value = body;
+      if (link) link.setAttribute('href', E.waLink(m.phone, body));
+      return body;
     });
   }
 
@@ -400,10 +421,7 @@
     if (!m) return;
     m.kind = kind;
     App.$$('#msg-kinds .chip').forEach(function (c) { c.classList.toggle('chip-active', c === el); });
-    var text = E.buildMessage(kind, m.base);
-    document.getElementById('msg-text').value = text;
-    var link = document.getElementById('msg-wa-link');
-    if (link) link.setAttribute('href', E.waLink(m.phone, text));
+    fillMsgText(kind);
   };
 
   App.actions['msg.copy'] = function () {
