@@ -468,6 +468,10 @@
   /* ------------------------------ الإعدادات ------------------------------ */
   App.views.settings = function (s) {
     var roles = ['reception', 'doctor'];
+    if (s.settingsError || !s.settingsOk) {
+      return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>' +
+        '<section class="card"><div class="alert-box">مش قادر أقرأ إعدادات العيادة — مش هعرض ولا أحفظ أي بيانات لحد ما القراءة تنجح. حدّث الصفحة، ولو المشكلة فضلت قول للمدير.</div></section>';
+    }
     return '' +
       '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1>' +
         '<p class="sub">' + ((global.SUPA && SUPA.enabled) ? 'البيانات على السيرفر' : 'نسخة أولى — البيانات على الجهاز بس') + '</p></div></div>' +
@@ -545,10 +549,13 @@
   };
 
   App.actions['settings.save'] = function () {
+    if (!App.state.settingsOk) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ', 'bad'); return; }
+    var name = ((document.getElementById('set-clinic') || {}).value || '').trim();
+    if (!name) { App.toast('اكتب اسم العيادة الأول', 'bad'); return; }
     var phone = (document.getElementById('set-phone') || {}).value || '';
     var norm = E.normalizePhone(phone);
     App.store.saveSettings({
-      clinicName: (document.getElementById('set-clinic') || {}).value || 'العيادة',
+      clinicName: name,
       clinicPhone: norm.ok ? norm.display : phone,
       workStart: (document.getElementById('set-start') || {}).value || '16:00',
       workEnd: (document.getElementById('set-end') || {}).value || '22:00',
