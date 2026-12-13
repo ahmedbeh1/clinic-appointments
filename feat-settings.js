@@ -51,13 +51,13 @@ App.views.settings=function(s){
  '<section class="card"><h2 class="sec">الدكاترة ومواعيد عملهم</h2><div id="doctor-list">'+
   s.doctors.map(function(d){var hrs=hoursOf(d),on=Object.keys(hrs).filter(function(k){return hrs[k]&&hrs[k].on;}).length,lv=(d.leave||[]).length;
    return '<div class="doc-row"><div class="doc-main"><b>'+h(d.name)+'</b><small>'+h(d.title||'')+' · '+on+' يوم عمل'+(lv?' · '+lv+' إجازة':'')+(d.active===false?' · متوقف':'')+'</small></div>'+
-    '<button class="mini" data-action="doctor.hours" data-id="'+d.id+'">المواعيد</button>'+
-    (mgr?'<button class="mini" data-action="doctor.remove" data-id="'+d.id+'">حذف</button>':'')+'</div>';}).join('')+'</div>'+
-  '<div class="field-row"><input id="doc-name" type="text" placeholder="اسم الدكتور"><button class="btn btn-ghost" data-action="doctor.add2">إضافة</button></div></section>'+
+    (mgr?'<button class="mini" data-action="doctor.hours" data-id="'+d.id+'">المواعيد</button>'+
+         '<button class="mini" data-action="doctor.remove" data-id="'+d.id+'">حذف</button>':'<span class="hint">—</span>')+'</div>';}).join('')+'</div>'+
+  (mgr?'<div class="field-row"><input id="doc-name" type="text" placeholder="اسم الدكتور"><button class="btn btn-ghost" data-action="doctor.add2">إضافة</button></div>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">إجازات العيادة</h2><div id="holiday-list">'+
   (hol.length?hol.map(function(x,i){return '<div class="edit-row"><span class="hint">'+h(E.formatDateAr(x.date,{withYear:true}))+' — '+h(x.reason||'إجازة')+
    '</span><button class="mini" data-action="holiday.remove" data-i="'+i+'">حذف</button></div>';}).join(''):'<p class="hint">مفيش إجازات مسجلة.</p>')+'</div>'+
-  '<div class="field-row"><input id="holiday-date" type="date"><input id="holiday-reason" type="text" placeholder="السبب"><button class="btn btn-ghost" data-action="holiday.add">إضافة</button></div></section>'+
+  (mgr?'<div class="field-row"><input id="holiday-date" type="date"><input id="holiday-reason" type="text" placeholder="السبب"><button class="btn btn-ghost" data-action="holiday.add">إضافة</button></div>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">أنواع الزيارات (المدة والسعر واللون)</h2>'+
   '<div class="type-head"><span></span><span class="th-name">الخدمة</span>'+
    '<span class="th-min">المدة<small>دقيقة</small></span><span class="th-price">السعر<small>جنيه</small></span><span></span></div>'+
