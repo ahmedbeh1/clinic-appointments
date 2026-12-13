@@ -66,6 +66,8 @@
       App.store.listPatients()
     ]).then(function (res) {
       s.settings = res[0] || {};
+      s.settingsOk = !!(res[0] && res[0].__ok);
+      s.settingsError = !s.settingsOk;
       s.doctors = res[1] || [];
       s.patients = res[2] || [];
       /* الدور جاي من الحساب اللي داخل بيه، مش من صف الإعدادات المشترك */
@@ -610,6 +612,7 @@
 
   function showBookedSheet(appt, patient) {
     var s = App.state;
+    if (!s.settingsOk) { toast('مش قادر أقرأ إعدادات العيادة — مش هبعت رسالة باسم مش متأكد منه', 'bad'); return; }
     var vt = E.visitTypeById(s.settings.visitTypes, appt.typeId);
     var doc = s.doctors.filter(function (d) { return d.id === appt.doctorId; })[0] || {};
     var text = E.buildMessage('confirm', {
