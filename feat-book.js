@@ -284,7 +284,6 @@ App.actions['appt.reschedule']=function(el){
     '" data-action="msg.sent" data-patient="'+a.patientId+'" data-appt="'+a.id+'" data-kind="reschedule" data-text="'+h(text)+'">ابعت على واتساب</a>'});
  }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أأجل','bad');});
 };
-};
 document.addEventListener('input',function(e){if(e.target&&e.target.id==='f-phone')paintFamily();});
 document.addEventListener('change',function(e){if(!e.target)return;
  if(e.target.id==='f-doctor')paintGrid();
