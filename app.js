@@ -615,20 +615,23 @@
     if (!s.settingsOk) { toast('مش قادر أقرأ إعدادات العيادة — مش هبعت رسالة باسم مش متأكد منه', 'bad'); return; }
     var vt = E.visitTypeById(s.settings.visitTypes, appt.typeId);
     var doc = s.doctors.filter(function (d) { return d.id === appt.doctorId; })[0] || {};
-    var text = E.buildMessage('confirm', {
-      settings: s.settings, patientName: patient.name, doctorName: doc.name,
-      date: appt.date, time: appt.time, visitType: vt.name
+    /* نص التأكيد من الصف المحفوظ على السيرفر — لو مفيش قالب مش بنبعت رسالة ملفّقة */
+    E.patientMsg(appt.id, patient.id, 'confirm').then(function (text) {
+      var foot = text
+        ? '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="' +
+            h(E.waLink(patient.phone, text)) + '" data-action="msg.sent" data-patient="' + patient.id +
+            '" data-appt="' + appt.id + '" data-kind="confirm" data-text="' + h(text) + '">ابعت تأكيد واتساب</a>'
+        : '';
+      openSheet('الموعد اتحفظ',
+        '<div class="ok-big">✓</div>' +
+        '<p class="center">' + h(patient.name) + ' — ' + h(E.formatDateAr(appt.date)) + ' الساعة ' + h(E.formatTimeAr(appt.time)) + '</p>' +
+        '<p class="hint center">' + h(vt.name) + ' · ' + appt.durationMin + ' دقيقة · ' + appt.price + ' ج</p>',
+        {
+          footer: foot +
+            '<button class="btn btn-ghost btn-block" data-action="sheet.close">تمام</button>'
+        });
+      if (!text) toast('مفيش نص محفوظ للتأكيد — اكتبه في القوالب الأول', 'bad');
     });
-    openSheet('الموعد اتحفظ',
-      '<div class="ok-big">✓</div>' +
-      '<p class="center">' + h(patient.name) + ' — ' + h(E.formatDateAr(appt.date)) + ' الساعة ' + h(E.formatTimeAr(appt.time)) + '</p>' +
-      '<p class="hint center">' + h(vt.name) + ' · ' + appt.durationMin + ' دقيقة · ' + appt.price + ' ج</p>',
-      {
-        footer: '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" href="' +
-          h(E.waLink(patient.phone, text)) + '" data-action="msg.sent" data-patient="' + patient.id +
-          '" data-appt="' + appt.id + '" data-kind="confirm" data-text="' + h(text) + '">ابعت تأكيد واتساب</a>' +
-          '<button class="btn btn-ghost btn-block" data-action="sheet.close">تمام</button>'
-      });
   }
 
   /* ------------------------------ تحديث تلقائي ------------------------------ */
