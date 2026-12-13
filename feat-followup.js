@@ -202,28 +202,30 @@
           time: appt.time,
           visitType: visitTypeName(appt.typeId)
         };
-        var text = E.buildMessage('followup', base);
         var phone = p ? p.phone : '';
+        /* نص المتابعة من الصف المحفوظ على السيرفر */
+        E.patientMsg(appt.id, p ? p.id : '', 'followup').then(function (text) {
+          if (!text) { App.toast('مفيش نص محفوظ للمتابعة — اكتبه في القوالب الأول', 'bad'); return; }
+          App.openSheet('متابعة ' + (p ? p.name : ''),
+            '<div class="rem-sum">' +
+              '<div class="rem-who">' + App.h(p ? p.name : '') + '</div>' +
+              '<div class="rem-when">زيارة ' + App.h(fmt(appt.date)) + (doc ? ' · ' + App.h(doc.name) : '') + '</div>' +
+              '<div class="rem-phone">' + App.h(phone || 'مفيش رقم مسجل') + '</div>' +
+            '</div>' +
+            '<label class="field"><span>نص رسالة المتابعة</span>' +
+              '<textarea id="fu-text" rows="6">' + App.h(text) + '</textarea></label>' +
+            '<p class="hint">واتساب هيتفتح على رقم المريض بالرسالة دي، وبنحدّد المتابعة كمتعملة في سجله.</p>',
+            { footer:
+              '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fu-wa" data-action="fu.sent" ' +
+                'href="' + App.h(E.waLink(phone, text)) + '">افتح واتساب وابعت</a>' +
+              '<button class="btn btn-ghost btn-block" data-action="fu.copy">انسخ النص</button>'
+            });
 
-        App.openSheet('متابعة ' + (p ? p.name : ''),
-          '<div class="rem-sum">' +
-            '<div class="rem-who">' + App.h(p ? p.name : '') + '</div>' +
-            '<div class="rem-when">زيارة ' + App.h(fmt(appt.date)) + (doc ? ' · ' + App.h(doc.name) : '') + '</div>' +
-            '<div class="rem-phone">' + App.h(phone || 'مفيش رقم مسجل') + '</div>' +
-          '</div>' +
-          '<label class="field"><span>نص رسالة المتابعة</span>' +
-            '<textarea id="fu-text" rows="6">' + App.h(text) + '</textarea></label>' +
-          '<p class="hint">واتساب هيتفتح على رقم المريض بالرسالة دي، وبنحدّد المتابعة كمتعملة في سجله.</p>',
-          { footer:
-            '<a class="btn btn-wa btn-block" target="_blank" rel="noopener" id="fu-wa" data-action="fu.sent" ' +
-              'href="' + App.h(E.waLink(phone, text)) + '">افتح واتساب وابعت</a>' +
-            '<button class="btn btn-ghost btn-block" data-action="fu.copy">انسخ النص</button>'
-          });
-
-        var ta = document.getElementById('fu-text');
-        var link = document.getElementById('fu-wa');
-        if (ta && link) ta.addEventListener('input', function () { link.setAttribute('href', E.waLink(phone, ta.value)); });
-        App.pending.fu = { appt: appt, patient: p, text: text };
+          var ta = document.getElementById('fu-text');
+          var link = document.getElementById('fu-wa');
+          if (ta && link) ta.addEventListener('input', function () { link.setAttribute('href', E.waLink(phone, ta.value)); });
+          App.pending.fu = { appt: appt, patient: p, text: text };
+        });
       });
     });
   };
