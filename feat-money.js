@@ -70,6 +70,24 @@
     }).then(function (rows) { return rows && rows[0]; });
   }
 
+  var STAFF = null;
+  function staffMap() {
+    if (STAFF) return Promise.resolve(STAFF);
+    return rest('staff?select=email,name').then(function (rows) {
+      STAFF = {};
+      (rows || []).forEach(function (r) {
+        if (!r || !r.email) return;
+        STAFF[r.email] = r.name || r.email;
+        STAFF[String(r.email).toLowerCase()] = r.name || r.email;
+      });
+      return STAFF;
+    }).catch(function () { STAFF = {}; return STAFF; });
+  }
+  function whoName(v) {
+    var k = String(v || '');
+    return (STAFF && (STAFF[k] || STAFF[k.toLowerCase()])) || k;
+  }
+
   function errText(e, fallback) {
     var m = (e && e.message) || '';
     if (m.indexOf('الخصم') >= 0) return 'الخصم للمدير بس';
@@ -82,14 +100,16 @@
   /* ------------------------------ فاتورة الزيارة ------------------------------ */
   function visitTypeOf(a) { return E.visitTypeById(App.state.settings.visitTypes, a.typeId); }
 
-  function createInvoiceFor(appt) {
+  function createInvoiceFor(appt, priceOverride) {
     var vt = visitTypeOf(appt);
-    var price = Number(vt && vt.price) || 0;   /* مفيش سعر؟ صفر لحد ما هو يحطه */
+    /* السعر من الموعد نفسه مش من الإعدادات الحالية */
+    var price = (priceOverride != null) ? Number(priceOverride) || 0 : (Number(appt.price) || 0);
+    var label = (vt && vt.name) || 'زيارة';
     return writeInvoice({
       id: uid('inv'),
       appointment_id: appt.id,
       patient_id: appt.patientId,
-      lines: [{ label: (vt && vt.name) || 'زيارة', amount: price }],
+      lines: [{ label: label, amount: price }],
       discount: 0,
       created_by: who()
     });
@@ -109,8 +129,8 @@
           (canTakeMoney() ? '<button class="btn btn-primary btn-block" data-action="money.create" data-appt="' + appt.id + '">اعمل فاتورة (' + money(Number((visitTypeOf(appt) || {}).price) || 0) + ' ج)</button>' : '');
         return;
       }
-      return listPayments({ invoiceId: inv.id }).then(function (pays) {
-        renderInvoice(box, appt, inv, pays || []);
+      return Promise.all([listPayments({ invoiceId: inv.id }), staffMap()]).then(function (r2) {
+        renderInvoice(box, appt, inv, r2[0] || []);
       });
     }).catch(function () {
       box.innerHTML = '<h3 class="sec">الفاتورة</h3><p class="hint">مش عارف أحمّل الفاتورة.</p>';
@@ -129,14 +149,15 @@
         '</div>';
     }).join('');
 
+    var left = Math.max(0, Number(inv.total) - Number(inv.paid));
     var paysHtml = pays.length ? pays.map(function (p) {
       return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
-        '<small>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + ' · ' + h(p.taken_by || '') + '</small>' +
+        '<small>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + ' · ' + h(whoName(p.taken_by)) + '</small>' +
         (isManager() ? '<button class="mini" data-action="money.delpay" data-id="' + p.id + '" data-appt="' + appt.id + '">حذف</button>' : '') +
         '</div>';
     }).join('') : '<p class="hint">مفيش دفعات لسه.</p>';
 
-    box.innerHTML = '<h3 class="sec">الفاتورة <span class="badge money-' + inv.status + '">' + STATUS_AR[inv.status] + '</span></h3>' +
+    box.innerHTML = '<h3 class="sec">الفاتورة' + (inv.number ? ' #' + inv.number : '') + ' <span class="badge money-' + inv.status + '">' + STATUS_AR[inv.status] + '</span></h3>' +
       '<div class="inv">' + lines +
         '<div class="inv-line inv-disc"><span>خصم</span>' +
           (canEdit && isManager()
@@ -149,8 +170,9 @@
       '</div>' +
       (canEdit ? '<button class="btn btn-ghost btn-block" data-action="money.save" data-id="' + inv.id + '" data-appt="' + appt.id + '">حفظ الفاتورة</button>' : '') +
       '<h3 class="sec">الدفعات</h3>' + paysHtml +
+      '<button class="btn btn-ghost btn-block" data-action="money.receipt" data-id="' + inv.id + '" data-appt="' + appt.id + '">إيصال للطبع أو المشاركة</button>' +
       (canTakeMoney() && Number(inv.paid) < Number(inv.total)
-        ? '<div class="pay-add"><input id="pay-amount" type="number" inputmode="decimal" min="1" step="1" placeholder="المبلغ">' +
+        ? '<div class="pay-add"><input id="pay-amount" type="number" inputmode="decimal" min="1" step="1" max="' + left + '" placeholder="الباقي ' + money(left) + ' ج">' +
           '<button class="btn btn-primary" data-action="money.pay" data-id="' + inv.id + '" data-appt="' + appt.id + '">سجّل دفعة</button></div>' +
           '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p>'
         : '') +
@@ -158,6 +180,38 @@
   }
 
   App.actions['money.create'] = function (el) {
+    var _id = el.getAttribute('data-appt');
+    App.store.getAppointment(_id).then(function (a) {
+      if (!a) return;
+      if (!visitTypeOf(a)) {
+        App.openSheet('نوع الزيارة مش موجود',
+          '<p class="hint">نوع الزيارة اللي اتسجلت على الموعد ده مش موجود في الإعدادات. اكتب السعر بنفسك — مش هخمّن.</p>' +
+          '<label class="field"><span>سعر الزيارة (ج)</span><input id="inv-price" type="number" inputmode="decimal" min="0" step="1" value="' + (Number(a.price) || 0) + '"></label>',
+          { footer: '<button class="btn btn-primary btn-block" data-action="money.create-price" data-appt="' + a.id + '">اعمل الفاتورة بالسعر ده</button>' });
+        return;
+      }
+      createInvoiceFor(a).then(function () {
+        App.toast('الفاتورة اتعملت');
+        return App.store.getAppointment(a.id);
+      }).then(function (a2) { if (a2) global.paintInvoice(a2); decorateCards(); })
+        .catch(function (e) { App.toast(errText(e, 'مش عارف أعمل الفاتورة'), 'bad'); });
+    });
+  };
+
+  App.actions['money.create-price'] = function (el) {
+    var id = el.getAttribute('data-appt');
+    var price = num((document.getElementById('inv-price') || {}).value);
+    App.store.getAppointment(id).then(function (a) {
+      if (!a) return;
+      return createInvoiceFor(a, price).then(function () {
+        App.closeSheet();
+        App.toast('الفاتورة اتعملت');
+        return App.store.getAppointment(id);
+      }).then(function (a2) { if (a2) global.paintInvoice(a2); decorateCards(); });
+    }).catch(function (e) { App.toast(errText(e, 'مش عارف أعمل الفاتورة'), 'bad'); });
+  };
+
+  App.actions['money.create-old'] = function (el) {
     var id = el.getAttribute('data-appt');
     App.store.getAppointment(id).then(function (a) {
       if (!a) return;
@@ -201,6 +255,8 @@
     listInvoices({ appointmentId: apptId }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) return;
+      var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+      if (amount > left) { App.toast('الباقي على الفاتورة ' + money(left) + ' ج بس', 'bad'); return; }
       el.disabled = true;
       return rest('payments', {
         method: 'POST',
@@ -218,6 +274,44 @@
         App.toast(errText(e, 'مش عارف أسجل الدفعة'), 'bad');
       });
     });
+  };
+
+  App.actions['money.receipt'] = function (el) {
+    var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
+    Promise.all([listInvoices({ appointmentId: apptId }), App.store.getAppointment(apptId), staffMap()]).then(function (r) {
+      var inv = (r[0] || [])[0], a = r[1];
+      if (!inv) return;
+      return listPayments({ invoiceId: inv.id }).then(function (pays) {
+        var clinic = (App.state.settings && App.state.settings.clinicName) || 'العيادة';
+        var pname = (App.state.patients || []).filter(function (p) { return p.id === inv.patient_id; })[0];
+        var rows = (pays || []).map(function (p) {
+          return '<tr><td>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(whoName(p.taken_by)) + '</td></tr>';
+        }).join('');
+        var html = '<div class="receipt" id="receipt">' +
+          '<div class="rc-head"><b>' + h(clinic) + '</b><div class="hint">إيصال رقم ' + (inv.number || '—') + '</div></div>' +
+          '<div class="rc-row"><span>المريض</span><b>' + h((pname && pname.name) || '') + '</b></div>' +
+          (a ? '<div class="rc-row"><span>الزيارة</span><b>' + h(E.formatDateAr(a.date, { withYear: true })) + ' · ' + h(E.formatTimeAr(a.time)) + '</b></div>' : '') +
+          '<div class="rc-row"><span>الإجمالي</span><b>' + money(inv.total) + ' ج</b></div>' +
+          '<div class="rc-row"><span>اتدفع</span><b>' + money(inv.paid) + ' ج</b></div>' +
+          '<div class="rc-row"><span>الباقي</span><b>' + money(Math.max(0, Number(inv.total) - Number(inv.paid))) + ' ج</b></div>' +
+          (rows ? '<table class="rc-table"><tr><th>التاريخ</th><th>المبلغ</th><th>استلمها</th></tr>' + rows + '</table>' : '') +
+          '</div>';
+        App.openSheet('إيصال', html, { footer: '<button class="btn btn-primary btn-block" data-action="money.print">اطبع / شارك</button>' });
+      });
+    }).catch(function (e) { App.toast(errText(e, 'مش عارف أطلع الإيصال'), 'bad'); });
+  };
+
+  App.actions['money.print'] = function () {
+    var node = document.getElementById('receipt');
+    if (!node) return;
+    var w = global.open('', '_blank');
+    if (!w) { App.toast('المتصفح منع فتح نافذة الطبع', 'bad'); return; }
+    w.document.write('<html dir="rtl"><head><meta charset="utf-8"><title>إيصال</title>' +
+      '<style>body{font-family:Tahoma,sans-serif;padding:24px;line-height:1.7}.rc-row{display:flex;justify-content:space-between;border-bottom:1px dashed #ccc;padding:6px 0}table{width:100%;margin-top:10px;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:6px;text-align:right}</style>' +
+      '</head><body>' + node.innerHTML + '</body></html>');
+    w.document.close();
+    w.focus();
+    setTimeout(function () { try { w.print(); } catch (e) {} }, 300);
   };
 
   App.actions['money.delpay'] = function (el) {
