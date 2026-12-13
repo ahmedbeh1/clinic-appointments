@@ -4,11 +4,18 @@
 var E=g.Eyada,App=g.App,h=App.h;
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 function refresh(){var s=App.state;return Promise.all([App.store.getSettings(),App.store.listDoctors(),App.store.listPatients()])
- .then(function(r){s.settings=r[0]||{};s.doctors=r[1]||[];s.patients=r[2]||[];s.role=s.settings.role||s.role;});}
+ .then(function(r){s.settings=r[0]||{};s.settingsOk=!!(r[0]&&r[0].__ok);s.settingsError=!s.settingsOk;s.doctors=r[1]||[];s.patients=r[2]||[];s.role=s.settings.role||s.role;});}
+/* مفيش حفظ ولا عرض لبيانات العيادة لو الصف مش مقروء */
+function saveSettingsGuarded(patch){
+ if(!App.state.settingsOk){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return Promise.reject(new Error('settings_unreadable'));}
+ return App.store.saveSettings(patch);
+}
 function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VISIT_TYPES;}
 function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours();}
 function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
 App.views.settings=function(s){
+ if(!s.settingsOk){return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
+  '<section class="card"><div class="alert-box">مش قادر أقرأ إعدادات العيادة — مش هعرض ولا أحفظ أي بيانات لحد ما القراءة تنجح. حدّث الصفحة، ولو المشكلة فضلت قول للمدير.</div></section>';}
  var mgr=(s.role==='manager')||((window.SUPA&&SUPA.email&&((SUPA.email()||'').indexOf('manager')===0)));
  var ro=mgr?'':' disabled style="background:#f1f1f4;color:#6f6f78"';
  var lockNote='<p class="hint">الحقول دي للمدير بس — ظاهرة للمراجعة ومش بتتعدل من حساب الاستقبال.</p>';
@@ -66,8 +73,11 @@ App.views.settings=function(s){
  '<p class="foot-note">'+((window.SUPA&&SUPA.enabled)?'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة':'البيانات على الجهاز ده بس')+'</p>';
 };
 App.actions['settings.save2']=function(){
+ var nm=((document.getElementById('set-clinic')||{}).value||'').trim();
+ if(!App.state.settingsOk){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return;}
+ if(!nm){App.toast('اكتب اسم العيادة الأول','bad');return;}
  var ph=(document.getElementById('set-phone')||{}).value||'',n=E.normalizePhone(ph);
- App.store.saveSettings({clinicName:(document.getElementById('set-clinic')||{}).value||'العيادة',
+ saveSettingsGuarded({clinicName:nm,
   clinicPhone:n.ok?n.display:ph,clinicAddress:(document.getElementById('set-address')||{}).value||'',
   workStart:(document.getElementById('set-start')||{}).value||'16:00',
   workEnd:(document.getElementById('set-end')||{}).value||'22:00',
@@ -78,13 +88,13 @@ App.actions['user.add']=function(){
  var nm=(document.getElementById('user-name')||{}).value||'';
  if(!nm.trim()){App.toast('اكتب الاسم','bad');return;}
  var us=(App.state.settings.users||[]).slice();us.push({id:'u'+Date.now().toString(36),name:nm.trim(),role:'reception'});
- App.store.saveSettings({users:us}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
+ saveSettingsGuarded({users:us}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
 };
 App.actions['user.save']=function(el){
  var id=el.getAttribute('data-id'),us=(App.state.settings.users||[]).slice();
  us.forEach(function(u){if(u.id!==id)return;var a=document.querySelector('[data-user-name="'+id+'"]'),b=document.querySelector('[data-user-role="'+id+'"]');
   if(a)u.name=a.value;if(b)u.role=b.value;});
- App.store.saveSettings({users:us}).then(refresh).then(function(){App.toast('اتحفظ');});
+ saveSettingsGuarded({users:us}).then(refresh).then(function(){App.toast('اتحفظ');});
 };
 App.actions['doctor.add2']=function(){
  var nm=(document.getElementById('doc-name')||{}).value||'';
@@ -149,12 +159,12 @@ App.actions['holiday.add']=function(){
  var dt=(document.getElementById('holiday-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
  var rs=(document.getElementById('holiday-reason')||{}).value||'إجازة';
  var l=(App.state.settings.holidays||[]).concat([{date:dt,reason:rs}]);
- App.store.saveSettings({holidays:l}).then(refresh).then(function(){App.toast('اتضافت');App.render();});
+ saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتضافت');App.render();});
 };
 App.actions['holiday.remove']=function(el){
  var i=Number(el.getAttribute('data-i'));
  var l=(App.state.settings.holidays||[]).filter(function(x,idx){return idx!==i;});
- App.store.saveSettings({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();});
+ saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();});
 };
 App.actions['type.save2']=function(el){
  var id=el.getAttribute('data-id'),list=types(App.state).map(function(t){return Object.assign({},t);});
@@ -162,7 +172,7 @@ App.actions['type.save2']=function(el){
  var a=document.querySelector('[data-type-name="'+id+'"]'),b=document.querySelector('[data-type-min="'+id+'"]'),
   c=document.querySelector('[data-type-price="'+id+'"]'),d=document.querySelector('[data-type-color="'+id+'"]');
  if(a)t.name=a.value;if(b)t.minutes=Number(b.value)||t.minutes;if(c)t.price=Number(c.value)||0;if(d)t.color=d.value;
- App.store.saveSettings({visitTypes:list}).then(refresh).then(function(){App.toast('اتحفظ');App.render();});
+ saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتحفظ');App.render();});
 };
 App.actions['type.add2']=function(){
  var nm=(document.getElementById('type-name')||{}).value||'';
@@ -171,11 +181,11 @@ App.actions['type.add2']=function(){
  list.push({id:'vt_'+Date.now().toString(36),name:nm.trim(),
   minutes:Number((document.getElementById('type-min')||{}).value)||30,
   price:Number((document.getElementById('type-price')||{}).value)||0,color:'#0d3b66'});
- App.store.saveSettings({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
+ saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();});
 };
 App.actions['tpl.save']=function(){
  var out={};E.MESSAGE_KINDS.forEach(function(k){var el=document.querySelector('[data-tpl="'+k.id+'"]');
   if(el&&el.value.trim())out[k.id]=el.value.trim();});
- App.store.saveSettings({templates:out}).then(refresh).then(function(){App.toast('القوالب اتحفظت');App.render();});
+ saveSettingsGuarded({templates:out}).then(refresh).then(function(){App.toast('القوالب اتحفظت');App.render();});
 };
 })(window);
