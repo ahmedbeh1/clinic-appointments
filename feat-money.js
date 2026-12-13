@@ -285,7 +285,8 @@
       var inv = (r[0] || [])[0], a = r[1];
       if (!inv) return;
       return listPayments({ invoiceId: inv.id }).then(function (pays) {
-        var clinic = (App.state.settings && App.state.settings.clinicName) || 'العيادة';
+        var clinic = App.state.settingsOk ? String((App.state.settings && App.state.settings.clinicName) || '').trim() : '';
+        if (!clinic) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هطلع إيصال باسم مش متأكد منه', 'bad'); return; }
         var pname = (App.state.patients || []).filter(function (p) { return p.id === inv.patient_id; })[0];
         var rows = (pays || []).map(function (p) {
           return '<tr><td>' + h(E.formatDateAr(String(p.paid_at).slice(0, 10))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(whoName(p.taken_by)) + '</td></tr>';
