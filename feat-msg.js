@@ -68,7 +68,7 @@
   }
   function _renderTpl(tpl, base) {
     var s = (base && base.settings) || {};
-    var when = [base && base.date ? E.relativeDayLabel(base.date) : '',
+    var when = [base && base.date ? E.formatDateAr(base.date) : '',
       base && base.time ? E.formatTimeAr(base.time) : ''].filter(Boolean).join(' الساعة ');
     var AR = { '0':'٠','1':'١','2':'٢','3':'٣','4':'٤','5':'٥','6':'٦','7':'٧','8':'٨','9':'٩' };
     return String(tpl || '')
@@ -107,8 +107,24 @@
           visitType: vt ? vt.name : ''
         };
         var text = E.buildMessage('reminder', base);
+        /* النص المعروض لازم يكون نفس نص الطابور بالحرف */
+        var queued = null;
         App.pending.reminder = { appt: appt, patient: p, base: base, text: text };
+        if (global.SUPA && SUPA.rest) {
+          SUPA.rest('message_queue?select=body,template_key&appointment_id=eq.' + encodeURIComponent(appt.id) +
+                    '&template_key=like.reminder*&status=eq.queued&order=scheduled_at&limit=1')
+            .then(function (rows) { queued = rows && rows[0] && rows[0].body ? rows[0].body : null; return null; })
+            .catch(function () { return null; })
+            .then(function () {
+              if (!queued) return;
+              var ta1 = document.getElementById('rem-text');
+              if (ta1 && !ta1.dataset.edited) { ta1.value = queued; App.pending.reminder.text = queued; }
+              var l1 = document.getElementById('rem-wa');
+              if (l1) l1.setAttribute('href', E.waLink(p ? p.phone : '', (ta1 && ta1.value) || queued));
+            });
+        }
         templateText('reminder', base).then(function (t) {
+          if (queued) return;
           if (!t) return;
           var ta0 = document.getElementById('rem-text');
           if (ta0 && !ta0.dataset.edited) { ta0.value = t; App.pending.reminder.text = t; }
