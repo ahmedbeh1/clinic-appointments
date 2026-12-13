@@ -265,7 +265,9 @@
 
   /* --------------------------- نص الرسايل --------------------------- */
   function clinicSignature(settings) {
-    return (settings && settings.clinicName) ? settings.clinicName : 'العيادة';
+    /* مفيش اسم بديل من الكود: لو الاسم مش موجود النص بيطلع من غير توقيع،
+       والشاشات اللي بتبعت للمريض بتمنع الإرسال أصلاً */
+    return (settings && String(settings.clinicName || '').trim()) || '';
   }
 
   function buildMessage(kind, ctx) {
