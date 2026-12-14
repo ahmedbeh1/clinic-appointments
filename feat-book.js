@@ -237,6 +237,7 @@ App.actions['appt.open']=function(el){
     '<div class="detail-row"><span>الزيارة</span><b>'+h(vt.name)+' · '+a.durationMin+'د · '+a.price+' ج</b></div>'+
     '<div class="detail-row"><span>الحالة</span><b><span class="badge '+st.cls+'">'+h(st.label)+'</span></b></div>'+
     (a.note?'<div class="detail-row"><span>ملاحظة</span><b>'+h(a.note)+'</b></div>':'')+'</div>'+
+   (E.roleCan(App.state.role,'clinicalNotes')?'<div id="visit-note-block" class="visit-clinical"><p class="hint">بنجهّز الملاحظة…</p></div>':'')+
    '<h3 class="sec">تغيير الحالة</h3><div class="chips">'+
     E.STATUSES.filter(function(x){return x.id!=='no_show'&&x.id!=='cancelled';}).map(function(x){
      return '<button class="chip '+(a.status===x.id?'chip-active':'')+'" data-action="appt.status" data-id="'+a.id+'" data-status="'+x.id+'">'+h(x.label)+'</button>';}).join('')+
