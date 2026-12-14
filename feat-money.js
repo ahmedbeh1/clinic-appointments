@@ -298,10 +298,13 @@
       var left = Math.max(0, Number(inv.total) - Number(inv.paid));
       if (amount > left) { App.toast('الباقي على الفاتورة ' + money(left) + ' ج بس', 'bad'); return; }
       el.disabled = true;
+      /* نفس المفتاح لو اتعادت المحاولة — عشان الدفعة ماتتحسبش مرتين لو الرد ضاع */
+      var payId = el.getAttribute('data-pay-id');
+      if (!payId) { payId = uid('pay'); el.setAttribute('data-pay-id', payId); }
       return rest('payments', {
         method: 'POST',
-        body: [{ id: uid('pay'), invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: 'cash', taken_by: who(), taken_by_name: staffLabel() }],
-        prefer: 'return=minimal'
+        body: [{ id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: 'cash', taken_by: who(), taken_by_name: staffLabel() }],
+        prefer: 'resolution=ignore-duplicates,return=minimal'
       }).then(function () {
         App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج');
         return App.store.getAppointment(apptId);
