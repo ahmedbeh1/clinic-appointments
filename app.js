@@ -199,7 +199,18 @@
 
   /* ------------------------------ أفعال مشتركة ------------------------------ */
   App.actions['sheet.close'] = function () { closeSheet(); };
-  App.actions['app.retry'] = function () { location.reload(); };
+  /* «حاول تاني» بيعيد القراءة نفسها — مش مجرد reload */
+  App.actions['app.retry'] = function () {
+    var btn = document.querySelector('[data-action="app.retry"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنحاول تاني…'; }
+    App.state.lastError = null;
+    loadAll().then(function () {
+      render();
+      if (App.afterRender) App.afterRender();
+      document.body.classList.add('ready');
+      if (!startLiveSync._on) startLiveSync();
+    }).catch(function (e) { bootFail(e); });
+  };
 
   /* هل السيرفر فاضي فعلاً؟ (بيتحسب من البيانات الحالية) */
   function wipedByState() {
