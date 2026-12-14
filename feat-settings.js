@@ -25,6 +25,11 @@ function hasRealName(s){
 }
 App.views.settings=function(s){
  if(!hasRealName(s)){
+  /* لسه بنقرا: سكيلتون هادي — رسالة «مش قادر أقرأ» للفشل الحقيقي بس */
+  if(!s.dataReady){
+   return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
+    '<section class="card"><p class="hint">بنجهّز الإعدادات…</p></section>';
+  }
   /* قراءة تانية تلقائية قبل ما نقول مش قادرين — كاش قديم فاضي مش دليل */
   if(!s._setRetry){s._setRetry=true;
    setTimeout(function(){refresh().then(function(){if(App.render)App.render();if(App.afterRender)App.afterRender();}).catch(function(){});},60);}
@@ -161,6 +166,7 @@ App.actions['doctor.hours']=function(el){
   {footer:'<button class="btn btn-primary btn-block" data-action="hours.save">حفظ مواعيد العمل</button>'});
 };
 App.actions['hours.save']=function(){
+ if(!App.isManager()){App.toast('مواعيد العمل للمدير بس','bad');return;}
  var d=docById(App.pending.hoursDoctor);if(!d)return;
  var hours={};
  for(var i=0;i<7;i++){
@@ -173,12 +179,14 @@ App.actions['hours.save']=function(){
  App.store.saveDoctor(d).then(refresh).then(function(){App.closeSheet();App.toast('مواعيد العمل اتحفظت');App.render();});
 };
 App.actions['leave.add']=function(){
+ if(!App.isManager()){App.toast('إجازات الدكتور للمدير بس','bad');return;}
  var dt=(document.getElementById('leave-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
  var d=docById(App.pending.hoursDoctor);if(!d)return;
  d.leave=(d.leave||[]).concat([{date:dt,reason:'إجازة'}]);
  App.store.saveDoctor(d).then(refresh).then(function(){App.toast('اتضافت');App.actions['doctor.hours']({getAttribute:function(){return d.id;}});});
 };
 App.actions['leave.remove']=function(el){
+ if(!App.isManager()){App.toast('إجازات الدكتور للمدير بس','bad');return;}
  var i=Number(el.getAttribute('data-i')),d=docById(App.pending.hoursDoctor);if(!d)return;
  d.leave=(d.leave||[]).filter(function(x,idx){return idx!==i;});
  App.store.saveDoctor(d).then(refresh).then(function(){App.toast('اتشالت');App.actions['doctor.hours']({getAttribute:function(){return d.id;}});});
@@ -198,12 +206,14 @@ App.actions['doctor.remove']=function(el){
  App.store.deleteDoctor(id).then(refresh).then(function(){App.toast('الدكتور اتحذف');App.render();});
 };
 App.actions['holiday.add']=function(){
+ if(!App.isManager()){App.toast('إجازات العيادة للمدير بس','bad');return;}
  var dt=(document.getElementById('holiday-date')||{}).value;if(!dt){App.toast('اختار تاريخ','bad');return;}
  var rs=(document.getElementById('holiday-reason')||{}).value||'إجازة';
  var l=(App.state.settings.holidays||[]).concat([{date:dt,reason:rs}]);
  saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتضافت');App.render();}).catch(saveErr);
 };
 App.actions['holiday.remove']=function(el){
+ if(!App.isManager()){App.toast('إجازات العيادة للمدير بس','bad');return;}
  var i=Number(el.getAttribute('data-i'));
  var l=(App.state.settings.holidays||[]).filter(function(x,idx){return idx!==i;});
  saveSettingsGuarded({holidays:l}).then(refresh).then(function(){App.toast('اتشالت');App.render();}).catch(saveErr);
