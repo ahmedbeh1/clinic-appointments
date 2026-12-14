@@ -117,7 +117,8 @@
     var pid = el.getAttribute('data-patient') || App.state.currentPatientId || '';
     var last = {};
     try { last = JSON.parse(el.getAttribute('data-last') || '{}'); } catch (e) { last = {}; }
-    var conds = ['', 'تسوس', 'حشو', 'تسريب', 'التهاب', 'خلع', 'تاج', 'تقويم', 'تنظيف'];
+    var conds = [''].concat(CONDITIONS);
+    if (last.c && conds.indexOf(last.c) < 0) conds.push(last.c);
     App.openSheet('السن ' + t,
       '<div class="tooth-form">' +
         '<select id="tn-cond">' + conds.map(function (c) {
