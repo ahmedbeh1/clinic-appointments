@@ -513,9 +513,10 @@
     }).catch(function () { return null; });
   };
 
-  SupaStore.prototype.getSettings = function () {
+  /* قراءة الإعدادات. opts.fresh = اقرا من السيرفر واتخطى الكاش المحلي */
+  SupaStore.prototype.getSettings = function (opts) {
     if (!SUPA.token()) return Promise.resolve({});
-    return withCache('settings', function () {
+    function run() {
       return SUPA.rest('settings?select=*&id=eq.app').then(function (rows) {
         var row = rows && rows[0];
         var d = (row && row.data) || {};
@@ -525,6 +526,16 @@
         out.__missing = !out.__ok;
         return out;
       });
+    }
+    function ok(v) { cachePut('settings', v); SUPA.offline = false; hideOfflineBar(); return v; }
+    if (opts && opts.fresh) return run().then(ok);
+    return run().then(ok).catch(function (e) {
+      /* كاش قديم فاضي مش إعدادات: بنستخدمه بس لو فيه اسم عيادة حقيقي */
+      if (!(e && e.status)) {
+        var cached = cacheGet('settings');
+        if (cached && cached.__ok) { SUPA.offline = true; showOfflineBar(); return cached; }
+      }
+      throw e;
     });
   };
   /* الحفظ بقى دمج على السيرفر نفسه: جهازين بيحفظوا حقول مختلفة مش بيمسحوا شغل بعض */
