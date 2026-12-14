@@ -91,8 +91,10 @@
   }
 
   function seedAll() {
+    /* ممنوع أي زرع تجريبي على السيرفر، وممنوع يلمس صف إعدادات حقيقي */
+    if (App.store && App.store.mode === 'supa') return Promise.resolve(false);
     return App.store.getSettings().then(function (settings) {
-      if (settings && settings.seeded) { markInstall(); return Promise.resolve(false); }
+      if (settings && (settings.seeded || settings.__ok)) { markInstall(); return Promise.resolve(false); }
       var seen = false;
       try { seen = localStorage.getItem('eyada_install_seen') === '1'; } catch (e) {}
       if (seen) {
@@ -225,6 +227,8 @@
     if (!root || document.getElementById('wiped-banner')) return;
     /* البانر بيختفي أول ما يبقى فيه أي بيانات حقيقية */
     var st = App.state || {};
+    /* «مش قادر أقرأ» مش «مفيش بيانات»: البانر مايظهرش غير لما نكون قارينا فعلًا */
+    if (!st.dataReady || !st.settingsOk) return;
     if ((st.patients && st.patients.length) || (st.appointments && st.appointments.length) || (st.doctors && st.doctors.length)) return;
     var d = document.createElement('div');
     d.id = 'wiped-banner';
@@ -232,15 +236,10 @@
     var remote = App.store && App.store.mode === 'supa';
     d.innerHTML = (remote
         ? '<b>مفيش بيانات على السيرفر لسه.</b>' +
-          '<small>الحساب شغال ومربوط بالسيرفر، بس مفيش مرضى ولا مواعيد متسجلين. ' +
-          'ابدأ بإدخال بيانات العيادة، أو جرّب ببيانات تجريبية لحد ما تدخل الحقيقي.</small>'
+          '<small>الحساب شغال ومربوط بالسيرفر، بس مفيش مرضى ولا مواعيد متسجلين. ابدأ بإدخال بيانات العيادة.</small>'
         : '<b>مفيش بيانات في المتصفح ده.</b>' +
-          '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح. ' +
-          'لو عندك نسخة احتياطية استرجعها من الإعدادات، أو ابدأ ببيانات تجريبية لحد ما تدخل بياناتك.</small>') +
-      '<button class="btn btn-ghost btn-block" data-action="patient.new">أضف أول مريض</button>' +
-      (App.isManager()
-        ? '<button class="btn btn-primary btn-block" data-action="data.seedDemo">ابدأ ببيانات تجريبية</button>'
-        : '<small>البيانات التجريبية بيضيفها المدير من حسابه.</small>');
+          '<small>المواعيد والمرضى اللي كانت هنا مش موجودة — يمكن حد مسح بيانات المتصفح.</small>') +
+      '<button class="btn btn-primary btn-block" data-action="patient.new">أضف أول مريض</button>';
     root.insertBefore(d, root.firstChild);
   }
 
@@ -251,15 +250,9 @@
     return r === 'manager' || mail.indexOf('manager') === 0 || mail.indexOf('admin') === 0;
   };
 
+  /* البيانات التجريبية اتشالت من الإنتاج خالص — أي زر قديم في نسخة مخزّنة بيقابل الرفض ده */
   App.actions['data.seedDemo'] = function () {
-    if (!App.isManager()) { toast('ده للمدير بس', 'bad'); return; }
-    if (!confirm('إضافة بيانات تجريبية على السيرفر؟ البيانات دي بتتضاف جنب أي بيانات موجودة.')) return;
-    try { localStorage.removeItem('eyada_install_seen'); } catch (e) {}
-    if (App.store && App.store.mode === 'supa') {
-      seedAll().then(function () { location.reload(); }).catch(function () { location.reload(); });
-      return;
-    }
-    location.reload();
+    toast('البيانات التجريبية اتشالت من التطبيق — التطبيق شغال على بيانات العيادة الحقيقية', 'bad');
   };
 
   App.actions['role.set'] = function (el) {
