@@ -594,7 +594,7 @@
         div.className = 'visit-money';
         /* الفاتورة تحت تفاصيل الزيارة مباشرة — مش آخر الورقة */
         var anchor = [].slice.call(body.querySelectorAll('h3.sec')).filter(function (h) {
-          return (h.textContent || '').indexOf('تغيير الحالة') >= 0;
+          return (h.textContent || '').indexOf('تأجيل') >= 0;
         })[0];
         if (anchor) body.insertBefore(div, anchor); else body.appendChild(div);
         if (id && App.store && App.store.getAppointment) {
