@@ -1,5 +1,5 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v61';
+var VERSION = 'stars-v62';
 var SHELL = [
   './',
   './index.html',
@@ -58,6 +58,25 @@ self.addEventListener('fetch', function (ev) {
   }
 
   /* ملفات القشرة: من الكاش الأول (أسرع وبتشتغل من غير نت)، والشبكة لو مش موجودة */
+  /* ملفات الكود (js/css) بتيجي من الشبكة الأول عشان ?v يتحترم ومايتخلطش كود قديم مع HTML جديد،
+     والكاش بيبقى احتياطي لو النت قطع. باقي الملفات (صور وأيقونات) من الكاش فورًا وبتتحدّث في الخلفية */
+  if (/\.(js|css)$/.test(url.pathname)) {
+    ev.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(VERSION).then(function (c) { c.put(req, copy); }).catch(function () {});
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+          return hit || caches.match(req);
+        });
+      })
+    );
+    return;
+  }
+
   /* من الكاش فورًا، وبنحدّث النسخة في الخلفية (stale-while-revalidate)
      عشان أي نشر جديد يوصل من غير ما نستنى تغيير رقم النسخة */
   ev.respondWith(
