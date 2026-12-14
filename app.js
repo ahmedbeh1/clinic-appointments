@@ -58,12 +58,16 @@
   }
 
   /* ------------------------------ تحميل البيانات ------------------------------ */
+  /* كل طلب بيتعلّم باسمه — عشان لو الفتح فشل نعرف هو رفض إيه بالظبط */
+  function tagFail(pr, name) {
+    return pr.catch(function (e) { if (e && !e.endpoint) e.endpoint = name; throw e; });
+  }
   function loadAll() {
     var s = App.state;
     return Promise.all([
-      App.store.getSettings(),
-      App.store.listDoctors(),
-      App.store.listPatients()
+      tagFail(App.store.getSettings(), 'settings'),
+      tagFail(App.store.listDoctors(), 'doctors'),
+      tagFail(App.store.listPatients(), 'patients')
     ]).then(function (res) {
       s.settings = res[0] || {};
       s.settingsOk = !!(res[0] && res[0].__ok);
@@ -675,11 +679,8 @@
   }
 
   /* ------------------------------ تشغيل ------------------------------ */
-  function boot() {
-    /* بنطلب من المتصفح إنه مايمسحش البيانات تلقائيًا */
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-    App.store = global.EyadaStorage.create();
-    App.store.init()
+  function bootChain() {
+    return App.store.init()
       .then(function () { return seedIfEmpty(); })
       .then(loadAll)
       .then(function () {
@@ -696,18 +697,41 @@
         };
         App.storeWiped = wipedByState();
         showWipedBanner();
-      })
-      .catch(function (err) {
-        var root = $('#app');
-        var offline = !(err && err.status);
-        if (root) {
-          root.innerHTML = '<div class="empty">' +
-            '<b>' + (offline ? 'مفيش اتصال بالسيرفر.' : 'السيرفر رفض الطلب.') + '</b><br>' +
-            '<small>البيانات مش موجودة على الجهاز ده لسه، فمحتاجين نت مرة واحدة على الأقل.</small><br><br>' +
-            '<button class="btn btn-primary" data-action="app.retry">حاول تاني</button>' +
-            '</div>';
-        }
       });
+  }
+
+  /* لو الفتح اترفض: محاولة تانية لوحدها بعد لحظة (بتغطي أي رفض لحظي من السيرفر)،
+     ولو رفض تاني بنقول الطلب اللي اترفض وحالته بدل شاشة ميتة */
+  function bootFail(err) {
+    var root = $('#app');
+    var offline = !(err && err.status);
+    var where = (err && err.endpoint) ? ' — ' + err.endpoint : '';
+    var code = (err && err.status) ? ('HTTP ' + err.status + where) : '';
+    if (root) {
+      root.innerHTML = '<div class="empty">' +
+        '<b>' + (offline ? 'مفيش اتصال بالسيرفر.' : 'السيرفر رفض الطلب.') + '</b><br>' +
+        '<small>' + (offline
+          ? 'البيانات مش موجودة على الجهاز ده لسه، فمحتاجين نت مرة واحدة على الأقل.'
+          : (code ? 'الطلب اللي اترفض: ' + h(code) + (err && err.message ? ' — ' + h(String(err.message)) : '') : 'البيانات مش موجودة على الجهاز ده لسه.')) +
+        '</small><br><br>' +
+        '<button class="btn btn-primary" data-action="app.retry">حاول تاني</button>' +
+        '</div>';
+    }
+  }
+
+  function boot() {
+    /* بنطلب من المتصفح إنه مايمسحش البيانات تلقائيًا */
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    App.store = global.EyadaStorage.create();
+    bootChain()
+      .catch(function (err) {
+        if (err && err.status && !App._bootRetried) {
+          App._bootRetried = true;
+          return new Promise(function (res) { setTimeout(res, 1500); }).then(bootChain);
+        }
+        throw err;
+      })
+      .catch(bootFail);
   }
 
   // مستمع واحد لكل الأفعال
