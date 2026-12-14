@@ -68,7 +68,11 @@
       tagFail(App.store.getSettings(), 'settings'),
       tagFail(App.store.listDoctors(), 'doctors'),
       tagFail(App.store.listPatients(), 'patients')
-    ]).then(function (res) {
+    ]).catch(function (e) {
+      /* بنحفظ آخر رفض عشان الشاشات تقدر تقول الطلب اللي اترفض وحالته */
+      App.state.lastError = { endpoint: (e && e.endpoint) || '', status: (e && e.status) || 0, message: (e && e.message) || '' };
+      throw e;
+    }).then(function (res) {
       s.settings = res[0] || {};
       s.settingsOk = !!(res[0] && res[0].__ok);
       s.settingsError = !s.settingsOk;
