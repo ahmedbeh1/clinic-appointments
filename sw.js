@@ -1,5 +1,5 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v64';
+var VERSION = 'stars-v65';
 var SHELL = [
   './',
   './index.html',
