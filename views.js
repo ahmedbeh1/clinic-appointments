@@ -551,12 +551,6 @@
           ? '<button class="btn btn-ghost btn-block" data-action="pass.open">تغيير كلمة السر</button>'
           : '') +
       '</section>' +
-      (s.settings && s.settings.seeded ?
-      '<section class="card danger-zone">' +
-        '<h2 class="sec">إعادة ضبط (وضع التجربة)</h2>' +
-        '<p class="hint">الزرار ده بيظهر بس لما التطبيق شغال على بيانات تجريبية.</p>' +
-        '<button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button>' +
-      '</section>' : '') +
       '<p class="foot-note">' + ((global.SUPA && SUPA.enabled)
         ? 'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة'
         : 'نسخة أولى للتجربة · البيانات تجريبية · مفيش سيرفر لسه') + '</p>';
@@ -715,6 +709,11 @@
 
   App.actions['data.reset-confirm'] = function () {
     App.closeSheet();
+    /* المسح نهائي مقفول على قاعدة فيها بيانات حقيقية */
+    if (App.store.mode === 'supa' && window.SUPA) {
+      App.toast('المسح اتقفل — البيانات حقيقية. أي حذف بيتم من لوحة Supabase.', 'bad');
+      return;
+    }
     /* على السيرفر المسح بيتم في دالة واحدة ذرّية بتتأكد إن اللي بيمسح مدير */
     if (App.store.mode === 'supa' && window.SUPA) {
       return SUPA.rest('rpc/replace_clinic', { method: 'POST', body: { p_data: {
