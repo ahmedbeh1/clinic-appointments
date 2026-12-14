@@ -48,7 +48,8 @@
 
     setTokens: function (j) {
       set(TOKEN_KEY, j.access_token);
-      set(REFRESH_KEY, j.refresh_token || '');
+      /* ممنوع نمسح refresh_token لو الرد مش فيه واحد — مسحه بيقتل الجلسة كلها */
+      set(REFRESH_KEY, j.refresh_token || get(REFRESH_KEY) || '');
       var ttl = Number(j.expires_in) || 3600;
       set(EXP_KEY, String(Date.now() + Math.max(30, ttl - 120) * 1000));
     },
@@ -62,7 +63,8 @@
     refreshNow: function () {
       if (SUPA._refreshing) return SUPA._refreshing;
       var r = get(REFRESH_KEY);
-      if (!r) return Promise.reject(httpErr('no_refresh', 401));
+      /* مفيش refresh_token = الجلسة ميتة: نرجع لشاشة الدخول، مش لشاشة خطأ */
+      if (!r) { SUPA.sessionExpired(); return Promise.reject(httpErr('no_refresh', 401)); }
       SUPA._refreshing = fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
@@ -74,8 +76,12 @@
           if (j.user && j.user.email) set('eyada_supa_email', j.user.email);
           return j.access_token;
         });
-      }).then(function (t) { SUPA._refreshing = null; return t; }, function (e) {
+      }).then(function (t) { SUPA._refreshing = null; SUPA._rfail = 0; return t; }, function (e) {
         SUPA._refreshing = null;
+        SUPA._rfail = (SUPA._rfail || 0) + 1;
+        /* 400/401 من مسار التجديد = التوكن نفسه مرفوض، مفيش فايدة من محاولة تانية */
+        if (e && (e.status === 400 || e.status === 401)) SUPA.sessionExpired();
+        else if (SUPA._rfail >= 2) SUPA.sessionExpired();
         throw e;
       });
       return SUPA._refreshing;
@@ -92,6 +98,8 @@
     /* الجلسة خلصت فعلاً: بنطرد لشاشة الدخول، وده مش «مفيش نت» */
     sessionExpired: function () {
       SUPA.signOut();
+      /* جلسة التطبيق نفسها بتتشال كمان — وإلا الصفحة تفتح تاني على نفس الجلسة الميتة */
+      try { localStorage.removeItem('eyada_session_v1'); localStorage.removeItem('eyada_role'); } catch (e) {}
       try { sessionStorage.setItem('eyada_signed_out', '1'); } catch (e) {}
       if (!SUPA._leaving) { SUPA._leaving = true; location.reload(); }
     },
@@ -224,8 +232,16 @@
       return SUPA.ensureToken().then(function (tok) {
         return attempt(tok).catch(function (e) {
           if (e && e.status === 401) {
-            return SUPA.refreshNow().then(function (tok2) { return attempt(tok2); })
-              .catch(function () { SUPA.sessionExpired(); throw e; });
+            /* ممكن تاب تاني جدّد التوكن قبلنا — بنجرّب التوكن المحفوظ دلوقتي قبل ما نجدّد */
+            var cur = get(TOKEN_KEY);
+            var retrySame = (cur && cur !== tok)
+              ? attempt(cur).then(function (v) { return { v: v }; }, function () { return null; })
+              : Promise.resolve(null);
+            return retrySame.then(function (hit) {
+              if (hit) return hit.v;
+              return SUPA.refreshNow().then(function (tok2) { return attempt(tok2); })
+                .catch(function () { SUPA.sessionExpired(); throw e; });
+            });
           }
           throw e;
         });
