@@ -156,11 +156,15 @@
   };
 
   function renderInvoice(box, appt, inv, pays) {
+    /* المدفوع والخصم المحفوظ بيتحفظوا على الصندوق عشان أي رفض يرجّع القيمة الحقيقية */
+    try { box.setAttribute('data-paid', String(Number(inv.paid) || 0));
+          box.setAttribute('data-saved-disc', String(Number(inv.discount) || 0)); } catch (e) {}
     /* الحالة الحقيقية = المدفوع مقابل الإجمالي، مش قيمة مخزّنة */
     var paidN = Number(inv.paid) || 0, totalN = Number(inv.total) || 0;
     var shown = (totalN > 0 && paidN >= totalN) ? 'paid' : (paidN > 0 ? 'partial' : 'unpaid');
     var locked = shown === 'paid';
-    var canEdit = isManager() || paidN === 0;
+    /* تعديل بنود الفاتورة للمدير بس — السيرفر بيرفضه للاستقبال */
+    var canEdit = isManager();
     var lines = (inv.lines || []).map(function (l, i) {
       return '<div class="inv-line">' +
         (canEdit
@@ -258,8 +262,15 @@
     if (disc) {
       var sub = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0);
       var dval = num(disc.value);
-      if (dval < 0) { App.toast('الخصم مينفعش يكون سالب', 'bad'); return; }
-      if (dval > sub) { App.toast('الخصم أكبر من إجمالي الفاتورة (' + money(sub) + ' ج)', 'bad'); return; }
+      if (dval < 0) { App.toast('الخصم مينفعش يكون سالب', 'bad'); disc.value = box.getAttribute('data-saved-disc') || '0'; return; }
+      /* الخصم مينفعش يعدّي الباقي غير المدفوع — وإلا المريض يدفع زيادة من غير سجل */
+      var paidNow = num(box.getAttribute('data-paid'));
+      var leftNow = Math.max(0, sub - paidNow);
+      if (dval > leftNow) {
+        App.toast('الخصم أكبر من الباقي (' + money(leftNow) + ' ج)', 'bad');
+        disc.value = box.getAttribute('data-saved-disc') || '0';
+        return;
+      }
       patch.discount = dval;
     }
     el.disabled = true;
@@ -271,7 +282,9 @@
       decorateCards();
     }).catch(function (e) {
       el.disabled = false;
-      App.toast(errText(e, 'مش عارف أحفظ الفاتورة'), 'bad');
+      var m = (e && e.message) || '';
+      var perm = /not allowed|permission|42501|row-level|policy/i.test(m);
+      App.toast(perm ? 'تعديل الفاتورة للمدير بس' : errText(e, 'مش عارف أحفظ الفاتورة'), 'bad');
     });
   };
 
