@@ -99,6 +99,7 @@
   function paintMouth(patientId) {
     var box = document.getElementById('pt-chart');
     if (!box) return;
+    try { box.setAttribute('data-patient', patientId || ''); } catch (e) {}
     listTeeth({ patientId: patientId }).then(function (rows) {
       box.innerHTML = mouthHtml(rows);
       box.setAttribute('data-rows', JSON.stringify(rows.map(function (r) {
@@ -108,6 +109,51 @@
       box.innerHTML = '<p class="hint">' + esc(errText(e, 'مش عارف أقرا الأسنان')) + '</p>';
     });
   }
+
+  /* شيت السن: ملاحظة/تشخيص/سعر للسن المختار — بيحفظ صف جديد أو بيعدّل الأخير */
+  App.actions['chart.note'] = function (el) {
+    if (!canClinical()) { App.toast('الأسنان للدكتور والمدير بس', 'bad'); return; }
+    var t = el.getAttribute('data-tooth');
+    var pid = el.getAttribute('data-patient') || App.state.currentPatientId || '';
+    var last = {};
+    try { last = JSON.parse(el.getAttribute('data-last') || '{}'); } catch (e) { last = {}; }
+    var conds = ['', 'تسوس', 'حشو', 'تسريب', 'التهاب', 'خلع', 'تاج', 'تقويم', 'تنظيف'];
+    App.openSheet('السن ' + t,
+      '<div class="tooth-form">' +
+        '<select id="tn-cond">' + conds.map(function (c) {
+          return '<option value="' + esc(c) + '"' + ((last.c || '') === c ? ' selected' : '') + '>' + (c || 'الحالة') + '</option>';
+        }).join('') + '</select>' +
+        '<input id="tn-proc" placeholder="الإجراء" value="' + esc(last.p || '') + '">' +
+        '<input id="tn-price" type="number" inputmode="decimal" placeholder="السعر" value="' + (Number(last.pr) || '') + '">' +
+        '<input id="tn-note" class="wide" placeholder="ملاحظة" value="' + esc(last.n || '') + '">' +
+      '</div>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="chart.note-save" data-tooth="' + esc(t) +
+                '" data-patient="' + esc(pid) + '" data-id="' + esc(last.id || '') + '">حفظ</button>' });
+  };
+
+  App.actions['chart.note-save'] = function (el) {
+    if (!canClinical()) { App.toast('الأسنان للدكتور والمدير بس', 'bad'); return; }
+    var t = Number(el.getAttribute('data-tooth') || 0);
+    var pid = el.getAttribute('data-patient') || '';
+    var id = el.getAttribute('data-id') || '';
+    var row = {
+      id: id || uid('tr'),
+      patient_id: pid,
+      appointment_id: (App.pending && App.pending.chartAppt) || null,
+      tooth_number: t,
+      condition: (document.getElementById('tn-cond') || {}).value || '',
+      procedure: (document.getElementById('tn-proc') || {}).value || '',
+      price: parseFloat((document.getElementById('tn-price') || {}).value || '0') || 0,
+      note: (document.getElementById('tn-note') || {}).value || '',
+      photo_path: '',
+      created_by: who()
+    };
+    addTooth(row).then(function () {
+      App.toast('السن اتسجل', 'ok');
+      App.actions['sheet.close']();
+      if (pid) paintMouth(pid);
+    }).catch(function (e) { App.toast(errText(e, 'مش عارف أسجل السن'), 'bad'); });
+  };
 
   App.actions['chart.tooth'] = function (el) {
     var t = el.getAttribute('data-tooth');
@@ -119,13 +165,18 @@
     var rows = all.filter(function (r) { return Number(r.t) === Number(t); });
     for (var i = 0; i < box.querySelectorAll('.tooth').length; i++) box.querySelectorAll('.tooth')[i].classList.remove('sel');
     el.classList.add('sel');
-    if (!rows.length) { detail.innerHTML = '<p class="hint">السن ' + t + ': مفيش تسجيل.</p>'; return; }
+    var pid = box.getAttribute('data-patient') || App.state.currentPatientId || '';
+    var lastRec = rows.length ? rows[rows.length - 1] : {};
+    var editBtn = '<button class="btn btn-primary btn-block" data-action="chart.note" data-tooth="' + esc(t) +
+      '" data-patient="' + esc(pid) + '" data-last="' + esc(JSON.stringify({ id: lastRec.id || '', c: lastRec.c || '', p: lastRec.p || '', pr: lastRec.pr || 0, n: lastRec.n || '' })) + '">' +
+      (rows.length ? 'إضافة/تعديل ملاحظة السن ده' : 'أضف تسجيل للسن ده') + '</button>';
+    if (!rows.length) { detail.innerHTML = '<p class="hint">السن ' + t + ': مفيش تسجيل.</p>' + editBtn; return; }
     detail.innerHTML = rows.map(function (r) {
       return '<div class="tooth-item"><b>السن ' + r.t + '</b> — ' + esc(r.c || '') +
         (r.p ? ' · ' + esc(r.p) : '') + (Number(r.pr) ? ' · ' + money(r.pr) + ' ج' : '') +
         (r.n ? '<small>' + esc(r.n) + '</small>' : '') +
         '<small>' + esc(String(r.d || '').slice(0, 10)) + '</small></div>';
-    }).join('');
+    }).join('') + editBtn;
   };
 
   /* ---------------------------- سجل الزيارة ---------------------------- */
@@ -218,10 +269,11 @@
   if (typeof origPaintPatient === 'function') {
     global.paintPatient = function (id) {
       var out = origPaintPatient.apply(this, arguments);
-      if (!canClinical()) return out;
       var tries = 0;
       var timer = setInterval(function () {
         tries++;
+        /* الدور ممكن يكون لسه مش معروف أول لحظة — بنستنى بدل ما نلغي الخريطة خالص */
+        if (!canClinical()) { if (tries > 40) clearInterval(timer); return; }
         var page = document.getElementById('patient-page');
         if (page && !document.getElementById('pt-chart') && page.innerText.indexOf('لحظة') < 0) {
           clearInterval(timer);
@@ -256,7 +308,12 @@
             if (!a) return;
             var div = document.createElement('div');
             div.innerHTML = teethBlockHtml(a);
-            body.appendChild(div);
+            /* الأسنان فوق «تغيير الحالة» مش آخر الورقة */
+            var anchor = [].slice.call(body.querySelectorAll('h3.sec')).filter(function (h) {
+              return (h.textContent || '').indexOf('تغيير الحالة') >= 0;
+            })[0];
+            if (anchor) body.insertBefore(div, anchor); else body.appendChild(div);
+            App.pending.chartAppt = id;
             paintVisitTeeth(a);
           }).catch(function () {});
           return;
