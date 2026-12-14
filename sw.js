@@ -1,5 +1,5 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v60';
+var VERSION = 'stars-v61';
 var SHELL = [
   './',
   './index.html',
@@ -58,14 +58,19 @@ self.addEventListener('fetch', function (ev) {
   }
 
   /* ملفات القشرة: من الكاش الأول (أسرع وبتشتغل من غير نت)، والشبكة لو مش موجودة */
+  /* من الكاش فورًا، وبنحدّث النسخة في الخلفية (stale-while-revalidate)
+     عشان أي نشر جديد يوصل من غير ما نستنى تغيير رقم النسخة */
   ev.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(VERSION).then(function (c) { c.put(req, copy); }).catch(function () {});
+      var net = fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(VERSION).then(function (c) { c.put(req, copy); }).catch(function () {});
+        }
         return res;
       });
+      if (hit) { net.catch(function () {}); return hit; }
+      return net;
     })
   );
 });
