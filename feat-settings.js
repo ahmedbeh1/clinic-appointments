@@ -96,8 +96,7 @@ App.views.settings=function(s){
  '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">'+
   ((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر. النسخة دي بتنزل على الجهاز كاحتياط.':'البيانات على الجهاز ده بس.')+'</p>'+
   '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>'+
-  '<label class="btn btn-ghost btn-block file-btn">استرجاع نسخة<input id="backup-file" type="file" accept="application/json"></label></section>'+
- (s.settings&&s.settings.seeded?'<section class="card danger-zone"><h2 class="sec">إعادة ضبط (وضع التجربة)</h2><button class="btn btn-ghost btn-danger-text btn-block" data-action="data.reset">مسح بيانات التجربة</button></section>':'')+
+  '<p class="hint">الاسترجاع من التطبيق مقفول على قاعدة فيها بيانات حقيقية — الاسترجاع من لوحة Supabase بس، وبعد نسخة احتياطية.</p></section>'+
  '<p class="foot-note">'+((window.SUPA&&SUPA.enabled)?'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة':'البيانات على الجهاز ده بس')+'</p>';
 };
 /* القوالب بتتقرأ من جدول message_templates — نفس اللي الرسايل بتتبني منه */
