@@ -4,7 +4,7 @@
 var E=g.Eyada,App=g.App,h=App.h;
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 function refresh(){var s=App.state;return Promise.all([App.store.getSettings({fresh:true}),App.store.listDoctors(),App.store.listPatients()])
- .then(function(r){s.settings=r[0]||{};s.settingsOk=!!(r[0]&&r[0].__ok);s.settingsError=!s.settingsOk;if(s.settingsOk)s._setRetry=false;s.doctors=r[1]||[];s.patients=r[2]||[];s.role=s.settings.role||s.role;});}
+ .then(function(r){s.settings=r[0]||{};s.settingsOk=!!(r[0]&&r[0].__ok);s.settingsError=!s.settingsOk;s.dataReady=true;if(s.settingsOk)s._setRetry=false;s.doctors=r[1]||[];s.patients=r[2]||[];s.role=s.settings.role||s.role;});}
 /* مفيش حفظ ولا عرض لبيانات العيادة لو الصف مش مقروء */
 function saveSettingsGuarded(patch){
  if(!App.state.settingsOk){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return Promise.reject(new Error('settings_unreadable'));}
@@ -25,14 +25,14 @@ function hasRealName(s){
 }
 App.views.settings=function(s){
  if(!hasRealName(s)){
+  /* محاولة قراءة تلقائية واحدة قبل أي رسالة — سواء لسه بنقرا أو القراءة فشلت */
+  if(!s._setRetry){s._setRetry=true;
+   setTimeout(function(){refresh().then(function(){if(App.render)App.render();if(App.afterRender)App.afterRender();}).catch(function(){});},60);}
   /* لسه بنقرا: سكيلتون هادي — رسالة «مش قادر أقرأ» للفشل الحقيقي بس */
   if(!s.dataReady){
    return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
     '<section class="card"><p class="hint">بنجهّز الإعدادات…</p></section>';
   }
-  /* قراءة تانية تلقائية قبل ما نقول مش قادرين — كاش قديم فاضي مش دليل */
-  if(!s._setRetry){s._setRetry=true;
-   setTimeout(function(){refresh().then(function(){if(App.render)App.render();if(App.afterRender)App.afterRender();}).catch(function(){});},60);}
   var le=s.lastError||{}, why='';
   if(le.endpoint||le.status){
    why=(le.status?('الطلب: '+le.endpoint+' — HTTP '+le.status+(le.message?' — '+le.message:'')):('الطلب: '+le.endpoint+' — مفيش رد من السيرفر (شبكة)'+(le.message?' — '+le.message:'')));
