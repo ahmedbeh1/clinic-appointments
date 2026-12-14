@@ -38,6 +38,14 @@
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function uid(p) { return p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function who() { return (global.SUPA && SUPA.email && SUPA.email()) || App.state.role || ''; }
+  /* الاسم وقت الدفع بيتخزن على الصف نفسه — عشان يفضل صح حتى لو جدول الموظفين ضاق */
+  function staffLabel() {
+    var k = who();
+    var fromTable = (STAFF && (STAFF[k] || STAFF[String(k).toLowerCase()])) || '';
+    if (fromTable && fromTable.indexOf('@') < 0) return fromTable;
+    var r = App.state.role;
+    return r === 'manager' ? 'مدير العيادة' : (r === 'doctor' ? 'دكتور' : 'موظف استقبال');
+  }
   function rest(path, opts) { return sup().rest(path, opts || {}); }
 
   /* ------------------------------ قراءة ------------------------------ */
@@ -165,7 +173,7 @@
     var left = Math.max(0, Number(inv.total) - Number(inv.paid));
     var paysHtml = pays.length ? pays.map(function (p) {
       return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
-        '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(whoName(p.taken_by)) + '</small>' +
+        '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(p.taken_by_name || whoName(p.taken_by)) + '</small>' +
         (isManager() ? '<button class="mini" data-action="money.delpay" data-id="' + p.id + '" data-appt="' + appt.id + '">حذف</button>' : '') +
         '</div>';
     }).join('') : '<p class="hint">مفيش دفعات لسه.</p>';
@@ -279,7 +287,7 @@
       el.disabled = true;
       return rest('payments', {
         method: 'POST',
-        body: [{ id: uid('pay'), invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: 'cash', taken_by: who() }],
+        body: [{ id: uid('pay'), invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: 'cash', taken_by: who(), taken_by_name: staffLabel() }],
         prefer: 'return=minimal'
       }).then(function () {
         App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج');
@@ -305,7 +313,7 @@
         if (!clinic) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هطلع إيصال باسم مش متأكد منه', 'bad'); return; }
         var pname = (App.state.patients || []).filter(function (p) { return p.id === inv.patient_id; })[0];
         var rows = (pays || []).map(function (p) {
-          return '<tr><td>' + h(E.formatDateAr(cairoDay(p.paid_at))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(whoName(p.taken_by)) + '</td></tr>';
+          return '<tr><td>' + h(E.formatDateAr(cairoDay(p.paid_at))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(p.taken_by_name || whoName(p.taken_by)) + '</td></tr>';
         }).join('');
         var st = App.state.settings || {};
         var html = '<div class="receipt" id="receipt">' +
