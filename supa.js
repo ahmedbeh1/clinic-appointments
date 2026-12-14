@@ -18,8 +18,22 @@
   function httpErr(msg, status) { var e = new Error(msg); e.status = status; return e; }
 
   /* كاش القراءة: بيتفضى مع الخروج، ومفتاحه بيوصف الطلب بالظبط */
+  /* الأرقام والتنبيهات الطبية مش بتتخزن على الجهاز — الكاش للقراءة السريعة مش لبيانات حساسة */
+  function stripSensitive(key, val) {
+    if (!val) return val;
+    if (key.indexOf('patients') === 0 && Array.isArray(val)) {
+      return val.map(function (p) {
+        var c = Object.assign({}, p);
+        delete c.medical_alert; delete c.medicalAlert;
+        if (c.phone) c.phone = '•••••';
+        if (c.phoneKey) c.phoneKey = '';
+        return c;
+      });
+    }
+    return val;
+  }
   function cachePut(key, val) {
-    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: val })); } catch (e) {}
+    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: stripSensitive(key, val) })); } catch (e) {}
   }
   function cacheGet(key) {
     try {
@@ -98,6 +112,13 @@
     /* الجلسة خلصت فعلاً: بنطرد لشاشة الدخول، وده مش «مفيش نت» */
     sessionExpired: function () {
       SUPA.signOut();
+      /* كل كاش التطبيق بيتشال مع الجلسة — زي الخروج بالظبط */
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('eyada_cache_') === 0) localStorage.removeItem(k);
+        }
+      } catch (e) {}
       /* جلسة التطبيق نفسها بتتشال كمان — وإلا الصفحة تفتح تاني على نفس الجلسة الميتة */
       try { localStorage.removeItem('eyada_session_v1'); localStorage.removeItem('eyada_role'); } catch (e) {}
       try { sessionStorage.setItem('eyada_signed_out', '1'); } catch (e) {}
@@ -564,16 +585,30 @@
     });
   };
 
+  /* تصدير شامل: كل الجداول، مش المرضى والمواعيد بس. اللي فشل بيتسجل في missing */
+  var EXPORT_TABLES = ['invoices','payments','expenses','clinical_notes','patient_media','message_queue',
+                       'tooth_records','visit_ratings','reminder_config','message_templates'];
   SupaStore.prototype.exportAll = function () {
     var self = this;
-    return Promise.all([self.listPatients(), self.listDoctors(), self.listAppointments({}), self.listMessages({}), self.getSettings()])
+    var extra = EXPORT_TABLES.map(function (t) {
+      return SUPA.rest(t + '?select=*').catch(function () { return null; });
+    });
+    return Promise.all([self.listPatients(), self.listDoctors(), self.listAppointments({}), self.listMessages({}), self.getSettings()].concat(extra))
       .then(function (r) {
-        return { app: 'eyada-app', version: 1, exportedAt: new Date().toISOString(),
-          patients: r[0], doctors: r[1], appointments: r[2], messages: r[3], settings: r[4] };
+        var out = { app: 'eyada-app', version: 2, exportedAt: new Date().toISOString(),
+          patients: r[0], doctors: r[1], appointments: r[2], messages: r[3], settings: r[4], missing: [] };
+        EXPORT_TABLES.forEach(function (t, i) {
+          var v = r[5 + i];
+          if (v === null) out.missing.push(t); else out[t] = v;
+        });
+        return out;
       });
   };
   /* الاسترجاع بقى دالة واحدة على السيرفر: مدير بس، وفي معاملة واحدة (يا كله يا مفيش) */
   SupaStore.prototype.importAll = function (data) {
+    /* الاسترجاع مقفول: بيستبدل المرضى والمواعيد وبيمسح معاهم الفلوس عن طريق CASCADE */
+    return Promise.reject(new Error('الاسترجاع من التطبيق مقفول — القاعدة فيها بيانات حقيقية. الاسترجاع من لوحة Supabase فقط.'));
+    /* eslint-disable no-unreachable */
     if (!data || data.app !== 'eyada-app') return Promise.reject(new Error('ملف غير معروف'));
     var counts = { patients: (data.patients || []).length, doctors: (data.doctors || []).length,
       appointments: (data.appointments || []).length, messages: (data.messages || []).length };
