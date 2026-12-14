@@ -592,7 +592,11 @@
         var div = document.createElement('div');
         div.id = 'visit-money';
         div.className = 'visit-money';
-        body.appendChild(div);
+        /* الفاتورة تحت تفاصيل الزيارة مباشرة — مش آخر الورقة */
+        var anchor = [].slice.call(body.querySelectorAll('h3.sec')).filter(function (h) {
+          return (h.textContent || '').indexOf('تغيير الحالة') >= 0;
+        })[0];
+        if (anchor) body.insertBefore(div, anchor); else body.appendChild(div);
         if (id && App.store && App.store.getAppointment) {
           App.store.getAppointment(id).then(function (a) { if (a) global.paintInvoice(a); });
         }
