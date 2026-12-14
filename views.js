@@ -260,6 +260,7 @@
           '<div class="detail-row"><span>الحالة</span><b class="badge ' + st.cls + '">' + h(st.label) + '</b></div>' +
           (a.note ? '<div class="detail-row"><span>ملاحظة</span><b>' + h(a.note) + '</b></div>' : '') +
         '</div>' +
+        (can('clinicalNotes') ? '<div id="visit-note-block" class="visit-clinical"><p class="hint">بنجهّز الملاحظة…</p></div>' : '') +
         '<h3 class="sec">تغيير الحالة</h3>' +
         '<div class="chips">' + E.STATUSES.map(function (x) {
           if (x.id === 'no_show') {
@@ -268,7 +269,6 @@
           return '<button class="chip ' + (a.status === x.id ? 'chip-active' : '') + '" data-action="appt.status" data-id="' + a.id + '" data-status="' + x.id + '">' + h(x.label) + '</button>';
         }).join('') + '</div>' +
         '<h3 class="sec">سجل الحالة</h3><div class="log">' + log + '</div>' +
-        (can('clinicalNotes') ? '<div id="visit-clinical" class="visit-clinical"><p class="hint">بنجهّز الملاحظة…</p></div>' : '') +
         ((App.state.role === 'manager' || App.state.role === 'reception') ? '<div id="visit-money" class="visit-money"></div>' : ''),
         { footer:
           '<button class="btn btn-wa btn-block" data-action="msg.open" data-id="' + a.id + '">رسالة واتساب</button>' +
