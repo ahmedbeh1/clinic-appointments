@@ -538,41 +538,35 @@
 
   global.paintClinicalReset = function () { objCache = {}; };
 
-  /* الملاحظة السريرية جوه شيت تفاصيل الموعد — نسخة واحدة من appt.open فيها بلوك الملاحظة */
+  /* الملاحظة السريرية جوه شيت تفاصيل الموعد — بلوك جاهز في views.js بنملاه في مكانه */
   (function () {
     var orig = App.actions['appt.open'];
     if (typeof orig !== 'function') return;
+    function noteHtml(n, id, a) {
+      return '<h3 class="sec">ملاحظة الزيارة</h3>' +
+        (n ? '<div class="detail">' +
+            (n.complaint ? '<div class="detail-row"><span>الشكوى</span><b>' + h(n.complaint) + '</b></div>' : '') +
+            (n.diagnosis ? '<div class="detail-row"><span>التشخيص</span><b>' + h(n.diagnosis) + '</b></div>' : '') +
+            (n.treatment ? '<div class="detail-row"><span>العلاج</span><b>' + h(n.treatment) + '</b></div>' : '') +
+            (n.teeth ? '<div class="detail-row"><span>الأسنان</span><b>' + h(n.teeth) + '</b></div>' : '') +
+            (n.notes ? '<div class="detail-row"><span>ملاحظات</span><b>' + h(n.notes) + '</b></div>' : '') +
+          '</div>'
+          : '<p class="hint">مفيش ملاحظة على الزيارة دي لسه.</p>') +
+        '<button class="btn btn-ghost btn-block" data-action="cn.open" data-appt="' + h(id) +
+        '" data-patient="' + h(a.patientId || '') + '" data-note="' + h(n ? n.id : '') + '">' +
+        (n ? 'تعديل الملاحظة' : 'إضافة ملاحظة') + '</button>';
+    }
+    function fillVisitNote(id) {
+      Promise.all([notesFor({ appointmentId: id }), App.store.getAppointment(id)]).then(function (r) {
+        var el = document.getElementById('visit-note-block');
+        if (!el) return;
+        el.innerHTML = noteHtml((r[0] && r[0][0]) || null, id, r[1] || {});
+      }).catch(function () {});
+    }
     App.actions['appt.open'] = function (el) {
       var out = orig.apply(this, arguments);
       var id = el && el.getAttribute ? el.getAttribute('data-id') : null;
-      if (!id || !canClinical()) return out;
-      var tries = 0;
-      var timer = setInterval(function () {
-        tries++;
-        var body = document.querySelector('.sheet-body');
-        if (!body) { if (tries > 25) clearInterval(timer); return; }
-        if (document.getElementById('visit-note-block')) { clearInterval(timer); return; }
-        clearInterval(timer);
-        Promise.all([notesFor({ appointmentId: id }), App.store.getAppointment(id)]).then(function (r) {
-          var n = (r[0] && r[0][0]) || null, a = r[1] || {};
-          var box = document.createElement('div');
-          box.id = 'visit-note-block';
-          box.innerHTML = '<h3 class="sec">ملاحظة الزيارة</h3>' +
-            (n ? '<div class="detail">' +
-                (n.complaint ? '<div class="detail-row"><span>الشكوى</span><b>' + h(n.complaint) + '</b></div>' : '') +
-                (n.diagnosis ? '<div class="detail-row"><span>التشخيص</span><b>' + h(n.diagnosis) + '</b></div>' : '') +
-                (n.treatment ? '<div class="detail-row"><span>العلاج</span><b>' + h(n.treatment) + '</b></div>' : '') +
-                (n.teeth ? '<div class="detail-row"><span>الأسنان</span><b>' + h(n.teeth) + '</b></div>' : '') +
-                (n.notes ? '<div class="detail-row"><span>ملاحظات</span><b>' + h(n.notes) + '</b></div>' : '') +
-              '</div>'
-              : '<p class="hint">مفيش ملاحظة على الزيارة دي لسه.</p>') +
-            '<button class="btn btn-ghost btn-block" data-action="cn.open" data-appt="' + h(id) +
-            '" data-patient="' + h(a.patientId || '') + '" data-note="' + h(n ? n.id : '') + '">' +
-            (n ? 'تعديل الملاحظة' : 'إضافة ملاحظة') + '</button>';
-          var foot = body.querySelector('.sheet-foot');
-          if (foot) body.insertBefore(box, foot); else body.appendChild(box);
-        }).catch(function () {});
-      }, 150);
+      if (id && canClinical()) fillVisitNote(id);
       return out;
     };
   })();
