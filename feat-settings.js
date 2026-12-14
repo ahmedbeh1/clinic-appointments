@@ -24,8 +24,12 @@ function hasRealName(s){
  return !!(s && s.settingsOk && String(((s.settings||{}).clinicName)||'').trim());
 }
 App.views.settings=function(s){
- if(!hasRealName(s)){return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
-  '<section class="card"><div class="alert-box">مش قادر أقرأ إعدادات العيادة — مش هعرض ولا أحفظ أي بيانات لحد ما القراءة تنجح. حدّث الصفحة، ولو المشكلة فضلت قول للمدير.</div></section>';}
+ if(!hasRealName(s)){
+  var le=s.lastError||{}, why=(le.status?('الطلب: '+le.endpoint+' — HTTP '+le.status+(le.message?' — '+le.message:'')):'');
+  return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1></div></div>'+
+  '<section class="card"><div class="alert-box">مش قادر أقرأ إعدادات العيادة — مش هعرض ولا أحفظ أي بيانات لحد ما القراءة تنجح. حدّث الصفحة، ولو المشكلة فضلت ابعت الرسالة دي للمدير.'+
+  (why?'<br><small dir="ltr">'+h(why)+'</small>':'')+'</div>'+
+  '<button class="btn btn-primary btn-block" data-action="app.retry">حدّث وحاول تاني</button></section>';}
  var mgr=(s.role==='manager')||((window.SUPA&&SUPA.email&&((SUPA.email()||'').indexOf('manager')===0)));
  var ro=mgr?'':' disabled style="background:#f1f1f4;color:#6f6f78"';
  var lockNote='<p class="hint">الحقول دي للمدير بس — ظاهرة للمراجعة ومش بتتعدل من حساب الاستقبال.</p>';
