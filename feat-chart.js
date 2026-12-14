@@ -194,6 +194,7 @@
           (r.procedure ? ' · ' + esc(r.procedure) : '') +
           (Number(r.price) ? ' · ' + money(r.price) + ' ج' : '') +
           (r.note ? '<small>' + esc(r.note) + '</small>' : '') +
+          '<button class="mini" data-action="chart.note" data-tooth="' + esc(r.tooth_number) + '" data-patient="' + esc(appt.patientId) + '" data-last="' + esc(JSON.stringify({ id: r.id, c: r.condition || '', p: r.procedure || '', pr: r.price || 0, n: r.note || '' })) + '">تعديل/ملاحظة</button>' +
           '<button class="mini btn-danger-text" data-action="chart.del" data-id="' + r.id + '" data-appt="' + esc(appt.id) + '">حذف</button>' +
           '</div>';
       }).join('') : '<p class="hint">مفيش أسنان مسجلة على الزيارة دي.</p>';
@@ -310,7 +311,7 @@
             div.innerHTML = teethBlockHtml(a);
             /* الأسنان فوق «تغيير الحالة» مش آخر الورقة */
             var anchor = [].slice.call(body.querySelectorAll('h3.sec')).filter(function (h) {
-              return (h.textContent || '').indexOf('تغيير الحالة') >= 0;
+              return (h.textContent || '').indexOf('تأجيل') >= 0;
             })[0];
             if (anchor) body.insertBefore(div, anchor); else body.appendChild(div);
             App.pending.chartAppt = id;
