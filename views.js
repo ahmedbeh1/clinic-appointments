@@ -98,17 +98,25 @@
       var lastMsg = msgs[0];
       var upcoming = appts.filter(function (a) { return a.status !== 'done' && a.status !== 'cancelled'; });
       var past = appts.filter(function (a) { return a.status === 'done' || a.status === 'cancelled'; });
+      var now = Date.now();
+      var nextSlot = null;
+      var nextAt = Infinity;
+      appts.forEach(function (a) {
+        if (a.patientId !== p.id || (a.status !== 'booked' && a.status !== 'confirmed')) return;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date) || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(a.time)) return;
+        var at = +E.cairoToInstant(a.date, a.time.slice(0, 5));
+        if (at >= now && at < nextAt) { nextAt = at; nextSlot = a; }
+      });
       var can = function (a) { return E.roleCan(s.role, a); };
 
       box.innerHTML = '' +
         '<div class="page-head">' +
           '<div class="page-title"><h1>' + h(p.name) + '</h1>' +
-            '<p class="sub" dir="ltr">' + h(p.phone || 'بدون رقم') + '</p></div>' +
+            '<div class="patient-contact"><p class="sub" dir="ltr">' + h(p.phone || 'بدون رقم') + '</p>' + App.patientWhatsApp(p, nextSlot) + '</div></div>' +
           '<button class="icon-btn" data-action="back" aria-label="رجوع">‹</button>' +
         '</div>' +
         '<div class="quick-row">' +
           '<a class="btn btn-ghost" href="tel:' + h(E.phoneKey(p.phone)) + '">اتصال</a>' +
-          (can('message') ? '<button class="btn btn-wa" data-action="msg.patient" data-id="' + p.id + '">واتساب</button>' : '') +
           (can('clinicalNotes') ? '<button class="btn btn-ghost" data-action="rx.fromVisit" data-patient="' + p.id + '">روشتة</button>' : '') +
           (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
           (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
