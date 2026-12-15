@@ -1,0 +1,575 @@
+/* =========================================================================
+   feat-rx.js — الروشتات: كتابة روشتة من الزيارة + مكتبة أدوية + طباعة
+   القراءة والكتابة على جدول prescriptions (لو الجدول مش متفعّل، الشاشة
+   بتفضل شغالة وبتطبع، وبس ما بتحفظش على السيرفر).
+   ========================================================================= */
+(function (global) {
+  'use strict';
+  var E = global.Eyada, App = global.App;
+  if (!E || !App) return;
+
+  var LIB = global.RX_LIBRARY || [];
+  var CATS = ['الكل', 'مسكن', 'مضاد حيوي', 'مضاد التهاب', 'مسكن قوي', 'غرغرة', 'فيتامين', 'مضاد هيستامين', 'كورتيزون', 'مضاد فطري'];
+  var TABLE_MISSING = false;
+
+  function h(s) { return E.escapeHtml(s); }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function uid(p) { return p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function rest(path, opts) {
+    if (!window.SUPA || !SUPA.rest) return Promise.reject(new Error('offline'));
+    return SUPA.rest(path, opts || {});
+  }
+  function draft() {
+    if (!App.pending.rxDraft) App.pending.rxDraft = { id: '', patientId: '', appointmentId: '', diagnosis: '', notes: '', items: [] };
+    return App.pending.rxDraft;
+  }
+  function resetDraft(patientId, apptId) {
+    App.pending.rxDraft = { id: '', patientId: patientId || '', appointmentId: apptId || '', diagnosis: '', notes: '', items: [] };
+    return App.pending.rxDraft;
+  }
+  function patientById(id) {
+    var list = App.state.patients || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  function doctorName() {
+    try {
+      var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
+      if (s && s.name && String(s.name).indexOf('@') < 0) return s.name;
+    } catch (e) {}
+    var set = App.state.settings || {};
+    return set.doctorName || set.clinicDoctor || 'د. صلاح الجمال';
+  }
+  var LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="216" fill="#5B2AA8"/>' +
+    '<g transform="translate(-113.985,103.952) scale(1.44808)" fill="#fff"><path d="M256,16 C264,12 282,4 300,8 C322,14 338,36 340,62 C342,80 334,94 326,106 C322,116 322,126 326,136 C332,158 328,184 314,196 C304,204 294,196 290,182 C286,166 280,150 272,142 C264,136 258,139 256,141 C256,141 254,139 248,136 C240,142 232,150 226,166 C222,182 218,196 208,204 C198,196 184,184 180,158 C186,136 190,126 190,116 C186,106 178,94 170,80 C172,62 174,36 190,14 C212,8 230,4 248,12 Z"/></g></svg>';
+
+  function clinicName() {
+    var set = App.state.settings || {};
+    return set.clinicName && set.clinicName !== 'عيادة تجريبية' ? set.clinicName : 'ستارز دنتال';
+  }
+
+  /* ------------------------------ قراءة/كتابة ------------------------------ */
+  function listPrescriptions(q) {
+    q = q || {};
+    if (TABLE_MISSING) return Promise.resolve([]);
+    var qs = ['select=*'];
+    if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
+    qs.push('order=created_at.desc');
+    qs.push('limit=' + (q.limit || 40));
+    return rest('prescriptions?' + qs.join('&')).then(function (rows) { return rows || []; })
+      .catch(function (e) {
+        if (e && (e.status === 404 || e.status === 400 || /42P01|PGRST20/.test(String(e.message || '')))) TABLE_MISSING = true;
+        return [];
+      });
+  }
+  function savePrescription(p) {
+    var row = {
+      id: p.id || uid('rx'),
+      patient_id: p.patientId,
+      appointment_id: p.appointmentId || null,
+      doctor_name: p.doctorName || doctorName(),
+      diagnosis: p.diagnosis || '',
+      notes: p.notes || '',
+      items: p.items || [],
+      created_by: (window.SUPA && SUPA.email && SUPA.email()) || '',
+      created_at: p.createdAt || new Date().toISOString()
+    };
+    return rest('prescriptions?on_conflict=id', {
+      method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
+    }).then(function (rows) { return rows && rows[0] ? rows[0] : row; });
+  }
+
+  /* ------------------------------ شاشة الروشتات ------------------------------ */
+  App.pending.rxTab = App.pending.rxTab || 'lib';
+  App.pending.rxCat = App.pending.rxCat || 'الكل';
+  App.pending.rxQuery = App.pending.rxQuery || '';
+
+  App.views.rx = function (s, params) {
+    var mode = params && params[0];
+    if (mode === 'new') return writeView(s, params[1] || '', params[2] || '');
+    return listView(s);
+  };
+
+  function listView(s) {
+    return '' +
+      '<div class="page-head"><div class="page-title"><h1>الروشتات</h1>' +
+        '<p class="sub">مكتبة الأدوية وروشتات المرضى</p></div>' +
+        '<button class="btn btn-primary" data-action="rx.new">+ روشتة</button>' +
+      '</div>' +
+      '<div class="segmented" id="rx-tabs">' +
+        '<button class="seg' + (App.pending.rxTab === 'lib' ? ' seg-active' : '') + '" data-action="rx.tab" data-tab="lib">مكتبة الأدوية</button>' +
+        '<button class="seg' + (App.pending.rxTab === 'mine' ? ' seg-active' : '') + '" data-action="rx.tab" data-tab="mine">روشتات المرضى</button>' +
+      '</div>' +
+      '<div id="rx-body" class="rx-body"></div>';
+  }
+
+  App.actions['rx.tab'] = function (el) {
+    App.pending.rxTab = el.getAttribute('data-tab');
+    App.render();
+  };
+  App.actions['rx.new'] = function () {
+    resetDraft('', '');
+    App.go('/rx/new');
+  };
+
+  App.afterRender = (function (prev) {
+    return function () {
+      if (prev) prev.apply(App, arguments);
+      var route = String(location.hash || '').replace(/^#\/?/, '').split('/');
+      if (route[0] === 'rx' && route[1] !== 'new') paintRx();
+      if (route[0] === 'rx' && route[1] === 'new') paintWrite();
+    };
+  })(App.afterRender);
+
+  function paintRx() {
+    var box = $('#rx-body');
+    if (!box) return;
+    if (App.pending.rxTab === 'mine') return paintMine(box);
+    paintLib(box);
+  }
+
+  function paintLib(box) {
+    var q = App.pending.rxQuery || '';
+    var cat = App.pending.rxCat || 'الكل';
+    var list = LIB.filter(function (m) {
+      var okCat = cat === 'الكل' || m.cat === cat;
+      var okQ = !q || (m.ar + ' ' + m.en).toLowerCase().indexOf(q.toLowerCase()) >= 0;
+      return okCat && okQ;
+    });
+    box.innerHTML =
+      '<div class="search"><input type="search" id="rx-search" placeholder="دوّر باسم الدواء (عربي أو إنجليزي)" value="' + h(q) + '"></div>' +
+      '<div class="fchips">' + CATS.map(function (c) {
+        return '<button class="chip ' + (c === cat ? 'chip-active' : '') + '" data-action="rx.cat" data-cat="' + h(c) + '">' + h(c) + '</button>';
+      }).join('') + '</div>' +
+      (TABLE_MISSING ? '<div class="note-box">الروشتات مش متفعّلة على السيرفر لسه — تقدر تكتب وتطبع، بس الحفظ هيتفعّل بعد ما الجدول يتعمل.</div>' : '') +
+      '<p class="hint" style="margin:0 0 10px">' + list.length + ' دواء · الجرعات استرشادية، وقرار الجرعة النهائي للطبيب.</p>' +
+      '<div class="list">' + (list.length ? list.map(function (m) {
+        return '<article class="med-row">' +
+          '<div class="med-main">' +
+            '<div class="med-name">' + h(m.ar) + (m.sensitive ? ' <span class="badge st-arrived">يحتاج مراجعة</span>' : '') + '</div>' +
+            '<div class="med-sub">' + h(m.en) + ' · ' + h(m.form) + '</div>' +
+            '<div class="med-dose">' + h(m.dose) + (m.duration ? ' · ' + h(m.duration) : '') + '</div>' +
+          '</div>' +
+          '<button class="mini mini-ok" data-action="rx.quick" data-med="' + h(m.id) + '">+ أضف</button>' +
+        '</article>';
+      }).join('') : '<div class="empty">مفيش دواء بالاسم ده في المكتبة.<br>تقدر تضيفه يدوي من شاشة الروشتة.</div>') + '</div>';
+
+    var inp = $('#rx-search');
+    if (inp) {
+      inp.addEventListener('input', function () {
+        App.pending.rxQuery = inp.value;
+        var caret = inp.selectionStart;
+        paintRx();
+        var again = $('#rx-search');
+        if (again) { again.focus(); try { again.setSelectionRange(caret, caret); } catch (e) {} }
+      });
+    }
+  }
+
+  App.actions['rx.cat'] = function (el) {
+    App.pending.rxCat = el.getAttribute('data-cat') || 'الكل';
+    paintRx();
+  };
+
+  /* إضافة سريعة من المكتبة: بتبدأ روشتة جديدة لو مفيش واحدة مفتوحة */
+  App.actions['rx.quick'] = function (el) {
+    var id = el.getAttribute('data-med');
+    var d = draft();
+    if (!d.items.length && !d.patientId) d = draft();
+    addMedToDraft(id);
+    App.go('/rx/new');
+  };
+
+  function paintMine(box) {
+    box.innerHTML = '<div class="skeleton sk-card"></div><div class="skeleton sk-card"></div>';
+    listPrescriptions({ limit: 40 }).then(function (rows) {
+      if (!$('#rx-body')) return;
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty">مفيش روشتات محفوظة لسه.<br>اضغط <b>+ روشتة</b> وتكتب أول واحدة.</div>';
+        return;
+      }
+      box.innerHTML = '<div class="list">' + rows.map(function (r) {
+        var p = patientById(r.patient_id);
+        var items = r.items || [];
+        return '<article class="card rx-card" data-action="rx.open" data-id="' + h(r.id) + '">' +
+          '<div class="rx-card-top"><span class="rx-patient">' + h(p ? p.name : 'مريض') + '</span>' +
+          '<span class="rx-date">' + h(E.formatDateAr(String(r.created_at || '').slice(0, 10))) + '</span></div>' +
+          '<div class="rx-line">' + items.length + ' دواء · ' + h(items.slice(0, 2).map(function (i) { return i.ar; }).join('، ')) + '</div>' +
+        '</article>';
+      }).join('') + '</div>';
+    });
+  }
+
+  App.actions['rx.open'] = function (el) {
+    var id = el.getAttribute('data-id');
+    listPrescriptions({ limit: 100 }).then(function (rows) {
+      var r = (rows || []).filter(function (x) { return x.id === id; })[0];
+      if (!r) { App.toast('مش لاقي الروشتة', 'bad'); return; }
+      var p = patientById(r.patient_id);
+      var body = '<div class="detail">' +
+        '<div class="detail-row"><span>المريض</span><b>' + h(p ? p.name : '—') + '</b></div>' +
+        '<div class="detail-row"><span>التاريخ</span><b>' + h(E.formatDateAr(String(r.created_at || '').slice(0, 10))) + '</b></div>' +
+        '<div class="detail-row"><span>الطبيب</span><b>' + h(r.doctor_name || '') + '</b></div>' +
+        (r.diagnosis ? '<div class="detail-row"><span>التشخيص</span><b>' + h(r.diagnosis) + '</b></div>' : '') +
+        '</div>' +
+        '<h2 class="sec">الأدوية</h2>' +
+        (r.items || []).map(function (i) {
+          return '<div class="rx-item-static"><b>' + h(i.ar) + '</b>' +
+            '<small>' + h(i.form || '') + ' · ' + h(i.dose || '') + (i.duration ? ' · ' + h(i.duration) : '') + '</small>' +
+            (i.note ? '<small class="rx-note">' + h(i.note) + '</small>' : '') + '</div>';
+        }).join('') +
+        (r.notes ? '<h2 class="sec">ملاحظات</h2><p class="note-box">' + h(r.notes) + '</p>' : '');
+      App.openSheet('روشتة ' + (p ? p.name : ''), body, {
+        footer: '<button class="btn btn-primary btn-block" data-action="rx.print" data-id="' + h(r.id) + '">طباعة / PDF</button>'
+      });
+    });
+  };
+
+  /* ------------------------------ شاشة كتابة الروشتة ------------------------------ */
+  function writeView(s, patientId, apptId) {
+    var d = draft();
+    if (patientId && d.patientId !== patientId) resetDraft(patientId, apptId);
+    if (apptId && !d.appointmentId) d.appointmentId = apptId;
+    return '' +
+      '<div class="page-head"><div class="page-title"><h1>روشتة جديدة</h1>' +
+        '<p class="sub">' + h(E.formatDateAr(E.todayKey(), { withYear: true })) + '</p></div>' +
+        '<button class="icon-btn" data-action="rx.close" aria-label="قفل">✕</button>' +
+      '</div>' +
+      '<div id="rx-write"></div>';
+  }
+
+  App.actions['rx.close'] = function () { resetDraft('', ''); App.go('/rx'); };
+
+  function paintWrite() {
+    var box = $('#rx-write');
+    if (!box) return;
+    var d = draft();
+    var p = patientById(d.patientId);
+
+    if (!p) {
+      var q = App.pending.rxPatQuery || '';
+      var list = (App.state.patients || []).filter(function (x) {
+        return !q || (x.name || '').indexOf(q) >= 0 || (x.phone || '').indexOf(q) >= 0;
+      }).slice(0, 12);
+      box.innerHTML =
+        '<div class="card">' +
+          '<div class="field"><span>مين المريض؟</span>' +
+          '<input type="search" id="rx-pat" placeholder="اسم المريض أو رقم التليفون" value="' + h(q) + '"></div>' +
+          '<div class="list">' + (list.length ? list.map(function (x) {
+            return '<button class="row-link" data-action="rx.pickPatient" data-id="' + h(x.id) + '">' +
+              '<span class="row-main"><b>' + h(x.name) + '</b><small>' + h(x.phone || '') + '</small></span>' +
+              '<span class="row-side">›</span></button>';
+          }).join('') : '<div class="empty">مفيش مريض بالاسم ده.</div>') + '</div>' +
+        '</div>';
+      var inp = $('#rx-pat');
+      if (inp) {
+        inp.addEventListener('input', function () {
+          App.pending.rxPatQuery = inp.value;
+          var c = inp.selectionStart;
+          paintWrite();
+          var again = $('#rx-pat');
+          if (again) { again.focus(); try { again.setSelectionRange(c, c); } catch (e) {} }
+        });
+      }
+      return;
+    }
+
+    var mq = App.pending.rxMedQuery || '';
+    var meds = LIB.filter(function (m) {
+      return !mq || (m.ar + ' ' + m.en).toLowerCase().indexOf(mq.toLowerCase()) >= 0;
+    }).slice(0, 8);
+
+    box.innerHTML =
+      '<div class="rx-patient-bar">' +
+        '<div class="rx-avatar">' + h((p.name || '؟').trim().charAt(0)) + '</div>' +
+        '<div class="rx-pinfo"><b>' + h(p.name) + '</b><small>' + h(p.phone || '') + '</small></div>' +
+        '<button class="mini" data-action="rx.changePatient">تغيير</button>' +
+      '</div>' +
+      (p.medicalAlert ? '<div class="alert-box">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
+
+      '<h2 class="sec">الأدوية في الروشتة</h2>' +
+      '<div id="rx-items">' + (d.items.length ? d.items.map(function (it, idx) {
+        return '<article class="rx-item">' +
+          '<div class="rx-item-head"><b>' + h(it.ar) + '</b>' +
+            '<button class="mini" data-action="rx.remove" data-idx="' + idx + '">حذف</button></div>' +
+          '<div class="rx-item-sub">' + h(it.en || '') + (it.form ? ' · ' + h(it.form) : '') + '</div>' +
+          '<div class="field-row">' +
+            '<div class="field"><span>الجرعة</span><input type="text" data-rx-dose="' + idx + '" value="' + h(it.dose || '') + '"></div>' +
+            '<div class="field"><span>المدة</span><input type="text" data-rx-dur="' + idx + '" value="' + h(it.duration || '') + '"></div>' +
+          '</div>' +
+          (it.sensitive ? '<div class="rx-warn">⚠ الجرعة قرار الطبيب — راجعها قبل الطباعة.</div>' : '') +
+        '</article>';
+      }).join('') : '<div class="empty">لسه مفيش أدوية.<br>اختار من المكتبة تحت.</div>') + '</div>' +
+
+      '<h2 class="sec">أضف دواء</h2>' +
+      '<div class="search"><input type="search" id="rx-med" placeholder="دوّر في مكتبة الأدوية" value="' + h(mq) + '"></div>' +
+      '<div class="list">' + meds.map(function (m) {
+        return '<article class="med-row">' +
+          '<div class="med-main"><div class="med-name">' + h(m.ar) + '</div>' +
+          '<div class="med-sub">' + h(m.en) + ' · ' + h(m.form) + '</div>' +
+          '<div class="med-dose">' + h(m.dose) + '</div></div>' +
+          '<button class="mini mini-ok" data-action="rx.add" data-med="' + h(m.id) + '">+</button>' +
+        '</article>';
+      }).join('') + '</div>' +
+      '<button class="btn btn-ghost btn-block" data-action="rx.addCustom">+ دواء مش في المكتبة</button>' +
+
+      '<h2 class="sec">التشخيص والملاحظات</h2>' +
+      '<div class="field"><span>التشخيص (اختياري)</span><input type="text" id="rx-dx" value="' + h(d.diagnosis) + '"></div>' +
+      '<div class="field"><span>ملاحظات للمريض (اختياري)</span><textarea id="rx-notes">' + h(d.notes) + '</textarea></div>' +
+
+      '<div class="rx-foot">' +
+        '<button class="btn btn-ghost" data-action="rx.print">طباعة / PDF</button>' +
+        '<button class="btn btn-primary" data-action="rx.save">حفظ في ملف المريض</button>' +
+      '</div>';
+
+    var med = $('#rx-med');
+    if (med) {
+      med.addEventListener('input', function () {
+        App.pending.rxMedQuery = med.value;
+        var c = med.selectionStart;
+        paintWrite();
+        var again = $('#rx-med');
+        if (again) { again.focus(); try { again.setSelectionRange(c, c); } catch (e) {} }
+      });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rx-dose]'), function (el) {
+      el.addEventListener('change', function () {
+        var i = Number(el.getAttribute('data-rx-dose'));
+        if (draft().items[i]) draft().items[i].dose = el.value;
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rx-dur]'), function (el) {
+      el.addEventListener('change', function () {
+        var i = Number(el.getAttribute('data-rx-dur'));
+        if (draft().items[i]) draft().items[i].duration = el.value;
+      });
+    });
+    var dx = $('#rx-dx'), nt = $('#rx-notes');
+    if (dx) dx.addEventListener('change', function () { draft().diagnosis = dx.value; });
+    if (nt) nt.addEventListener('change', function () { draft().notes = nt.value; });
+  }
+
+  App.actions['rx.pickPatient'] = function (el) {
+    var id = el.getAttribute('data-id');
+    draft().patientId = id;
+    App.pending.rxPatQuery = '';
+    paintWrite();
+  };
+  App.actions['rx.changePatient'] = function () {
+    draft().patientId = '';
+    paintWrite();
+  };
+  function addMedToDraft(medId) {
+    var m = LIB.filter(function (x) { return x.id === medId; })[0];
+    if (!m) return;
+    draft().items.push({
+      id: m.id, ar: m.ar, en: m.en, form: m.form,
+      dose: m.dose,
+      duration: m.duration || '',
+      note: [m.maxdose ? 'أقصى جرعة: ' + m.maxdose : '', m.note || ''].filter(Boolean).join(' · '),
+      sensitive: !!m.sensitive
+    });
+  }
+  App.actions['rx.add'] = function (el) {
+    addMedToDraft(el.getAttribute('data-med'));
+    App.pending.rxMedQuery = '';
+    paintWrite();
+  };
+  App.actions['rx.remove'] = function (el) {
+    var i = Number(el.getAttribute('data-idx'));
+    draft().items.splice(i, 1);
+    paintWrite();
+  };
+  App.actions['rx.addCustom'] = function () {
+    var name = global.prompt('اسم الدواء (زي ما تحب يطلع في الروشتة):');
+    if (!name) return;
+    var dose = global.prompt('الجرعة (مثال: قرص كل 8 ساعات):', '') || '';
+    var dur = global.prompt('المدة (مثال: 5 أيام):', '') || '';
+    draft().items.push({ id: uid('med'), ar: String(name).trim(), en: '', form: '', dose: dose, duration: dur, note: '', sensitive: true, custom: true });
+    paintWrite();
+  };
+
+  /* ------------------------------ الطباعة ------------------------------ */
+  function printDoc(rx) {
+    var p = patientById(rx.patientId) || { name: rx.patientName || '', phone: '' };
+    var dateKey = String(rx.createdAt || new Date().toISOString()).slice(0, 10);
+    var items = rx.items || [];
+    var rows = items.map(function (it, i) {
+      return '<tr><td class="num">' + (i + 1) + '</td>' +
+        '<td><div class="m-ar">' + h(it.ar) + '</div>' +
+        (it.en ? '<div class="m-en">' + h(it.en) + '</div>' : '') +
+        (it.form ? '<div class="m-form">' + h(it.form) + '</div>' : '') + '</td>' +
+        '<td class="dose">' + h(it.dose || '') + (it.duration ? '<div class="dur">' + h(it.duration) + '</div>' : '') + '</td></tr>';
+    }).join('');
+    var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+      '<title>روشتة ' + h(p.name || '') + '</title>' +
+      '<style>' +
+      '@page{size:A5;margin:12mm}' +
+      '*{box-sizing:border-box}' +'html,body{direction:rtl;max-width:100%}body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color:#1b1530;margin:0;font-size:12.5pt;text-align:right}' +
+      '.head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2.5px solid #5B2AA8;padding-bottom:10px}' +
+      '.brand{display:flex;align-items:center;gap:10px}' +
+      '.logo{width:46px;height:46px;display:block}' +
+      '.clinic{font-size:15pt;font-weight:700;color:#4A1E8F}' +
+      '.clinic small{display:block;font-size:9pt;color:#6E6A80;font-weight:400}' +
+      '.rx-mark{font-size:26pt;font-weight:700;color:#5B2AA8;letter-spacing:-1px}' +
+      '.meta{display:block;margin:12px 0;font-size:10.5pt;color:#3B3453}' +'.meta div{margin:2px 0}' +
+      '.meta b{color:#1b1530}' +
+      'table{width:100%;border-collapse:collapse;margin-top:6px;direction:rtl;table-layout:fixed}' +'td.num,th:first-child{width:26px}' +'.sign .date{font-size:9.5pt;color:#3B3453;white-space:nowrap}' +
+      'th{background:#F1EAFC;color:#4A1E8F;font-size:9.5pt;padding:7px 8px;text-align:right;border-bottom:1px solid #DCD0F2}' +
+      'td{padding:9px 8px;border-bottom:1px solid #ECE9F4;vertical-align:top;font-size:11pt;word-break:break-word}' +
+      'td.num{width:22px;color:#9A95A8}' +
+      '.m-ar{font-weight:700}.m-en{font-size:9pt;color:#6E6A80}.m-form{font-size:8.5pt;color:#9A95A8}' +
+      'td.dose{font-size:10.5pt;width:44%}.dur{font-size:9pt;color:#6E6A80;margin-top:2px}' +
+      '.notes{margin-top:12px;background:#FBFAFE;border:1px dashed #DCD0F2;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
+      '.sign{margin-top:22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;font-size:10pt;color:#3B3453}' +
+      '.sign .line{width:150px;border-top:1px solid #C9C3D8;padding-top:5px;text-align:center}' +
+      '.foot{margin-top:14px;font-size:8.5pt;color:#9A95A8;text-align:center}' +
+      '</style></head><body>' +
+      '<div class="head"><div class="brand">' + LOGO_SVG + 
+        '<div class="clinic">' + h(clinicName()) + '<small>عيادة أسنان · ' + h((App.state.settings || {}).clinicPhone || '') + '</small></div></div>' +
+        '<div class="rx-mark">℞</div></div>' +
+      '<div class="meta"><div>المريض: <b>' + h(p.name || '') + '</b>' + (p.phone ? ' · ' + h(p.phone) : '') + '</div>' +
+        '<div>التاريخ: <b>' + h(E.formatDateAr(dateKey, { withYear: true })) + '</b></div></div>' +
+      (rx.diagnosis ? '<div class="notes" style="margin:0 0 8px"><b>التشخيص:</b> ' + h(rx.diagnosis) + '</div>' : '') +
+      '<table><thead><tr><th></th><th>الدواء</th><th>الجرعة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (rx.notes ? '<div class="notes"><b>ملاحظات:</b> ' + h(rx.notes) + '</div>' : '') +
+      '<div class="sign"><div class="line">' + h(rx.doctorName || doctorName()) + '</div>' +
+        '<div class="date">' + h(E.formatDateAr(dateKey, { withYear: true })) + '</div></div>' +
+      '<div class="foot">الجرعات المكتوبة استرشادية، وتُعدّل حسب حالة المريض.</div>' +
+      '</body></html>';
+
+    var old = document.getElementById('rx-print-frame');
+    if (old) old.remove();
+    var f = document.createElement('iframe');
+    f.id = 'rx-print-frame';
+    f.style.cssText = 'position:fixed;width:0;height:0;border:0;inset-inline-start:-9999px';
+    document.body.appendChild(f);
+    var doc = f.contentWindow.document;
+    doc.open(); doc.write(html); doc.close();
+    f.contentWindow.focus();
+    setTimeout(function () {
+      try { f.contentWindow.print(); }
+      catch (e) { App.toast('الطباعة مش متاحة على الجهاز ده — استخدم «مشاركة» أو افتح التطبيق من الكروم', 'bad'); }
+    }, 350);
+  }
+
+  App.actions['rx.print'] = function (el) {
+    var id = el && el.getAttribute ? el.getAttribute('data-id') : '';
+    if (id) {
+      listPrescriptions({ limit: 100 }).then(function (rows) {
+        var r = (rows || []).filter(function (x) { return x.id === id; })[0];
+        if (!r) return App.toast('مش لاقي الروشتة', 'bad');
+        printDoc({
+          patientId: r.patient_id, patientName: (patientById(r.patient_id) || {}).name,
+          doctorName: r.doctor_name, diagnosis: r.diagnosis, notes: r.notes,
+          items: r.items || [], createdAt: r.created_at
+        });
+      });
+      return;
+    }
+    var d = draft();
+    if (!d.patientId) return App.toast('اختار المريض الأول');
+    if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل');
+    printDoc({ patientId: d.patientId, doctorName: doctorName(), diagnosis: d.diagnosis, notes: d.notes, items: d.items, createdAt: new Date().toISOString() });
+  };
+
+  /* ------------------------------ الحفظ ------------------------------ */
+  App.actions['rx.save'] = function () {
+    var d = draft();
+    if (!d.patientId) return App.toast('اختار المريض الأول', 'bad');
+    if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل', 'bad');
+    if (TABLE_MISSING) return App.toast('الحفظ مش متفعّل لسه على السيرفر — الروشتة جاهزة للطباعة', 'bad');
+    var dx = $('#rx-dx'), nt = $('#rx-notes');
+    if (dx) d.diagnosis = dx.value;
+    if (nt) d.notes = nt.value;
+    App.toast('بتحفظ…');
+    savePrescription(d).then(function () {
+      App.toast('الروشتة اتحفظت في ملف المريض');
+      resetDraft('', '');
+      App.pending.rxTab = 'mine';
+      App.go('/rx');
+    }).catch(function (e) {
+      var msg = String((e && e.message) || '');
+      if (/42P01|PGRST20/.test(msg)) { TABLE_MISSING = true; App.toast('جدول الروشتات مش متفعّل على السيرفر لسه', 'bad'); }
+      else App.toast('مش عارف أحفظ الروشتة دلوقتي', 'bad');
+    });
+  };
+
+  /* روشتة من داخل الزيارة */
+  App.actions['rx.fromVisit'] = function (el) {
+    var apptId = el.getAttribute('data-appt') || '';
+    var patientId = el.getAttribute('data-patient') || '';
+    try { App.closeSheet(); } catch (e) {}
+    function go(pid) {
+      resetDraft(pid, apptId);
+      App.go('/rx/new/' + pid + (apptId ? '/' + apptId : ''));
+    }
+    if (patientId) return go(patientId);
+    if (apptId && App.store.getAppointment) {
+      return App.store.getAppointment(apptId).then(function (a) { go(a ? a.patientId : ''); });
+    }
+    return go('');
+  };
+
+  /* زرار روشتة جوه شيت تفاصيل الموعد */
+  var origOpen = App.actions['appt.open'];
+  if (typeof origOpen === 'function') {
+    App.actions['appt.open'] = function (el) {
+      var res = origOpen.call(App.actions, el);
+      var apptId = el.getAttribute('data-id') || '';
+      var tries = 0;
+      var iv = setInterval(function () {
+        tries++;
+        var panel = document.querySelector('.sheet:not(.hidden) .sheet-panel');
+        var body = panel && panel.querySelector('.sheet-body');
+        if (body && body.children.length) {
+          if (!panel.querySelector('[data-action="rx.fromVisit"]')) {
+            var btn = document.createElement('button');
+            btn.className = 'btn btn-primary btn-block';
+            btn.setAttribute('data-action', 'rx.fromVisit');
+            btn.setAttribute('data-appt', apptId);
+            btn.textContent = 'اكتب روشتة للزيارة دي';
+            var anchor = body.querySelector('.detail');
+            if (anchor && anchor.nextSibling) body.insertBefore(btn, anchor.nextSibling);
+            else if (anchor) body.appendChild(btn);
+            else body.insertBefore(btn, body.firstChild);
+          }
+          clearInterval(iv);
+        }
+        if (tries > 50) clearInterval(iv);
+      }, 120);
+      return res;
+    };
+  }
+
+  App.rx = { list: listPrescriptions, save: savePrescription, print: printDoc, library: LIB };
+})(window);
+
+/* قسم الروشتات في ملف المريض */
+(function (global) {
+  'use strict';
+  var E = global.Eyada, App = global.App;
+  if (!E || !App) return;
+  global.paintPatientRx = function (patientId) {
+    var box = document.getElementById('pt-rx');
+    if (!box) return;
+    App.rx.list({ patientId: patientId, limit: 10 }).then(function (rows) {
+      if (!document.getElementById('pt-rx')) return;
+      if (!rows || !rows.length) {
+        box.innerHTML = '<p class="hint">مفيش روشتات للمريض ده.</p>';
+        return;
+      }
+      box.innerHTML = rows.map(function (r) {
+        var items = r.items || [];
+        return '<article class="card rx-card" data-action="rx.open" data-id="' + E.escapeHtml(r.id) + '">' +
+          '<div class="rx-card-top"><span class="rx-patient">' + E.escapeHtml(E.formatDateAr(String(r.created_at || '').slice(0, 10), { withYear: true })) + '</span>' +
+          '<span class="rx-date">' + items.length + ' دواء</span></div>' +
+          '<div class="rx-line">' + E.escapeHtml(items.map(function (i) { return i.ar; }).join('، ')) + '</div>' +
+        '</article>';
+      }).join('');
+    }).catch(function () {
+      box.innerHTML = '<p class="hint">مش عارف أحمّل الروشتات دلوقتي.</p>';
+    });
+  };
+})(window);
