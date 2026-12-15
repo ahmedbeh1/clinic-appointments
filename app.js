@@ -265,110 +265,257 @@
   };
 
   /* ------------------------------ شاشة اليوم ------------------------------ */
+  App.state.todayFilter = App.state.todayFilter || 'all';
+
   App.views.today = function (s) {
     var date = s.date;
-    var dayLabel = E.relativeDayLabel(date);
+    var isToday = date === E.todayKey();
+    var dayLabel = isToday ? 'النهاردة' : E.relativeDayLabel(date);
     var can = function (a) { return E.roleCan(s.role, a); };
-    var head = '' +
+    return '' +
       '<div class="page-head">' +
         '<div class="page-title">' +
-          '<h1>مواعيد ' + h(dayLabel) + '</h1>' +
-          '<p class="sub">' + h(E.formatDateAr(date, { withYear: true })) + ' · ' +
-            h(E.ROLES[s.role] ? E.ROLES[s.role].label : '') + '</p>' +
+          '<h1>' + h(dayLabel) + '</h1>' +
+          '<p class="sub">' + h(E.formatDateAr(date, { withYear: true })) + '</p>' +
         '</div>' +
-        (can('book') ? '<button class="btn btn-primary" data-action="book.new">+ حجز</button>' : '') +
+        '<span class="pill-live" id="clinic-pill">العيادة فاتحة</span>' +
       '</div>' +
       '<div class="date-nav">' +
         '<button class="icon-btn" data-action="day.shift" data-days="-1" aria-label="اليوم اللي قبله">‹</button>' +
         '<button class="chip" data-action="day.today">النهاردة</button>' +
         '<button class="icon-btn" data-action="day.shift" data-days="1" aria-label="اليوم اللي بعده">›</button>' +
-      '</div>';
-
-    return head + '<div id="today-list" class="list"><div class="skeleton">بنجهّز القايمة…</div></div>' +
-      '<div id="today-stats" class="stats"></div>';
+      '</div>' +
+      '<div id="today-kpis">' +
+        '<div class="kpi-grid">' + skBlock(4) + '</div>' +
+        '<div class="money2">' + skCard() + skCard() + '</div>' +
+      '</div>' +
+      '<div class="sec-head"><h2>جدول ' + h(dayLabel) + '</h2>' +
+        (can('book') ? '<button class="link" data-action="book.new">+ حجز</button>' : '') +
+      '</div>' +
+      '<div class="fchips" id="today-filters"></div>' +
+      '<div id="today-list" class="list">' + skCard() + skCard() + skCard() + '</div>';
   };
+
+  function skLine() { return '<div class="skeleton sk-line"></div>'; }
+  function skCard() { return '<div class="skeleton sk-card"></div>'; }
+  function skBlock(n) {
+    var out = '';
+    for (var i = 0; i < n; i++) out += '<div class="kpi">' + skLine() + skLine() + '</div>';
+    return out;
+  }
+  function money(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
+
+  function cairoDayISO(dateKey) { return E.cairoToInstant(dateKey, '00:00').toISOString(); }
+
+  /* ---------- أرقام اللوحة (كلها من الداتا الحقيقية) ---------- */
+  function loadMoney() {
+    if (!window.SUPA || !SUPA.rest) return Promise.resolve({ collected: 0, collectedCount: 0, arrears: 0, arrearsCount: 0 });
+    var today = App.state.date;
+    var fromISO = cairoDayISO(today);
+    var toISO = cairoDayISO(E.addDaysKey(today, 1));
+    var pays = SUPA.rest('payments?select=amount,paid_at&paid_at=gte.' + encodeURIComponent(fromISO) +
+      '&paid_at=lt.' + encodeURIComponent(toISO)).catch(function () { return []; });
+    var invs = SUPA.rest('invoices?select=total,paid&status=neq.paid')
+      .catch(function () { return SUPA.rest('invoices?select=total,paid&limit=800').catch(function () { return []; }); });
+    return Promise.all([pays, invs]).then(function (r) {
+      var rows = r[0] || [], open = r[1] || [];
+      var collected = 0;
+      rows.forEach(function (p) { collected += Number(p.amount) || 0; });
+      var arrears = 0, arrearsCount = 0;
+      open.forEach(function (i) {
+        var left = (Number(i.total) || 0) - (Number(i.paid) || 0);
+        if (left > 0.5) { arrears += left; arrearsCount++; }
+      });
+      return { collected: collected, collectedCount: rows.length, arrears: arrears, arrearsCount: arrearsCount };
+    });
+  }
+
+  function loadFollowups() {
+    if (!App.followupLoad) return Promise.resolve(0);
+    return App.followupLoad().then(function (c) { return (c && c.due ? c.due.length : 0); }).catch(function () { return 0; });
+  }
+
+  function newPatientsOn(dateKey) {
+    var from = E.cairoToInstant(dateKey, '00:00').getTime();
+    var to = E.cairoToInstant(E.addDaysKey(dateKey, 1), '00:00').getTime();
+    return (App.state.patients || []).filter(function (p) {
+      var t = Date.parse(p.createdAt || '');
+      return t && t >= from && t < to;
+    }).length;
+  }
+
+  function kpiHtml(n, label, sub, cls) {
+    return '<div class="kpi ' + (cls || '') + '">' +
+      '<span class="n">' + h(String(n)) + '</span>' +
+      '<span class="l">' + h(label) + '</span>' +
+      (sub ? '<span class="s">' + h(sub) + '</span>' : '') +
+    '</div>';
+  }
+
+  function paintKpis(appts, tomorrowCount) {
+    var box = $('#today-kpis');
+    if (!box) return;
+    var counts = { total: appts.length, arrived: 0, done: 0, noshow: 0, waiting: 0 };
+    var nextUp = null;
+    appts.forEach(function (a) {
+      if (a.status === 'arrived') counts.arrived++;
+      else if (a.status === 'done') counts.done++;
+      else if (a.status === 'no_show') counts.noshow++;
+      else if (a.status === 'booked' || a.status === 'confirmed') counts.waiting++;
+      if ((a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived') && !nextUp) nextUp = a;
+    });
+    var s = App.state;
+    var isToday = s.date === E.todayKey();
+    var html = '<div class="kpi-grid">' +
+      kpiHtml(counts.total, 'مواعيد ' + (isToday ? 'النهاردة' : 'اليوم'), counts.done ? counts.done + ' خلصوا' : 'لسه محدش خلص') +
+      kpiHtml(counts.waiting, 'في الانتظار', nextUp ? 'أقرب موعد ' + E.formatTimeAr(nextUp.time) : 'مفيش مستني') +
+      kpiHtml(counts.done, 'خلصوا', counts.arrived ? counts.arrived + ' عند الدكتور' : 'مفيش حد عند الدكتور', 'good') +
+      kpiHtml(counts.noshow, 'مجاش', counts.noshow ? 'اتسجلوا في السجل' : 'محدش غاب', counts.noshow ? 'bad' : '') +
+    '</div>';
+    box.innerHTML = html + '<div class="money2">' +
+      '<div class="money-card" id="mc-collect"><div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3.2"/><circle cx="12" cy="12" r="2.6"/></svg></div>' +
+        '<div class="val">—<small>ج</small></div><div class="lab">محصّل ' + (isToday ? 'النهاردة' : 'اليوم') + '</div></div>' +
+      '<div class="money-card due" id="mc-arrears"><div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.5"/><path d="M10.3 3.9 2.6 17.4A1.9 1.9 0 0 0 4.3 20.3h15.4a1.9 1.9 0 0 0 1.7-2.9L13.7 3.9a1.9 1.9 0 0 0-3.4 0z"/></svg></div>' +
+        '<div class="val">—<small>ج</small></div><div class="lab">متأخر على المرضى</div></div>' +
+    '</div>' +
+    '<div class="mini3">' +
+      '<div class="mini-cell"><span class="n">' + newPatientsOn(s.date) + '</span><span class="l">مرضى جدد</span></div>' +
+      '<div class="mini-cell"><span class="n">' + (tomorrowCount == null ? '—' : tomorrowCount) + '</span><span class="l">مواعيد بكرة</span></div>' +
+      '<div class="mini-cell"><span class="n" id="mc-followup">—</span><span class="l">رسائل متابعة</span></div>' +
+    '</div>';
+
+    loadMoney().then(function (m) {
+      var c = $('#mc-collect'), a = $('#mc-arrears');
+      if (c) c.querySelector('.val').innerHTML = money(m.collected) + '<small>ج</small>';
+      if (a) a.querySelector('.val').innerHTML = money(m.arrears) + '<small>ج</small>';
+      if (c) { var cOld = c.querySelector('.s'); if (cOld) cOld.remove(); c.insertAdjacentHTML('beforeend', '<div class="s">' + (m.collectedCount ? m.collectedCount + ' دفعة' : 'مفيش دفعات لسه') + '</div>'); }
+      if (a) { var aOld = a.querySelector('.s'); if (aOld) aOld.remove(); a.insertAdjacentHTML('beforeend', '<div class="s">' + (m.arrearsCount ? m.arrearsCount + ' فاتورة فيها باقي' : 'مفيش متأخرات') + '</div>'); }
+    });
+    loadFollowups().then(function (n) {
+      var el = $('#mc-followup');
+      if (el) el.textContent = String(n);
+    });
+  }
+
+  /* ---------- فلتر الجدول ---------- */
+  function filterCounts(appts) {
+    var c = { all: appts.length, waiting: 0, arrived: 0, done: 0, noshow: 0 };
+    appts.forEach(function (a) {
+      if (a.status === 'booked' || a.status === 'confirmed') c.waiting++;
+      else if (a.status === 'arrived') c.arrived++;
+      else if (a.status === 'done') c.done++;
+      else if (a.status === 'no_show') c.noshow++;
+    });
+    return c;
+  }
+
+  function paintFilters(appts) {
+    var box = $('#today-filters');
+    if (!box) return;
+    var c = filterCounts(appts);
+    var cur = App.state.todayFilter || 'all';
+    var defs = [
+      ['all', 'الكل', c.all],
+      ['waiting', 'في الانتظار', c.waiting],
+      ['arrived', 'عند الدكتور', c.arrived],
+      ['done', 'خلصوا', c.done],
+      ['noshow', 'مجاش', c.noshow]
+    ];
+    box.innerHTML = defs.filter(function (d) { return d[0] === 'all' || d[2] > 0; }).map(function (d) {
+      return '<button class="chip ' + (cur === d[0] ? 'chip-active' : '') + '" data-action="today.filter" data-filter="' + d[0] + '">' +
+        h(d[1]) + ' <b>' + d[2] + '</b></button>';
+    }).join('');
+  }
+
+  App.actions['today.filter'] = function (el) {
+    App.state.todayFilter = el.getAttribute('data-filter') || 'all';
+    if (App._todayAppts) { paintFilters(App._todayAppts); paintList(App._todayAppts); }
+  };
+
+  function matchesFilter(a, f) {
+    if (f === 'waiting') return a.status === 'booked' || a.status === 'confirmed';
+    if (f === 'arrived') return a.status === 'arrived';
+    if (f === 'done') return a.status === 'done';
+    if (f === 'noshow') return a.status === 'no_show';
+    return true;
+  }
+
+  function paintList(appts) {
+    var list = $('#today-list');
+    if (!list) return;
+    var s = App.state;
+    var f = s.todayFilter || 'all';
+    var shown = appts.filter(function (a) { return matchesFilter(a, f); });
+    if (!appts.length) {
+      list.innerHTML = '<div class="empty">مفيش مواعيد في اليوم ده.<br>' +
+        (E.roleCan(s.role, 'book') ? 'اضغط <b>حجز</b> تضيف موعد.' : '') + '</div>';
+      return;
+    }
+    if (!shown.length) {
+      list.innerHTML = '<div class="empty">مفيش مواعيد في الفلتر ده.</div>';
+      return;
+    }
+    var patientMap = {};
+    s.patients.forEach(function (p) { patientMap[p.id] = p; });
+    var doctorMap = {};
+    s.doctors.forEach(function (d) { doctorMap[d.id] = d; });
+    list.innerHTML = shown.map(function (a) {
+      var p = patientMap[a.patientId] || { name: 'مريض محذوف', phone: '' };
+      var d = doctorMap[a.doctorId] || { name: '—' };
+      var vt = E.visitTypeById(s.settings.visitTypes, a.typeId);
+      var st = E.statusMeta(a.status);
+      var canMsg = E.roleCan(s.role, 'message');
+      var canSt = E.roleCan(s.role, 'changeStatus');
+      var phone = p.phone || '';
+      return '' +
+        '<article class="appt ' + st.cls + '">' +
+          '<div class="appt-time">' + h(E.formatTimeAr(a.time)) +
+            '<span class="dur">' + a.durationMin + 'د</span></div>' +
+          '<div class="appt-main">' +
+            '<div class="appt-name">' + h(p.name) + '</div>' +
+            '<div class="appt-meta">' + h(vt.name) + ' · ' + h(d.name) + ' · ' + a.price + ' ج</div>' +
+            (phone ? '<a class="appt-phone" href="tel:' + h(E.phoneKey(phone)) + '">' + h(phone) + '</a>' : '') +
+            (p.medicalAlert ? '<div class="alert-flag">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
+            (a.note ? '<div class="appt-note">' + h(a.note) + '</div>' : '') +
+          '</div>' +
+          '<div class="appt-side">' +
+            '<span class="badge ' + st.cls + '">' + h(st.label) + '</span>' +
+            '<div class="appt-actions">' +
+              (canSt && (a.status === 'booked' || a.status === 'confirmed') ?
+                '<button class="mini" data-action="status.set" data-id="' + a.id + '" data-status="arrived">وصل</button>' : '') +
+              (canSt && a.status === 'arrived' ?
+                '<button class="mini mini-ok" data-action="status.set" data-id="' + a.id + '" data-status="done">خلص</button>' : '') +
+              (canSt && (a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived') ?
+                '<button class="mini" data-action="noshow.open" data-id="' + a.id + '">مجاش</button>' : '') +
+              (canMsg ? '<button class="mini mini-wa" data-action="msg.open" data-id="' + a.id + '">واتساب</button>' : '') +
+              (canMsg ? '<button class="mini mini-rem" type="button" data-action="reminder.open" data-id="' + a.id + '" aria-label="تذكير المريض قبل الموعد" title="تذكير المريض قبل الموعد"></button>' : '') +
+              (a.status === 'done' ? '<button class="mini mini-fb" type="button" data-action="fb.open" data-id="' + a.id + '" aria-label="تقييم الزيارة" title="تقييم الزيارة"></button>' : '') +
+              '<button class="mini" data-action="appt.open" data-id="' + a.id + '">تفاصيل</button>' +
+            '</div>' +
+          '</div>' +
+        '</article>';
+    }).join('');
+  }
 
   // بيانات شاشة اليوم بتتحمّل بعد الرسم
   function paintToday() {
     var s = App.state;
     if (parseHash().name !== 'today') return;
-    App.store.listAppointments({ date: s.date }).then(function (appts) {
-      var patientMap = {};
-      s.patients.forEach(function (p) { patientMap[p.id] = p; });
-      var doctorMap = {};
-      s.doctors.forEach(function (d) { doctorMap[d.id] = d; });
-
-      var counts = { total: appts.length, arrived: 0, done: 0, noshow: 0, waiting: 0 };
-      appts.forEach(function (a) {
-        if (a.status === 'arrived') counts.arrived++;
-        if (a.status === 'done') counts.done++;
-        if (a.status === 'no_show') counts.noshow++;
-        if (a.status === 'booked' || a.status === 'confirmed') counts.waiting++;
-      });
-
-      var stats = $('#today-stats');
-      if (stats) {
-        stats.innerHTML = '' +
-          statBox('كل المواعيد', counts.total) +
-          statBox('مستني', counts.waiting) +
-          statBox('وصل', counts.arrived) +
-          statBox('خلص', counts.done) +
-          (counts.noshow ? statBox('مجاش', counts.noshow) : '');
-      }
-
+    var date = s.date;
+    App.store.listAppointments({ date: date }).then(function (appts) {
+      if (parseHash().name !== 'today' || App.state.date !== date) return;
+      App._todayAppts = appts || [];
+      paintFilters(App._todayAppts);
+      paintList(App._todayAppts);
+      if (!s.dataReady) return;
+      var tomorrow = E.addDaysKey(date, 1);
+      var tomorrowP = App.store.listAppointments({ date: tomorrow }).then(function (r) { return (r || []).length; })
+        .catch(function () { return null; });
+      tomorrowP.then(function (n) { paintKpis(App._todayAppts, n); });
+    }).catch(function () {
       var list = $('#today-list');
-      if (!list) return;
-      if (!s.dataReady) {
-        list.innerHTML = '<div class="empty">بنجهّز المواعيد…</div>';
-        return;
-      }
-      if (!appts.length) {
-        list.innerHTML = '<div class="empty">مفيش مواعيد في اليوم ده.<br>' +
-          (E.roleCan(s.role, 'book') ? 'اضغط <b>+ حجز</b> تضيف موعد.' : '') + '</div>';
-        return;
-      }
-      list.innerHTML = appts.map(function (a) {
-        var p = patientMap[a.patientId] || { name: 'مريض محذوف', phone: '' };
-        var d = doctorMap[a.doctorId] || { name: '—' };
-        var vt = E.visitTypeById(s.settings.visitTypes, a.typeId);
-        var st = E.statusMeta(a.status);
-        var canMsg = E.roleCan(s.role, 'message');
-        var canSt = E.roleCan(s.role, 'changeStatus');
-        var phone = p.phone || '';
-        return '' +
-          '<article class="appt ' + st.cls + '">' +
-            '<div class="appt-time">' + h(E.formatTimeAr(a.time)) +
-              '<span class="dur">' + a.durationMin + 'د</span></div>' +
-            '<div class="appt-main">' +
-              '<div class="appt-name">' + h(p.name) + '</div>' +
-              '<div class="appt-meta">' + h(vt.name) + ' · ' + h(d.name) + ' · ' + a.price + ' ج</div>' +
-              (phone ? '<a class="appt-phone" href="tel:' + h(E.phoneKey(phone)) + '">' + h(phone) + '</a>' : '') +
-              (p.medicalAlert ? '<div class="alert-flag">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
-              (a.note ? '<div class="appt-note">' + h(a.note) + '</div>' : '') +
-            '</div>' +
-            '<div class="appt-side">' +
-              '<span class="badge ' + st.cls + '">' + h(st.label) + '</span>' +
-              '<div class="appt-actions">' +
-                (canSt && (a.status === 'booked' || a.status === 'confirmed') ?
-                  '<button class="mini" data-action="status.set" data-id="' + a.id + '" data-status="arrived">وصل</button>' : '') +
-                (canSt && a.status === 'arrived' ?
-                  '<button class="mini mini-ok" data-action="status.set" data-id="' + a.id + '" data-status="done">خلص</button>' : '') +
-                (canSt && (a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived') ?
-                  '<button class="mini" data-action="noshow.open" data-id="' + a.id + '">مجاش</button>' : '') +
-                (canMsg ? '<button class="mini mini-wa" data-action="msg.open" data-id="' + a.id + '">واتساب</button>' : '') +
-                (canMsg ? '<button class="mini mini-rem" type="button" data-action="reminder.open" data-id="' + a.id + '" aria-label="تذكير المريض قبل الموعد" title="تذكير المريض قبل الموعد"></button>' : '') +
-                (a.status === 'done' ? '<button class="mini mini-fb" type="button" data-action="fb.open" data-id="' + a.id + '" aria-label="تقييم الزيارة" title="تقييم الزيارة"></button>' : '') +
-                '<button class="mini" data-action="appt.open" data-id="' + a.id + '">تفاصيل</button>' +
-              '</div>' +
-            '</div>' +
-          '</article>';
-      }).join('');
+      if (list) list.innerHTML = '<div class="empty">مش عارف أحمّل مواعيد اليوم.<br><small>جرّب تسحب الشاشة لتحت أو تقفل وتفتح التطبيق.</small></div>';
     });
-  }
-
-  function statBox(label, value) {
-    return '<div class="stat"><span class="stat-num">' + value + '</span>' +
-      '<span class="stat-label">' + h(label) + '</span></div>';
   }
 
   App.afterRender = function () {
