@@ -12,6 +12,17 @@
   var CATS = ['الكل', 'مسكن', 'مضاد حيوي', 'مضاد التهاب', 'مسكن قوي', 'غرغرة', 'فيتامين', 'مضاد هيستامين', 'كورتيزون', 'مضاد فطري'];
   var TABLE_MISSING = false;
 
+  /* الروشتات للدكتور والمدير بس */
+  function canRx() {
+    var role = (App.state && App.state.role) || '';
+    return E.roleCan(role, 'clinicalNotes');
+  }
+  function denied() {
+    return '<div class="empty" style="margin-top:24px">' +
+      '<b>الروشتات للدكتور بس.</b><br>' +
+      'كتابة الروشتات وطباعتها متاحة للدكتور والمدير فقط. لو محتاج روشتة لمريض، كلّم الدكتور.</div>';
+  }
+
   function h(s) { return E.escapeHtml(s); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function uid(p) { return p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -86,6 +97,7 @@
   App.pending.rxQuery = App.pending.rxQuery || '';
 
   App.views.rx = function (s, params) {
+    if (!canRx()) return '<div class="page-head"><div class="page-title"><h1>الروشتات</h1></div></div>' + denied();
     var mode = params && params[0];
     if (mode === 'new') return writeView(s, params[1] || '', params[2] || '');
     return listView(s);
@@ -117,6 +129,16 @@
     return function () {
       if (prev) prev.apply(App, arguments);
       var route = String(location.hash || '').replace(/^#\/?/, '').split('/');
+      /* التاب بيظهر للدكتور والمدير بس */
+      try {
+        var tab = document.querySelector('.tabbar a[href="#/rx"]');
+        var bar = document.querySelector('.tabbar');
+        if (tab && bar) {
+          var allowed = canRx();
+          tab.style.display = allowed ? '' : 'none';
+          bar.classList.toggle('no-rx', !allowed);
+        }
+      } catch (e) {}
       if (route[0] === 'rx' && route[1] !== 'new') paintRx();
       if (route[0] === 'rx' && route[1] === 'new') paintWrite();
     };
@@ -174,6 +196,7 @@
 
   /* إضافة سريعة من المكتبة: بتبدأ روشتة جديدة لو مفيش واحدة مفتوحة */
   App.actions['rx.quick'] = function (el) {
+    if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     var id = el.getAttribute('data-med');
     var d = draft();
     if (!d.items.length && !d.patientId) d = draft();
@@ -220,9 +243,9 @@
             (i.note ? '<small class="rx-note">' + h(i.note) + '</small>' : '') + '</div>';
         }).join('') +
         (r.notes ? '<h2 class="sec">ملاحظات</h2><p class="note-box">' + h(r.notes) + '</p>' : '');
-      App.openSheet('روشتة ' + (p ? p.name : ''), body, {
+      App.openSheet('روشتة ' + (p ? p.name : ''), body, canRx() ? {
         footer: '<button class="btn btn-primary btn-block" data-action="rx.print" data-id="' + h(r.id) + '">طباعة / PDF</button>'
-      });
+      } : {});
     });
   };
 
@@ -455,6 +478,7 @@
   }
 
   App.actions['rx.print'] = function (el) {
+    if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     var id = el && el.getAttribute ? el.getAttribute('data-id') : '';
     if (id) {
       listPrescriptions({ limit: 100 }).then(function (rows) {
@@ -476,6 +500,7 @@
 
   /* ------------------------------ الحفظ ------------------------------ */
   App.actions['rx.save'] = function () {
+    if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     var d = draft();
     if (!d.patientId) return App.toast('اختار المريض الأول', 'bad');
     if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل', 'bad');
@@ -498,6 +523,7 @@
 
   /* روشتة من داخل الزيارة */
   App.actions['rx.fromVisit'] = function (el) {
+    if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     var apptId = el.getAttribute('data-appt') || '';
     var patientId = el.getAttribute('data-patient') || '';
     try { App.closeSheet(); } catch (e) {}
