@@ -97,6 +97,9 @@
     });
   }
 
+  /* متاحة للوحة النهاردة عشان رقم «رسائل متابعة» */
+  App.followupLoad = load;
+
   /* ------------------------------ نص المتابعة ------------------------------ */
   var _buildMsg = E.buildMessage;
   E.buildMessage = function (kind, ctx) {
