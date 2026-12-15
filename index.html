@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#5b3a96">
+  <meta name="theme-color" content="#5B2AA8">
   <meta name="description" content="ستارز دنتال — حجز ومتابعة مواعيد العيادة (نسخة تجريبية)">
   <title>عيادة د. صلاح الجمال — مواعيد العيادة</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="d12.css?v=3">
   <link rel="stylesheet" href="d13.css?v=15">
   <link rel="stylesheet" href="d14.css?v=2">
+  <link rel="stylesheet" href="theme.css?v=1">
   <style>
     .logo-img { width: 32px; height: 32px; border-radius: 10px; display: block; }
   </style>
@@ -37,7 +38,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ستارز دنتال">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7490'/%3E%3Cpath d='M32 13l5.2 12.1 13.1 1.1-9.9 8.7 2.9 12.8L32 41.1l-11.3 6.6 2.9-12.8-9.9-8.7 13.1-1.1z' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235B2AA8'/%3E%3Cpath d='M32 13l5.2 12.1 13.1 1.1-9.9 8.7 2.9 12.8L32 41.1l-11.3 6.6 2.9-12.8-9.9-8.7 13.1-1.1z' fill='white'/%3E%3C/svg%3E">
   <script>
     /* منع ظهور شاشة التطبيق قبل التأكد من الجلسة */
     try {
@@ -49,6 +50,9 @@
 <body>
   <header class="topbar">
     <div class="brand"><img class="logo-img" src="mark-white.svg" alt="" width="32" height="32"><span>عيادة د. صلاح الجمال<span class="brand-sub">مواعيد العيادة</span></span></div>
+    <button class="topbar-gear" type="button" aria-label="الإعدادات" title="الإعدادات">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
     <span class="who">نسخة تجريبية</span>
   </header>
 
@@ -57,12 +61,11 @@
   </main>
 
   <nav class="tabbar" aria-label="التنقل">
-    <a href="#/today"><span class="ico">📅</span>النهاردة</a>
-    <a href="#/book"><span class="ico">➕</span>حجز</a>
-    <a href="#/patients"><span class="ico">👥</span>المرضى</a>
-    <a href="#/reminders"><span class="ico">🔔</span>التذكيرات</a>
-    <a href="#/money"><span class="ico">💰</span>المال</a>
-    <a href="#/settings"><span class="ico">⚙️</span>الإعدادات</a>
+    <a href="#/today"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3.4"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>النهاردة</a>
+    <a href="#/patients"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.8 20c.6-3.4 3.2-5.4 6.2-5.4s5.6 2 6.2 5.4"/><path d="M16.5 5.2a3.4 3.4 0 0 1 0 6.4M18 14.9c2 .7 3.2 2.5 3.4 5.1"/></svg></span>المرضى</a>
+    <a href="#/book" class="fab-tab"><span class="fab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg></span><span class="lb">حجز</span></a>
+    <a href="#/rx"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3.5h6a3 3 0 0 1 3 3V20a1 1 0 0 1-1.5.9L12 18l-4.5 2.9A1 1 0 0 1 6 20V6.5a3 3 0 0 1 3-3z"/><path d="M9.5 9h5M9.5 12.5h3"/></svg></span>الروشتات</a>
+    <a href="#/money"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3.2"/><circle cx="12" cy="12" r="2.6"/></svg></span>الفلوس</a>
   </nav>
 
   <div id="sheet" class="sheet hidden"></div>
@@ -182,6 +185,18 @@
   <script src="feat-money.js?v=13"></script>
   <script src="feat-reminders.js?v=5"></script>
   <script src="feat-chart.js?v=6"></script>
+  <script src="rx-library.js?v=1"></script>
+  <script src="feat-rx.js?v=1"></script>
+  <script>
+    /* الإعدادات من الأفاتار في الهيدر */
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      while (t && t !== document.body) {
+        if (t.classList && (t.classList.contains('who-user') || t.classList.contains('topbar-gear'))) { location.hash = '#/settings'; return; }
+        t = t.parentNode;
+      }
+    });
+  </script>
   <script src="auth.js?v=36"></script>
 
   <script>
