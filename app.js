@@ -196,6 +196,23 @@
   App.openSheet = openSheet;
   App.closeSheet = closeSheet;
   App.h = h;
+
+  /* رابط واتساب فقط: مفيش إرسال أو تسجيل في سجل الرسائل. */
+  App.patientWhatsApp = function (patient, appointment) {
+    var raw = E.toLatinDigits(patient.phone || '').replace(/[\u200e\u200f\u2066-\u2069\s().-]/g, '');
+    if (!/^(?:0|(?:\+|00)?20)1[0125]\d{8}$/.test(raw)) return '';
+    var num = '20' + raw.slice(-10);
+    var name = String(patient.name || '').trim();
+    var greeting = name ? 'أهلاً ' + name + '، ' : 'أهلاً، ';
+    var date = appointment && String(appointment.date || '');
+    var time = appointment && String(appointment.time || '');
+    var hasSlot = /^\d{4}-\d{2}-\d{2}$/.test(date) && /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time);
+    var message = hasSlot ? greeting + 'بنفكرك بموعدك في عيادة د. صلاح الجمال يوم ' +
+      E.formatDateAr(date) + ' الساعة ' + E.formatTimeAr(time) + '. لو محتاج تغيّره كلّمنا.' :
+      greeting + 'معاك عيادة د. صلاح الجمال. لو حابب تحجز موعد أو تستفسر عن حاجة، كلّمنا.';
+    return '<a class="mini mini-wa patient-wa" href="' + h(E.waLink(num, message)) +
+      '" rel="noopener" aria-label="افتح واتساب برسالة جاهزة">واتساب</a>';
+  };
   App.$ = $;
   App.$$ = $$;
 
@@ -474,7 +491,7 @@
           '<div class="appt-main">' +
             '<div class="appt-name">' + h(p.name) + '</div>' +
             '<div class="appt-meta">' + h(vt.name) + ' · ' + h(d.name) + ' · ' + a.price + ' ج</div>' +
-            (phone ? '<a class="appt-phone" href="tel:' + h(E.phoneKey(phone)) + '">' + h(phone) + '</a>' : '') +
+            (phone ? '<div class="patient-contact"><a class="appt-phone" href="tel:' + h(E.phoneKey(phone)) + '">' + h(phone) + '</a>' + App.patientWhatsApp(p, a) + '</div>' : '') +
             (p.medicalAlert ? '<div class="alert-flag">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
             (a.note ? '<div class="appt-note">' + h(a.note) + '</div>' : '') +
           '</div>' +
@@ -487,7 +504,6 @@
                 '<button class="mini mini-ok" data-action="status.set" data-id="' + a.id + '" data-status="done">خلص</button>' : '') +
               (canSt && (a.status === 'booked' || a.status === 'confirmed' || a.status === 'arrived') ?
                 '<button class="mini" data-action="noshow.open" data-id="' + a.id + '">مجاش</button>' : '') +
-              (canMsg ? '<button class="mini mini-wa" data-action="msg.open" data-id="' + a.id + '">واتساب</button>' : '') +
               (canMsg ? '<button class="mini mini-rem" type="button" data-action="reminder.open" data-id="' + a.id + '" aria-label="تذكير المريض قبل الموعد" title="تذكير المريض قبل الموعد"></button>' : '') +
               (a.status === 'done' ? '<button class="mini mini-fb" type="button" data-action="fb.open" data-id="' + a.id + '" aria-label="تقييم الزيارة" title="تقييم الزيارة"></button>' : '') +
               '<button class="mini" data-action="appt.open" data-id="' + a.id + '">تفاصيل</button>' +
