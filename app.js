@@ -878,6 +878,20 @@
     /* بنطلب من المتصفح إنه مايمسحش البيانات تلقائيًا */
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     App.store = global.EyadaStorage.create();
+    /* تليفون المريض بيتعرض بشكله المفهوم من غير أي كتابة على السيرفر */
+    (function wrapPhoneDisplay() {
+      var st = App.store;
+      if (!st || st.__phoneWrap) return;
+      function fmt(p) {
+        if (!p) return p;
+        if (E.phoneDisplay) p.phone = E.phoneDisplay(p.phoneKey || p.phone);
+        return p;
+      }
+      var lp = st.listPatients, gp = st.getPatient;
+      if (lp) st.listPatients = function () { return lp.apply(st, arguments).then(function (ps) { (ps || []).forEach(fmt); return ps; }); };
+      if (gp) st.getPatient = function () { return gp.apply(st, arguments).then(fmt); };
+      st.__phoneWrap = true;
+    })();
     bootChain()
       .catch(function (err) {
         if (err && err.status && !App._bootRetried) {
