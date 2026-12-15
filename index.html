@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#5B2AA8">
-  <meta name="description" content="ستارز دنتال — حجز ومتابعة مواعيد العيادة (نسخة تجريبية)">
+  <meta name="description" content="ستارز دنتال — حجز ومتابعة مواعيد العيادة">
   <title>عيادة د. صلاح الجمال — مواعيد العيادة</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,7 +53,6 @@
     <button class="topbar-gear" type="button" aria-label="الإعدادات" title="الإعدادات">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
-    <span class="who">نسخة تجريبية</span>
   </header>
 
   <main id="app">
@@ -93,19 +92,11 @@
         return r;
       };
 
-      function fixStoredPhones() {
-        var App = window.App;
-        if (!App || !App.store) return;
-        App.store.listPatients().then(function (ps) {
-          return Promise.all(ps.map(function (p) {
-            var r = E.normalizePhone(p.phoneKey || p.phone);
-            if (r.ok && r.display !== p.phone) { p.phone = r.display; return App.store.savePatient(p); }
-          }));
-        }).then(function () {
-          if (App.render) App.render();
-          if (App.afterRender) App.afterRender();
-        });
-      }
+      /* عرض التليفون بشكل مفهوم — عرض بس، مفيش أي كتابة على صف المريض */
+      E.phoneDisplay = function (v) {
+        var r = E.normalizePhone(v);
+        return r && r.ok && r.display ? r.display : (v || '');
+      };
       function applyBrand() {
         var App = window.App;
         if (!App || !App.store) return;
@@ -168,7 +159,6 @@
         setTimeout(ensureHours, 1200);
         setTimeout(applyBrand, 900);
         setTimeout(applyBrand, 2600);
-        setTimeout(fixStoredPhones, 1600);
       });
     })();
   </script>
