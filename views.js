@@ -109,7 +109,7 @@
         '<div class="quick-row">' +
           '<a class="btn btn-ghost" href="tel:' + h(E.phoneKey(p.phone)) + '">اتصال</a>' +
           (can('message') ? '<button class="btn btn-wa" data-action="msg.patient" data-id="' + p.id + '">واتساب</button>' : '') +
-          (can('clinicalNotes') || can('message') ? '<button class="btn btn-ghost" data-action="rx.fromVisit" data-patient="' + p.id + '">روشتة</button>' : '') +
+          (can('clinicalNotes') ? '<button class="btn btn-ghost" data-action="rx.fromVisit" data-patient="' + p.id + '">روشتة</button>' : '') +
           (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
           (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
           (can('deletePatient') ? '<button class="btn btn-ghost btn-danger-text" data-action="patient.delete" data-id="' + p.id + '">حذف</button>' : '') +
@@ -124,7 +124,7 @@
         (upcoming.length ? upcoming.map(function (a) { return apptLine(a, true); }).join('') :
           '<p class="hint">مفيش مواعيد جاية.</p>') +
         '<div class="sec-head"><h2>الروشتات</h2>' +
-          (can('clinicalNotes') || can('message') ? '<button class="link" data-action="rx.fromVisit" data-patient="' + p.id + '">+ روشتة</button>' : '') +
+          (can('clinicalNotes') ? '<button class="link" data-action="rx.fromVisit" data-patient="' + p.id + '">+ روشتة</button>' : '') +
         '</div><div id="pt-rx"><p class="hint">بيتحمّل…</p></div>' +
         '<h2 class="sec">الفلوس</h2><div id="pt-money"></div>' +
         '<h2 class="sec">الملف الزمني</h2>' +
