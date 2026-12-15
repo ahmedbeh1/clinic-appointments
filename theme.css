@@ -489,3 +489,6 @@ input:focus, select:focus, textarea:focus {
 @media (max-width: 400px) {
   .topbar .who-user { display: none; }
 }
+
+/* تاب الروشتات بيتشال من الاستقبال → التابات بتتقسم على ٤ */
+.tabbar.no-rx { grid-template-columns: repeat(4, 1fr); }
