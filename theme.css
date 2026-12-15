@@ -492,3 +492,7 @@ input:focus, select:focus, textarea:focus {
 
 /* تاب الروشتات بيتشال من الاستقبال → التابات بتتقسم على ٤ */
 .tabbar.no-rx { grid-template-columns: repeat(4, 1fr); }
+
+/* رابط واتساب جنب رقم المريض في ملفه وكارت الموعد. */
+.patient-contact { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 4px; }
+.patient-contact .patient-wa { min-height: 44px; }
