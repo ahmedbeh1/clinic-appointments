@@ -52,6 +52,9 @@
       return o ? o.val : null;
     } catch (e) { return null; }
   }
+  function invalidate(prefix) {
+    Object.keys(MEM_CACHE).forEach(function (k) { if (k.indexOf(prefix) === 0) delete MEM_CACHE[k]; });
+  }
   function clearCache() {
     MEM_CACHE = {};
     try {
@@ -127,6 +130,7 @@
       return SUPA._refreshing;
     },
 
+    invalidate: invalidate,
     ensureToken: function () {
       var t = get(TOKEN_KEY);
       if (!t) return Promise.reject(httpErr('no_session', 401));
@@ -357,7 +361,7 @@
       price: Number(r.price) || 0, status: r.status || 'booked', note: r.note || '',
       paid: !!r.paid, walkin: !!r.walkin, rating: r.rating || 0, ratingNote: r.rating_note || '',
       ratingAt: r.rating_at || '', needsAttention: !!r.needs_attention,
-      statusLog: r.status_log || [], createdBy: r.created_by || '', createdAt: r.created_at || '' };
+      statusLog: r.status_log || [], createdBy: r.created_by || '', createdAt: r.created_at || '', updatedAt: r.updated_at || '' };
   }
   function unmapAppt(a) {
     return { id: a.id, patient_id: a.patientId || '', doctor_id: a.doctorId || '', date: a.date || null,
@@ -467,13 +471,25 @@
       method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
     }).then(function (rows) { return rows && rows[0] ? mapAppt(rows[0]) : a; });
   };
+  /* تغيير حالة الموعد بـPATCH مشروط: لو حد تاني عدّل الموعد بعد ما قريناه، بنرفض بدل ما نمسح شغله */
   SupaStore.prototype.setAppointmentStatus = function (id, status, reason) {
     var self = this;
     return self.getAppointment(id).then(function (a) {
       if (!a) return null;
-      a.status = status;
-      a.statusLog = (a.statusLog || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
-      return self.saveAppointment(a);
+      var log = (a.statusLog || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
+      var q = 'appointments?id=eq.' + encodeURIComponent(id) +
+        (a.updatedAt ? '&updated_at=eq.' + encodeURIComponent(a.updatedAt) : '');
+      return SUPA.rest(q, {
+        method: 'PATCH',
+        prefer: 'return=representation',
+        body: { status: status, status_log: log, updated_at: new Date().toISOString() }
+      }).then(function (rows) {
+        if (!rows || !rows.length) {
+          throw new Error('الموعد اتغيّر من جهاز تاني — افتحه تاني وجرّب');
+        }
+        if (SUPA.invalidate) SUPA.invalidate('appointments');
+        return mapAppt(rows[0]);
+      });
     });
   };
   SupaStore.prototype.deleteAppointment = function (id) {

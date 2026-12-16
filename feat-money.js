@@ -298,10 +298,11 @@
 
   App.actions['money.pay'] = function (el) {
     if (el && el.disabled) return;
+    if (el) el.disabled = true;   /* قفل فوري قبل أي شغل أسنكروني */
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
     var amount = num((document.getElementById('pay-amount') || {}).value);
     var payMethod = ((document.getElementById('pay-method') || {}).value) || 'cash';
-    if (!(amount > 0)) { App.toast('اكتب مبلغ الدفعة', 'bad'); return; }
+    if (!(amount > 0)) { if (el) el.disabled = false; App.toast('اكتب مبلغ الدفعة', 'bad'); return; }
     listInvoices({ appointmentId: apptId }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) return;

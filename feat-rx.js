@@ -45,19 +45,17 @@
   }
   /* اسم الطبيب اللي بيوقع: من الجلسة الحالية (صف الطاقم) أولاً، وبعدين الاسم المضبوط في الإعدادات، ومفيش أي اسم محفوظ من جلسة قديمة */
   function doctorName() {
+    /* الاسم من صف الطاقم بس — مفيش اسم عيادة عام يتوقع به عن دكتور تاني */
     try {
       var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
       if (s && s.doctorName && String(s.doctorName).trim()) return String(s.doctorName).trim();
     } catch (e) {}
-    var set = App.state.settings || {};
-    if (set.doctorName) return set.doctorName;
-    if (set.clinicDoctor) return set.clinicDoctor;
     return '';
   }
   function requireDoctor() {
     var nm = doctorName();
     if (!nm) {
-      App.toast('اسم الطبيب مش متسجل في حسابك — مش هينفع أطبع روشتة بدون توقيع معروف. ادخل تاني أو خلي المدير يضبط اسم الطبيب في الإعدادات', 'bad');
+      App.toast('اسم الطبيب مش متسجل في صف الطاقم بتاعك — مش هينفع أطبع روشتة بدون اسم الطبيب اللي كاتبها. المدير لازم يكتب اسم الطبيب في بيانات الطاقم', 'bad');
       return '';
     }
     return nm;
@@ -324,7 +322,9 @@
   /* ------------------------------ شاشة كتابة الروشتة ------------------------------ */
   function writeView(s, patientId, apptId) {
     var d = draft();
-    if (patientId && d.patientId !== patientId) resetDraft(patientId, apptId);
+    if (patientId && (d.patientId !== patientId || (apptId && d.appointmentId && d.appointmentId !== apptId))) {
+      resetDraft(patientId, apptId);
+    }
     if (apptId && !d.appointmentId) d.appointmentId = apptId;
     return '' +
       '<div class="page-head"><div class="page-title"><h1>روشتة جديدة</h1>' +
@@ -580,15 +580,18 @@
   App.actions['rx.print'] = function (el) {
     if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     if (!requireDoctor()) return;
-    var overNow = overMaxItems((el && el.getAttribute && el.getAttribute('data-id')) ? [] : draft().items);
-    if (overNow.length) {
-      return App.toast('مش هينفع أطبع كده — الجرعة أكتر من الحد: ' + overNow.join(' ، '), 'bad');
+    var savedId = (el && el.getAttribute) ? el.getAttribute('data-id') : '';
+    if (!savedId) {
+      var overNow = overMaxItems(draft().items);
+      if (overNow.length) return App.toast('مش هينفع أطبع كده — ' + overNow.join(' ، '), 'bad');
     }
     var id = el && el.getAttribute ? el.getAttribute('data-id') : '';
     if (id) {
       listPrescriptions({ limit: 100 }).then(function (rows) {
         var r = (rows || []).filter(function (x) { return x.id === id; })[0];
         if (!r) return App.toast('مش لاقي الروشتة', 'bad');
+        var overSaved = overMaxItems(r.items || []);
+        if (overSaved.length) return App.toast('مش هينفع أطبع الروشتة دي — ' + overSaved.join(' ، '), 'bad');
         var rxSaved = {
           patientId: r.patient_id, patientName: (patientById(r.patient_id) || {}).name,
           doctorName: r.doctor_name, diagnosis: r.diagnosis, notes: r.notes,
@@ -631,7 +634,11 @@
       var lib = LIB.filter(function (m) { return m.id === it.id; })[0];
       if (!lib || !lib.maxDay) return;
       var perDay = dosesPerDay(it.dose);
-      if (perDay && perDay > lib.maxDay) {
+      if (perDay === null) {
+        out.push((it.ar || '') + ': الجرعة مش واضحة للمراجعة — اكتبها بشكل مفهوم (مثلاً: قرص كل 8 ساعات) والحد الأقصى ' + lib.maxDay);
+        return;
+      }
+      if (perDay > lib.maxDay) {
         out.push((it.ar || '') + ': ' + perDay + ' ' + (lib.unit || 'جرعة') + ' في اليوم، والحد الأقصى ' + lib.maxDay);
       }
     });
@@ -690,6 +697,8 @@
     var d = draft();
     if (!d.patientId) return App.toast('اختار المريض الأول', 'bad');
     if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل', 'bad');
+    var over = overMaxItems(d.items);
+    if (over.length) return App.toast('مش هينفع تحفط كده — ' + over.join(' ، '), 'bad');
     var gaps = d.items.filter(function (it) { return !txt(it.dose) || !txt(it.duration); })
       .map(function (it) { return (it.ar || '') + (!txt(it.dose) ? ' (ناقصة الجرعة)' : '') + (!txt(it.duration) ? ' (ناقصة المدة)' : ''); });
     if (gaps.length && !App.pending.rxSaveAnyway) {
