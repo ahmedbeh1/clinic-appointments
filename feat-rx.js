@@ -135,15 +135,19 @@
   /* ------------------------------ قراءة/كتابة ------------------------------ */
   function listPrescriptions(q) {
     q = q || {};
-    if (TABLE_MISSING) return Promise.resolve([]);
     var qs = ['select=*'];
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
     qs.push('order=created_at.desc');
     qs.push('limit=' + (q.limit || 40));
-    return rest('prescriptions?' + qs.join('&')).then(function (rows) { return rows || []; })
+    return rest('prescriptions?' + qs.join('&')).then(function (rows) {
+      TABLE_MISSING = false;                     /* الجدول رد — امسح أي علامة قديمة */
+      return rows || [];
+    })
       .catch(function (e) {
-        if (e && (e.status === 404 || e.status === 400 || /42P01|PGRST20/.test(String(e.message || '')))) TABLE_MISSING = true;
+        /* علامة «الجدول مش موجود» بس لما السيرفر يقول كده فعلاً — مش على أي ٤٠٠ */
+        var m = String((e && e.message) || '');
+        if (e && (e.status === 404 || /42P01|PGRST205|PGRST204/.test(m))) TABLE_MISSING = true;
         return [];
       });
   }
@@ -712,7 +716,6 @@
       return App.toast('مش هينفع تحفط كده: ' + gaps.join('، ') + ' — اكمل الجرعة والمدة، ولو مش عاوز اضغط حفظ تاني مرة للتأكيد', 'bad');
     }
     App.pending.rxSaveAnyway = false;
-    if (TABLE_MISSING) return App.toast('الحفظ مش متفعّل لسه على السيرفر — الروشتة جاهزة للطباعة', 'bad');
     var dx = $('#rx-dx'), nt = $('#rx-notes');
     if (dx) d.diagnosis = dx.value;
     if (nt) d.notes = nt.value;
@@ -727,8 +730,14 @@
     }).catch(function (e) {
       if (saveBtn) saveBtn.disabled = false;
       var msg = String((e && e.message) || '');
-      if (/42P01|PGRST20/.test(msg)) { TABLE_MISSING = true; App.toast('جدول الروشتات مش متفعّل على السيرفر لسه', 'bad'); }
-      else App.toast('مش عارف أحفظ الروشتة دلوقتي', 'bad');
+      TABLE_MISSING = false;
+      if (/42P01|PGRST205|PGRST204/.test(msg)) {
+        App.toast('جدول الروشتات مش متفعّل على السيرفر لسه', 'bad');
+      } else if (!e || !e.status) {
+        App.toast('النت قطع — الروشتة لسه في الشاشة، اضغط حفظ تاني لما النت يرجع', 'bad');
+      } else {
+        App.toast('الروشتة متحفظتش: ' + msg.slice(0, 90), 'bad');
+      }
     });
   };
 
