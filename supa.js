@@ -417,6 +417,8 @@
     if (q.date) qs.push('date=eq.' + q.date);
     if (q.doctorId) qs.push('doctor_id=eq.' + encodeURIComponent(q.doctorId));
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.from) qs.push('date=gte.' + encodeURIComponent(q.from));
+    if (q.to) qs.push('date=lt.' + encodeURIComponent(q.to));
     if (q.status) qs.push('status=eq.' + encodeURIComponent(q.status));
     if (q.statuses && q.statuses.length) qs.push('status=in.(' + q.statuses.join(',') + ')');
     qs.push('order=date.asc,time.asc');

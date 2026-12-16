@@ -18,7 +18,7 @@ function saveErr(e){
  return refresh().then(function(){App.render();}).catch(function(){});
 }
 function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VISIT_TYPES;}
-function hoursOf(d){return(d&&d.hours)||App.state.settings.hours||E.defaultHours();}
+function hoursOf(d){var h=(d&&d.hours);if(h&&typeof h==='object'&&Object.keys(h).length)return h;var c=App.state.settings.hours;if(c&&typeof c==='object'&&Object.keys(c).length)return c;return E.defaultHours();}
 function docById(id){return App.state.doctors.filter(function(x){return x.id===id;})[0];}
 function hasRealName(s){
  return !!(s && s.settingsOk && String(((s.settings||{}).clinicName)||'').trim());

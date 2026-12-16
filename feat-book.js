@@ -21,8 +21,9 @@ E.renderTpl=function(kind,c){
 };
 E.defaultHours=function(){var h={};for(var d=0;d<7;d++)h[d]={on:d!==5,from:'16:00',to:'22:00',breakFrom:'',breakTo:''};return h;};
 function wd(dateStr){var p=E.cairoParts(new Date(E.cairoToInstant(dateStr,'12:00')));return p.weekday;}
+function hoursUsable(h){try{return (h&&typeof h==='object'&&Object.keys(h).length)?h:null;}catch(e){return null;}}
 E.hoursFor=function(doc,date,s){
- var hrs=(doc&&doc.hours)||(s&&s.hours)||E.defaultHours(),day=hrs[wd(date)]||{on:false};
+ var hrs=hoursUsable(doc&&doc.hours)||hoursUsable(s&&s.hours)||E.defaultHours(),day=hrs[wd(date)]||{on:false};
  if(day.on===false)return[];
  var f=day.from||'16:00',t=day.to||'22:00';
  if(!day.breakFrom||!day.breakTo||day.breakFrom>=day.breakTo)return[{start:f,end:t}];

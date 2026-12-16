@@ -522,7 +522,6 @@
       '.notes{margin-top:8px;page-break-inside:avoid;background:#FBFAFE;border:1px dashed #C9D8EE;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
       '.sign{margin-top:14px;page-break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;font-size:10pt;color:#3B3453}' +
       '.sign .line{width:150px;border-top:1px solid #C9C3D8;padding-top:5px;text-align:center}' +
-      '.rx-alert-print{margin-top:8px;border:1px solid #B91C1C;border-radius:6px;padding:5px 8px;font-size:9pt;color:#B91C1C;background:#FEF2F2}' +
       '.foot{margin-top:8px;page-break-inside:avoid;font-size:8.5pt;color:#9A95A8;text-align:center}' +
       '.qr{display:flex;align-items:center;gap:10px;margin-top:8px;border-top:1px solid #C9D8EE;padding-top:8px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}' +
       '.qr svg{width:64px;height:64px;display:block}' +
@@ -548,7 +547,6 @@
       (rx.diagnosis ? '<div class="notes" style="margin:0 0 8px"><b>التشخيص:</b> ' + h(rx.diagnosis) + '</div>' : '') +
       '<table><thead><tr><th></th><th>الدواء</th><th>الجرعة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       (rx.notes ? '<div class="notes"><b>ملاحظات:</b> ' + h(rx.notes) + '</div>' : '') +
-      (rxWarnings(items, p).length ? '<div class="rx-alert-print">⚠ ' + rxWarnings(items, p).map(h).join(' · ') + '</div>' : '') +
       '<div class="sign"><div class="line">' + h(rx.doctorName || doctorName()) + '</div>' +
         '<div class="date">' + h(E.formatDateAr(dateKey, { withYear: true })) + '</div></div>' +
       '<div class="qr">' + SITE_QR + '<div><b>احجز ميعادك أونلاين</b><small>امسح الكود بكاميرا الموبايل</small></div></div>' +
