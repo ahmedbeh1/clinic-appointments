@@ -310,8 +310,19 @@
         body: [{ id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: payMethod, taken_by: who(), taken_by_name: staffLabel() }],
         prefer: 'resolution=ignore-duplicates,return=minimal'
       }).then(function () {
-        App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج');
-        return App.store.getAppointment(apptId);
+        /* بنقرأ من السيرفر بعد الحفظ: الدفعة موجودة فعلاً؟ والباقي كام؟ */
+        return Promise.all([listPayments({ invoiceId: inv.id }), listInvoices({ appointmentId: apptId })]).then(function (r) {
+          var pays = r[0] || [], fresh = (r[1] || [])[0] || null;
+          var recorded = pays.filter(function (x) { return x.id === payId; })[0];
+          var left = fresh ? Math.max(0, Number(fresh.total) - Number(fresh.paid)) : null;
+          if (recorded) {
+            el.removeAttribute('data-pay-id');
+            App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج' + (left === null ? '' : ' · الباقي ' + money(left) + ' ج'));
+          } else {
+            App.toast('الدفعة دي متسجلة بالفعل — الباقي ' + (left === null ? 'متغير' : money(left) + ' ج'), 'bad');
+          }
+          return App.store.getAppointment(apptId);
+        });
       }).then(function (a) {
         if (a) global.paintInvoice(a);
         decorateCards();
