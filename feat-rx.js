@@ -44,12 +44,75 @@
     return null;
   }
   function doctorName() {
+    var set = App.state.settings || {};
+    if (set.doctorName) return set.doctorName;
+    if (set.clinicDoctor) return set.clinicDoctor;
     try {
       var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
       if (s && s.name && String(s.name).indexOf('@') < 0) return s.name;
     } catch (e) {}
-    var set = App.state.settings || {};
-    return set.doctorName || set.clinicDoctor || 'د. صلاح الجمال';
+    return '';
+  }
+
+  /* المادة الفعالة: من العنصر نفسه، أو من المكتبة لو الروشتة قديمة */
+  function ingOf(it) {
+    if (!it) return '';
+    if (it.ing) return it.ing;
+    var hit = LIB.filter(function (m) { return m.id === it.id; })[0];
+    return (hit && hit.ing) || '';
+  }
+
+  /* تنبيهات: حساسية مسجلة، أو مادتين بنفس المادة الفعالة */
+  /* أسماء الحساسية المعروفة لكل مادة: المريض بيكتب العائلة (بنسلين) مش الاسم التجاري */
+  var ALLERGY_ALIAS = {
+    'أموكسيسيلين': 'بنسلين,penicillin,amoxicillin,أموكسيسيلين,اوجمنتين,augmentin,curam',
+    'كلافولانيك': 'بنسلين,penicillin',
+    'سيفيوروكسيم': 'سيفالوسبورين,cephalosporin,سيفيوروكسيم,zinat,زينات',
+    'أزيثرومايسين': 'macrolide,ماكروليد,أزيثرومايسين,azithromycin,زيثروماكس',
+    'كلاريثروميسين': 'macrolide,ماكروليد,كلاريثروميسين,klacid',
+    'ميترونيدازول': 'ميترونيدازول,metronidazole,فلاجيل,flagyl,أمريزول',
+    'كليندامايسين': 'كليندامايسين,clindamycin,دالاسين',
+    'سيبروفلوكساسين': 'كينولون,quinolone,سيبروفلوكساسين,cipro',
+    'إيبوبروفين': 'nsaid,مضاد التهاب,إيبوبروفين,ibuprofen,بروفين,brufen',
+    'ديكلوفيناك': 'nsaid,مضاد التهاب,ديكلوفيناك,diclofenac,فولتارين,كتافلام',
+    'ميتاميزول': 'ميتاميزول,novalgin,نوفالجين,metamizole',
+    'باراسيتامول': 'باراسيتامول,paracetamol,بانادول,panadol,سيتال',
+    'ميكونازول': 'ميكونازول,miconazole,داكتارين',
+    'نيستاتين': 'نيستاتين,nystatin,ميكوستاتين',
+    'فلوكونازول': 'فلوكونازول,fluconazole,ديفلوكان',
+    'بوفيدون أيودين': 'يود,iodine,بيتادين,betadine',
+    'كلورهيكسيدين': 'كلورهيكسيدين,chlorhexidine,هيكسيدين',
+    'بريدنيزولون': 'كورتيزون,steroid,corticosteroid,بريدنيزولون',
+    'ليدوكاين': 'ليدوكاين,lidocaine,مخدر'
+  };
+
+  function rxWarnings(items, p) {
+    var out = [];
+    var alert = String((p && p.medicalAlert) || '').toLowerCase();
+    var seen = {};
+    (items || []).forEach(function (it) {
+      var ing = ingOf(it);
+      if (alert && ing) {
+        var flagged = false;
+        ing.split(/[+\/,]|،/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (part) {
+          if (flagged) return;
+          if (part.length < 3) return;
+          var names = [part].concat((ALLERGY_ALIAS[part] || '').split(',')).filter(Boolean);
+          var hitName = names.filter(function (nm) { return nm && alert.indexOf(nm.toLowerCase()) >= 0; })[0];
+          if (hitName) {
+            flagged = true;
+            out.push('حساسية: ' + (it.ar || '') + ' فيه ' + part + ' — والمريض عنده «' + (p.medicalAlert || '') + '»');
+          }
+        });
+      }
+      var key = ing || ('x:' + (it.ar || ''));
+      if (seen[key] && seen[key] !== it.ar) {
+        out.push('تكرار: ' + (it.ar || '') + ' و' + seen[key] + ' فيهم نفس المادة (' + (ing || it.ar) + ')');
+      } else if (!seen[key]) {
+        seen[key] = it.ar || '';
+      }
+    });
+    return out.filter(function (v, i, a) { return a.indexOf(v) === i; });
   }
   var LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="216" fill="#0B2A5B"/>' +
     '<g transform="translate(-113.985,103.952) scale(1.44808)" fill="#fff"><path d="M256,16 C264,12 282,4 300,8 C322,14 338,36 340,62 C342,80 334,94 326,106 C322,116 322,126 326,136 C332,158 328,184 314,196 C304,204 294,196 290,182 C286,166 280,150 272,142 C264,136 258,139 256,141 C256,141 254,139 248,136 C240,142 232,150 226,166 C222,182 218,196 208,204 C198,196 184,184 180,158 C186,136 190,126 190,116 C186,106 178,94 170,80 C172,62 174,36 190,14 C212,8 230,4 248,12 Z"/></g></svg>';
@@ -310,6 +373,7 @@
         '<button class="mini" data-action="rx.changePatient">تغيير</button>' +
       '</div>' +
       (p.medicalAlert ? '<div class="alert-box">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
+      (rxWarnings(d.items, p).length ? '<div class="alert-box rx-alert">⚠ ' + rxWarnings(d.items, p).map(h).join('<br>⚠ ') + '</div>' : '') +
 
       '<h2 class="sec">الأدوية في الروشتة</h2>' +
       '<div id="rx-items">' + (d.items.length ? d.items.map(function (it, idx) {
@@ -389,6 +453,7 @@
     draft().items.push({
       id: m.id, ar: m.ar, en: m.en, form: m.form,
       dose: m.dose,
+      ing: m.ing || '',
       duration: m.duration || '',
       note: [m.maxdose ? 'أقصى جرعة: ' + m.maxdose : '', m.note || ''].filter(Boolean).join(' · '),
       sensitive: !!m.sensitive
@@ -420,8 +485,8 @@
   function txt(v) {
     v = (v === null || v === undefined) ? '' : String(v).trim();
     if (!v) return '';
-    if (/^[0٠]+$/.test(v)) return '';
-    if (/^[0٠]+\s*(أيام|يوم|يومًا)?$/.test(v)) return '';
+    /* أي قيمة بتبدأ بصفر ومفيش رقم تاني معناها فاضية: 0 أو 0 أيام أو 0 ايام أو 0 يوم */
+    if (/^[0٠]+(\s*[^0-9٠-٩]{0,10})?$/.test(v)) return '';
     return v;
   }
   function printDoc(rx) {
@@ -457,6 +522,7 @@
       '.notes{margin-top:8px;page-break-inside:avoid;background:#FBFAFE;border:1px dashed #C9D8EE;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
       '.sign{margin-top:14px;page-break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;font-size:10pt;color:#3B3453}' +
       '.sign .line{width:150px;border-top:1px solid #C9C3D8;padding-top:5px;text-align:center}' +
+      '.rx-alert-print{margin-top:8px;border:1px solid #B91C1C;border-radius:6px;padding:5px 8px;font-size:9pt;color:#B91C1C;background:#FEF2F2}' +
       '.foot{margin-top:8px;page-break-inside:avoid;font-size:8.5pt;color:#9A95A8;text-align:center}' +
       '.qr{display:flex;align-items:center;gap:10px;margin-top:8px;border-top:1px solid #C9D8EE;padding-top:8px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}' +
       '.qr svg{width:64px;height:64px;display:block}' +
@@ -482,6 +548,7 @@
       (rx.diagnosis ? '<div class="notes" style="margin:0 0 8px"><b>التشخيص:</b> ' + h(rx.diagnosis) + '</div>' : '') +
       '<table><thead><tr><th></th><th>الدواء</th><th>الجرعة</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       (rx.notes ? '<div class="notes"><b>ملاحظات:</b> ' + h(rx.notes) + '</div>' : '') +
+      (rxWarnings(items, p).length ? '<div class="rx-alert-print">⚠ ' + rxWarnings(items, p).map(h).join(' · ') + '</div>' : '') +
       '<div class="sign"><div class="line">' + h(rx.doctorName || doctorName()) + '</div>' +
         '<div class="date">' + h(E.formatDateAr(dateKey, { withYear: true })) + '</div></div>' +
       '<div class="qr">' + SITE_QR + '<div><b>احجز ميعادك أونلاين</b><small>امسح الكود بكاميرا الموبايل</small></div></div>' +

@@ -16,6 +16,7 @@
 .pay-add { display: flex; gap: 8px; margin-top: 8px; }
 .pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }
 .pay-add .btn { white-space: nowrap; }
+.pay-add select { flex: 0 0 34%; min-width: 92px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; font: inherit; background: var(--card); color: inherit; }
 .pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
 .pay-row:last-child { border-bottom: 0; }
 .pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }

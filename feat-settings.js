@@ -49,6 +49,7 @@ App.views.settings=function(s){
  return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1><p class="sub">'+((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر':'كل حاجة محفوظة على الجهاز ده')+'</p></div></div>'+
  '<section class="card"><h2 class="sec">بيانات العيادة</h2>'+
   '<label class="field"><span>اسم العيادة (بيظهر في الرسايل)</span><input id="set-clinic" type="text" value="'+h(s.settings.clinicName||'')+'"'+ro+'></label>'+
+  '<label class="field"><span>اسم الطبيب (بيظهر في توقيع الروشتة)</span><input id="set-doctor" type="text" value="'+h(s.settings.doctorName||'')+'"'+ro+'></label>'+
   '<label class="field"><span>رقم واتساب العيادة</span><input id="set-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(s.settings.clinicPhone||'')+'"'+ro+'></label>'+
   '<label class="field"><span>العنوان</span><input id="set-address" type="text" placeholder="الشارع، المنطقة" value="'+h(s.settings.clinicAddress||'')+'"'+ro+'></label>'+
   '<div class="field-row"><label class="field"><span>بداية العمل</span><input id="set-start" type="time" value="'+h(s.settings.workStart||'16:00')+'"'+ro+'></label>'+
@@ -125,6 +126,7 @@ App.actions['settings.save2']=function(){
  var ph=(document.getElementById('set-phone')||{}).value||'',n=E.normalizePhone(ph);
  saveSettingsGuarded({clinicName:nm,
   clinicPhone:n.ok?n.display:ph,clinicAddress:(document.getElementById('set-address')||{}).value||'',
+  doctorName:((document.getElementById('set-doctor')||{}).value||'').trim(),
   workStart:(document.getElementById('set-start')||{}).value||'16:00',
   workEnd:(document.getElementById('set-end')||{}).value||'22:00',
   slotStep:Number((document.getElementById('set-step')||{}).value)||30})
