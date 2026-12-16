@@ -575,19 +575,67 @@
       listPrescriptions({ limit: 100 }).then(function (rows) {
         var r = (rows || []).filter(function (x) { return x.id === id; })[0];
         if (!r) return App.toast('مش لاقي الروشتة', 'bad');
-        printDoc({
+        var rxSaved = {
           patientId: r.patient_id, patientName: (patientById(r.patient_id) || {}).name,
           doctorName: r.doctor_name, diagnosis: r.diagnosis, notes: r.notes,
           items: r.items || [], createdAt: r.created_at
-        });
+        };
+        if (!makeA5(rxSaved)) printDoc(rxSaved);
       });
       return;
     }
     var d = draft();
     if (!d.patientId) return App.toast('اختار المريض الأول');
     if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل');
-    printDoc({ patientId: d.patientId, doctorName: doctorName(), diagnosis: d.diagnosis, notes: d.notes, items: d.items, createdAt: new Date().toISOString() });
+    var rxNow = { patientId: d.patientId, doctorName: doctorName(), diagnosis: d.diagnosis, notes: d.notes, items: d.items, createdAt: new Date().toISOString() };
+    if (!makeA5(rxNow)) printDoc(rxNow);
   };
+
+  /* روشتة A5 PDF من التطبيق نفسه — ترقيم الصفحات هنا مش في متصفح الطباعة */
+  function makeA5(rx) {
+    if (!global.RxPdf || !global.RxPdf.build) return false;
+    var p = patientById(rx.patientId) || { name: rx.patientName || '', phone: '' };
+    var set = App.state.settings || {};
+    var dateKey = String(rx.createdAt || new Date().toISOString()).slice(0, 10);
+    App.toast('بنجهز الروشتة PDF…');
+    global.RxPdf.build({
+      clinic: clinicName(),
+      phone: set.clinicPhone || '',
+      doctor: rx.doctorName || doctorName(),
+      patient: p.name || '',
+      patientPhone: p.phone || '',
+      date: E.formatDateAr(dateKey, { withYear: true }),
+      items: (rx.items || []).map(function (it) {
+        return { ar: it.ar, en: it.en, form: it.form, dose: txt(it.dose), duration: txt(it.duration) };
+      })
+    }).then(function (res) {
+      var url = URL.createObjectURL(res.blob);
+      var name = 'روشتة-' + String(p.name || '').trim().replace(/\s+/g, '-') + '.pdf';
+      var file = null;
+      try { file = new global.File([res.blob], name, { type: 'application/pdf' }); } catch (e) {}
+      if (file && global.navigator && global.navigator.canShare && global.navigator.canShare({ files: [file] })) {
+        global.navigator.share({ files: [file], title: name }).catch(function () { openPdf(url, name); });
+      } else {
+        openPdf(url, name);
+      }
+      App.toast('الروشتة جاهزة · A5 · ' + res.pages + ' صفحة');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+    }).catch(function () {
+      App.toast('مش عارف أعمل PDF — هنطبع بطريقة المتصفح', 'bad');
+      printDoc(rx);
+    });
+    return true;
+  }
+
+  function openPdf(url, name) {
+    try {
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return;
+    } catch (e) {}
+    try { global.open(url, '_blank'); } catch (e2) {}
+  }
 
   /* ------------------------------ الحفظ ------------------------------ */
   App.actions['rx.save'] = function () {
@@ -595,6 +643,13 @@
     var d = draft();
     if (!d.patientId) return App.toast('اختار المريض الأول', 'bad');
     if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل', 'bad');
+    var gaps = d.items.filter(function (it) { return !txt(it.dose) || !txt(it.duration); })
+      .map(function (it) { return (it.ar || '') + (!txt(it.dose) ? ' (ناقصة الجرعة)' : '') + (!txt(it.duration) ? ' (ناقصة المدة)' : ''); });
+    if (gaps.length && !App.pending.rxSaveAnyway) {
+      App.pending.rxSaveAnyway = true;
+      return App.toast('مش هينفع تحفط كده: ' + gaps.join('، ') + ' — اكمل الجرعة والمدة، ولو مش عاوز اضغط حفظ تاني مرة للتأكيد', 'bad');
+    }
+    App.pending.rxSaveAnyway = false;
     if (TABLE_MISSING) return App.toast('الحفظ مش متفعّل لسه على السيرفر — الروشتة جاهزة للطباعة', 'bad');
     var dx = $('#rx-dx'), nt = $('#rx-notes');
     if (dx) d.diagnosis = dx.value;
