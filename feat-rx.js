@@ -51,7 +51,7 @@
     var set = App.state.settings || {};
     return set.doctorName || set.clinicDoctor || 'د. صلاح الجمال';
   }
-  var LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="216" fill="#5B2AA8"/>' +
+  var LOGO_SVG = '<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><circle cx="256" cy="256" r="216" fill="#0B2A5B"/>' +
     '<g transform="translate(-113.985,103.952) scale(1.44808)" fill="#fff"><path d="M256,16 C264,12 282,4 300,8 C322,14 338,36 340,62 C342,80 334,94 326,106 C322,116 322,126 326,136 C332,158 328,184 314,196 C304,204 294,196 290,182 C286,166 280,150 272,142 C264,136 258,139 256,141 C256,141 254,139 248,136 C240,142 232,150 226,166 C222,182 218,196 208,204 C198,196 184,184 180,158 C186,136 190,126 190,116 C186,106 178,94 170,80 C172,62 174,36 190,14 C212,8 230,4 248,12 Z"/></g></svg>';
 
   function clinicName() {
@@ -430,21 +430,21 @@
       '<style>' +
       '@page{size:A5;margin:12mm}' +
       '*{box-sizing:border-box}' +'html,body{direction:rtl;max-width:100%}body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color:#1b1530;margin:0;font-size:12.5pt;text-align:right}' +
-      '.head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2.5px solid #5B2AA8;padding-bottom:10px}' +
+      '.head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2.5px solid #0B2A5B;padding-bottom:10px}' +
       '.brand{display:flex;align-items:center;gap:10px}' +
       '.logo{width:46px;height:46px;display:block}' +
-      '.clinic{font-size:15pt;font-weight:700;color:#4A1E8F}' +
+      '.clinic{font-size:15pt;font-weight:700;color:#07182F}' +
       '.clinic small{display:block;font-size:9pt;color:#6E6A80;font-weight:400}' +
-      '.rx-mark{font-size:26pt;font-weight:700;color:#5B2AA8;letter-spacing:-1px}' +
+      '.rx-mark{font-size:26pt;font-weight:700;color:#0B2A5B;letter-spacing:-1px}' +
       '.meta{display:block;margin:12px 0;font-size:10.5pt;color:#3B3453}' +'.meta div{margin:2px 0}' +
       '.meta b{color:#1b1530}' +
       'table{width:100%;border-collapse:collapse;margin-top:6px;direction:rtl;table-layout:fixed}' +'td.num,th:first-child{width:26px}' +'.sign .date{font-size:9.5pt;color:#3B3453;white-space:nowrap}' +
-      'th{background:#F1EAFC;color:#4A1E8F;font-size:9.5pt;padding:7px 8px;text-align:right;border-bottom:1px solid #DCD0F2}' +
+      'th{background:#E7EEF9;color:#07182F;font-size:9.5pt;padding:7px 8px;text-align:right;border-bottom:1px solid #C9D8EE}' +
       'td{padding:9px 8px;border-bottom:1px solid #ECE9F4;vertical-align:top;font-size:11pt;word-break:break-word}' +
       'td.num{width:22px;color:#9A95A8}' +
       '.m-ar{font-weight:700}.m-en{font-size:9pt;color:#6E6A80}.m-form{font-size:8.5pt;color:#9A95A8}' +
       'td.dose{font-size:10.5pt;width:44%}.dur{font-size:9pt;color:#6E6A80;margin-top:2px}' +
-      '.notes{margin-top:12px;background:#FBFAFE;border:1px dashed #DCD0F2;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
+      '.notes{margin-top:12px;background:#FBFAFE;border:1px dashed #C9D8EE;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
       '.sign{margin-top:22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;font-size:10pt;color:#3B3453}' +
       '.sign .line{width:150px;border-top:1px solid #C9C3D8;padding-top:5px;text-align:center}' +
       '.foot{margin-top:14px;font-size:8.5pt;color:#9A95A8;text-align:center}' +

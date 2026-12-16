@@ -1,3 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="د. صلاح الجمال"><title>د. صلاح الجمال - app icon</title>
-<!-- full-bleed deep purple, mark inside the middle 80% circle -->
-<rect width="1024" height="1024" fill="#2A0F47"/><g transform="translate(-32.472,-34.603) scale(2.13101)"><g transform="translate(-113.985,103.952) scale(1.44808)"><g fill="#FFFFFF"><path d="M256,16 C264,12 282,4 300,8 C322,14 338,36 340,62 C342,80 334,94 326,106 C322,116 322,126 326,136 C332,158 328,184 314,196 C304,204 294,196 290,182 C286,166 280,150 272,142 C264,136 258,139 256,141 C256,141 254,139 248,136 C240,142 232,150 226,166 C222,182 218,196 208,204 C198,196 184,184 180,158 C186,136 190,126 190,116 C186,106 178,94 170,80 C172,62 174,36 190,14 C212,8 230,4 248,12 Z"/></g></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="عيادة د. صلاح الجمال">
+<title>عيادة د. صلاح الجمال — app icon</title>
+<!-- full-bleed navy, mark inside the middle 80% circle -->
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17427D"/><stop offset="1" stop-color="#07182F"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<circle cx="512.0" cy="512.0" r="300" fill="#E9B44C"/><g transform="translate(512.0,512.0) scale(2.56) translate(-256,-104)"><path d="M256,16 C264,12 282,4 300,8 C322,14 338,36 340,62 C342,80 334,94 326,106 C322,116 322,126 326,136 C332,158 328,184 314,196 C304,204 294,196 290,182 C286,166 280,150 272,142 C264,136 258,139 256,141 C256,141 254,139 248,136 C240,142 232,150 226,166 C222,182 218,196 208,204 C198,196 184,184 180,158 C186,136 190,126 190,116 C186,106 178,94 170,80 C172,62 174,36 190,14 C212,8 230,4 248,12 Z" fill="#0B2A5B"/></g>
+</svg>

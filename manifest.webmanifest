@@ -13,8 +13,8 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#f4f6fa",
-  "theme_color": "#5b3a96",
+  "background_color": "#F2F6FC",
+  "theme_color": "#0B2A5B",
   "categories": [
     "medical",
     "productivity"

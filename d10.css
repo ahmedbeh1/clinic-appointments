@@ -3,8 +3,8 @@
    ========================================================================= */
 
 :root {
-  --primary: #5b3a96;
-  --primary-600: #6a48a8;
+  --primary: #0B2A5B;
+  --primary-600: #123C74;
   --primary-700: #472b78;
   --primary-soft: #efeaf8;
   --primary-ink: #4a2e7e;
@@ -48,7 +48,7 @@
 
 /* شاشة القفل */
 .lock {
-  background: radial-gradient(120% 80% at 50% 0%, #6a48a8 0%, #5b3a96 45%, #3a2166 100%);
+  background: radial-gradient(120% 80% at 50% 0%, #1B4C8C 0%, #0B2A5B 46%, #07182F 100%);
 }
 .lock-mark {
   background: linear-gradient(180deg, var(--primary-600), var(--primary-700));
