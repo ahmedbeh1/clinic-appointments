@@ -438,31 +438,42 @@
     var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
       '<title>روشتة ' + h(p.name || '') + '</title>' +
       '<style>' +
-      '@page{size:A5;margin:12mm}' +
-      '*{box-sizing:border-box}' +'html,body{direction:rtl;max-width:100%}body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color:#1b1530;margin:0;font-size:12.5pt;text-align:right}' +
+      '@page{size:A5;margin:10mm}' +
+      '*{box-sizing:border-box}' +'html,body{direction:rtl;max-width:100%}body{font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;color:#1b1530;margin:0;font-size:11pt;text-align:right}' +
       '.head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2.5px solid #0B2A5B;padding-bottom:10px}' +
       '.brand{display:flex;align-items:center;gap:10px}' +
       '.logo{width:46px;height:46px;display:block}' +
       '.clinic{font-size:15pt;font-weight:700;color:#07182F}' +
       '.clinic small{display:block;font-size:9pt;color:#6E6A80;font-weight:400}' +
       '.rx-mark{font-size:26pt;font-weight:700;color:#0B2A5B;letter-spacing:-1px}' +
-      '.meta{display:block;margin:12px 0;font-size:10.5pt;color:#3B3453}' +'.meta div{margin:2px 0}' +
+      '.meta{display:block;margin:8px 0;font-size:10.5pt;color:#3B3453}' +'.meta div{margin:2px 0}' +
       '.meta b{color:#1b1530}' +
-      'table{width:100%;border-collapse:collapse;margin-top:6px;direction:rtl;table-layout:fixed}' +'td.num,th:first-child{width:26px}' +'.sign .date{font-size:9.5pt;color:#3B3453;white-space:nowrap}' +
-      'th{background:#E7EEF9;color:#07182F;font-size:9.5pt;padding:7px 8px;text-align:right;border-bottom:1px solid #C9D8EE}' +
-      'td{padding:9px 8px;border-bottom:1px solid #ECE9F4;vertical-align:top;font-size:11pt;word-break:break-word}' +
+      'table{width:100%;border-collapse:collapse;margin-top:6px;direction:rtl;table-layout:fixed;page-break-after:avoid;break-after:avoid}' +'td.num,th:first-child{width:26px}' +'.sign .date{font-size:9.5pt;color:#3B3453;white-space:nowrap}' +
+      'th{background:#E7EEF9;color:#07182F;font-size:9pt;padding:5px 8px;text-align:right;border-bottom:1px solid #C9D8EE}' +
+      'td{padding:5px 8px;border-bottom:1px solid #ECE9F4;vertical-align:top;font-size:10.5pt;word-break:break-word}'+'tr{page-break-inside:avoid;break-inside:avoid}' +
       'td.num{width:22px;color:#9A95A8}' +
-      '.m-ar{font-weight:700}.m-en{font-size:9pt;color:#6E6A80}.m-form{font-size:8.5pt;color:#9A95A8}' +
+      '.m-ar{font-weight:700;display:block}.m-en{font-size:8.5pt;color:#6E6A80;display:inline}.m-form{font-size:8pt;color:#9A95A8;display:inline}.m-form:before{content:" · "}' +
       'td.dose{font-size:10.5pt;width:44%}.dur{font-size:9pt;color:#6E6A80;margin-top:2px}' +
-      '.notes{margin-top:12px;background:#FBFAFE;border:1px dashed #C9D8EE;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
-      '.sign{margin-top:22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;font-size:10pt;color:#3B3453}' +
+      '.notes{margin-top:8px;page-break-inside:avoid;background:#FBFAFE;border:1px dashed #C9D8EE;border-radius:10px;padding:9px 11px;font-size:10pt;color:#3B3453}' +
+      '.sign{margin-top:14px;page-break-inside:avoid;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 12px;font-size:10pt;color:#3B3453}' +
       '.sign .line{width:150px;border-top:1px solid #C9C3D8;padding-top:5px;text-align:center}' +
-      '.foot{margin-top:14px;font-size:8.5pt;color:#9A95A8;text-align:center}' +
-      '.qr{display:flex;align-items:center;gap:10px;margin-top:12px;border-top:1px solid #C9D8EE;padding-top:10px;page-break-inside:avoid}' +
-      '.qr svg{width:74px;height:74px;display:block}' +
+      '.foot{margin-top:8px;page-break-inside:avoid;font-size:8.5pt;color:#9A95A8;text-align:center}' +
+      '.qr{display:flex;align-items:center;gap:10px;margin-top:8px;border-top:1px solid #C9D8EE;padding-top:8px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}' +
+      '.qr svg{width:64px;height:64px;display:block}' +
       '.qr b{display:block;font-size:10.5pt;color:#07182F}' +
       '.qr small{display:block;font-size:8.5pt;color:#3B3453}' +
-      '</style></head><body>' +
+      '.compact td{padding:3px 6px;font-size:9.5pt}.compact th{padding:4px 6px;font-size:8.5pt}' +
+      '.compact .m-en,.compact .m-form{font-size:7.5pt}.compact td.dose{font-size:9.5pt}.compact .dur{font-size:8pt;margin-top:0}' +
+      '.compact .head{padding-bottom:6px}.compact .meta{margin:5px 0;font-size:9.5pt}.compact .sign{margin-top:8px}.compact .qr{margin-top:6px;padding-top:6px}.compact .foot{margin-top:5px}' +
+      '.tight td{padding:2px 6px;font-size:8.5pt}.tight th{padding:3px 6px;font-size:8pt}' +
+      '.tight .m-en,.tight .m-form{font-size:7pt}.tight td.dose{font-size:8.5pt}.tight .dur{font-size:7.5pt;margin-top:0}' +
+      '.tight .head{padding-bottom:5px}.tight .clinic{font-size:13pt}.tight .rx-mark{font-size:20pt}.tight .meta{margin:4px 0;font-size:9pt}' +
+      '.tight .sign{margin-top:6px;font-size:9pt}.tight .qr{margin-top:5px;padding-top:5px}.tight .qr svg{width:54px;height:54px}.tight .foot{margin-top:4px;font-size:7.5pt}' +
+      '.ultra td{padding:1px 5px;font-size:8pt}.ultra th{padding:2px 5px;font-size:7.5pt}' +
+      '.ultra .m-ar{font-size:8.5pt}.ultra .m-en,.ultra .m-form{font-size:6.5pt}.ultra td.dose{font-size:8pt}.ultra .dur{font-size:7pt;margin-top:0}' +
+      '.ultra .head{padding-bottom:4px}.ultra .clinic{font-size:12pt}.ultra .rx-mark{font-size:18pt}.ultra .meta{margin:3px 0;font-size:8.5pt}' +
+      '.ultra .sign{margin-top:4px;font-size:8.5pt}.ultra .qr{margin-top:4px;padding-top:4px}.ultra .qr svg{width:48px;height:48px}.ultra .qr b{font-size:9pt}.ultra .qr small{font-size:7pt}.ultra .foot{margin-top:3px;font-size:7pt}' +
+      '</style></head><body class="' + (items.length > 16 ? 'ultra' : (items.length > 12 ? 'tight' : (items.length > 10 ? 'compact' : ''))) + '">' +
       '<div class="head"><div class="brand">' + LOGO_SVG + 
         '<div class="clinic">' + h(clinicName()) + '<small>عيادة أسنان · ' + h((App.state.settings || {}).clinicPhone || '') + '</small></div></div>' +
         '<div class="rx-mark">℞</div></div>' +
