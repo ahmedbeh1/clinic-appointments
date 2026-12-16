@@ -239,7 +239,7 @@
         '<h2 class="sec">الأدوية</h2>' +
         (r.items || []).map(function (i) {
           return '<div class="rx-item-static"><b>' + h(i.ar) + '</b>' +
-            '<small>' + h(i.form || '') + ' · ' + h(i.dose || '') + (i.duration ? ' · ' + h(i.duration) : '') + '</small>' +
+            '<small>' + [txt(i.form), txt(i.dose), txt(i.duration)].filter(Boolean).map(h).join(' · ') + '</small>' +
             (i.note ? '<small class="rx-note">' + h(i.note) + '</small>' : '') + '</div>';
         }).join('') +
         (r.notes ? '<h2 class="sec">ملاحظات</h2><p class="note-box">' + h(r.notes) + '</p>' : '');
@@ -416,6 +416,14 @@
   /* ------------------------------ الطباعة ------------------------------ */
   /* QR لكود الموقع — SVG جوه الصفحة عشان يطبع أبيض وأسود من غير أي تحميل خارجي */
   var SITE_QR = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 37 37" shape-rendering="crispEdges"><rect width="37" height="37" fill="#fff"/><path d="M2,2h7v1h-7zM13,2h1v1h-1zM15,2h1v1h-1zM18,2h5v1h-5zM25,2h1v1h-1zM28,2h7v1h-7zM2,3h1v1h-1zM8,3h1v1h-1zM11,3h1v1h-1zM15,3h5v1h-5zM24,3h1v1h-1zM26,3h1v1h-1zM28,3h1v1h-1zM34,3h1v1h-1zM2,4h1v1h-1zM4,4h3v1h-3zM8,4h1v1h-1zM10,4h1v1h-1zM12,4h1v1h-1zM15,4h1v1h-1zM19,4h2v1h-2zM22,4h2v1h-2zM28,4h1v1h-1zM30,4h3v1h-3zM34,4h1v1h-1zM2,5h1v1h-1zM4,5h3v1h-3zM8,5h1v1h-1zM10,5h1v1h-1zM12,5h1v1h-1zM14,5h1v1h-1zM16,5h3v1h-3zM22,5h1v1h-1zM24,5h1v1h-1zM26,5h1v1h-1zM28,5h1v1h-1zM30,5h3v1h-3zM34,5h1v1h-1zM2,6h1v1h-1zM4,6h3v1h-3zM8,6h1v1h-1zM10,6h1v1h-1zM13,6h1v1h-1zM15,6h1v1h-1zM17,6h1v1h-1zM19,6h2v1h-2zM23,6h3v1h-3zM28,6h1v1h-1zM30,6h3v1h-3zM34,6h1v1h-1zM2,7h1v1h-1zM8,7h1v1h-1zM10,7h5v1h-5zM16,7h3v1h-3zM20,7h1v1h-1zM22,7h1v1h-1zM28,7h1v1h-1zM34,7h1v1h-1zM2,8h7v1h-7zM10,8h1v1h-1zM12,8h1v1h-1zM14,8h1v1h-1zM16,8h1v1h-1zM18,8h1v1h-1zM20,8h1v1h-1zM22,8h1v1h-1zM24,8h1v1h-1zM26,8h1v1h-1zM28,8h7v1h-7zM10,9h5v1h-5zM17,9h1v1h-1zM20,9h1v1h-1zM23,9h1v1h-1zM2,10h1v1h-1zM4,10h5v1h-5zM14,10h4v1h-4zM19,10h1v1h-1zM22,10h1v1h-1zM24,10h1v1h-1zM26,10h1v1h-1zM28,10h5v1h-5zM4,11h1v1h-1zM6,11h2v1h-2zM9,11h1v1h-1zM12,11h1v1h-1zM18,11h1v1h-1zM21,11h3v1h-3zM25,11h1v1h-1zM28,11h2v1h-2zM31,11h2v1h-2zM34,11h1v1h-1zM4,12h2v1h-2zM8,12h2v1h-2zM11,12h2v1h-2zM17,12h2v1h-2zM20,12h1v1h-1zM22,12h3v1h-3zM27,12h2v1h-2zM30,12h1v1h-1zM32,12h2v1h-2zM3,13h1v1h-1zM6,13h1v1h-1zM9,13h1v1h-1zM12,13h1v1h-1zM14,13h1v1h-1zM16,13h1v1h-1zM18,13h1v1h-1zM23,13h1v1h-1zM27,13h2v1h-2zM30,13h4v1h-4zM3,14h2v1h-2zM7,14h2v1h-2zM10,14h5v1h-5zM20,14h2v1h-2zM24,14h1v1h-1zM26,14h2v1h-2zM29,14h3v1h-3zM34,14h1v1h-1zM2,15h2v1h-2zM5,15h3v1h-3zM9,15h3v1h-3zM13,15h6v1h-6zM22,15h4v1h-4zM28,15h1v1h-1zM32,15h3v1h-3zM2,16h3v1h-3zM6,16h3v1h-3zM10,16h1v1h-1zM12,16h1v1h-1zM15,16h1v1h-1zM21,16h1v1h-1zM23,16h2v1h-2zM27,16h3v1h-3zM31,16h1v1h-1zM33,16h1v1h-1zM2,17h1v1h-1zM4,17h4v1h-4zM9,17h1v1h-1zM11,17h1v1h-1zM14,17h2v1h-2zM18,17h1v1h-1zM21,17h4v1h-4zM27,17h3v1h-3zM32,17h1v1h-1zM2,18h1v1h-1zM5,18h5v1h-5zM12,18h1v1h-1zM19,18h1v1h-1zM21,18h1v1h-1zM24,18h4v1h-4zM29,18h2v1h-2zM34,18h1v1h-1zM2,19h1v1h-1zM10,19h1v1h-1zM13,19h1v1h-1zM15,19h2v1h-2zM19,19h5v1h-5zM25,19h1v1h-1zM28,19h2v1h-2zM31,19h2v1h-2zM34,19h1v1h-1zM4,20h1v1h-1zM6,20h1v1h-1zM8,20h2v1h-2zM12,20h1v1h-1zM15,20h5v1h-5zM22,20h1v1h-1zM28,20h3v1h-3zM32,20h2v1h-2zM2,21h1v1h-1zM5,21h1v1h-1zM12,21h2v1h-2zM15,21h2v1h-2zM18,21h7v1h-7zM27,21h1v1h-1zM29,21h4v1h-4zM34,21h1v1h-1zM2,22h1v1h-1zM4,22h2v1h-2zM7,22h2v1h-2zM11,22h3v1h-3zM15,22h2v1h-2zM18,22h1v1h-1zM22,22h1v1h-1zM25,22h3v1h-3zM30,22h2v1h-2zM33,22h2v1h-2zM2,23h1v1h-1zM5,23h1v1h-1zM9,23h1v1h-1zM14,23h1v1h-1zM16,23h2v1h-2zM20,23h1v1h-1zM25,23h1v1h-1zM28,23h1v1h-1zM31,23h1v1h-1zM34,23h1v1h-1zM2,24h1v1h-1zM5,24h1v1h-1zM8,24h2v1h-2zM11,24h2v1h-2zM14,24h7v1h-7zM22,24h2v1h-2zM26,24h1v1h-1zM29,24h1v1h-1zM31,24h3v1h-3zM2,25h1v1h-1zM4,25h3v1h-3zM9,25h2v1h-2zM14,25h4v1h-4zM20,25h1v1h-1zM23,25h1v1h-1zM27,25h1v1h-1zM29,25h1v1h-1zM31,25h2v1h-2zM2,26h1v1h-1zM5,26h4v1h-4zM11,26h1v1h-1zM13,26h1v1h-1zM17,26h1v1h-1zM19,26h2v1h-2zM26,26h5v1h-5zM10,27h2v1h-2zM13,27h2v1h-2zM16,27h1v1h-1zM18,27h1v1h-1zM20,27h3v1h-3zM24,27h1v1h-1zM26,27h1v1h-1zM30,27h1v1h-1zM32,27h1v1h-1zM34,27h1v1h-1zM2,28h7v1h-7zM14,28h1v1h-1zM16,28h3v1h-3zM20,28h1v1h-1zM24,28h3v1h-3zM28,28h1v1h-1zM30,28h1v1h-1zM32,28h2v1h-2zM2,29h1v1h-1zM8,29h1v1h-1zM10,29h2v1h-2zM14,29h4v1h-4zM21,29h6v1h-6zM30,29h4v1h-4zM2,30h1v1h-1zM4,30h3v1h-3zM8,30h1v1h-1zM10,30h3v1h-3zM15,30h1v1h-1zM20,30h2v1h-2zM23,30h1v1h-1zM26,30h6v1h-6zM34,30h1v1h-1zM2,31h1v1h-1zM4,31h3v1h-3zM8,31h1v1h-1zM10,31h1v1h-1zM13,31h2v1h-2zM16,31h4v1h-4zM22,31h2v1h-2zM26,31h2v1h-2zM30,31h1v1h-1zM32,31h3v1h-3zM2,32h1v1h-1zM4,32h3v1h-3zM8,32h1v1h-1zM10,32h2v1h-2zM13,32h1v1h-1zM19,32h1v1h-1zM21,32h1v1h-1zM23,32h1v1h-1zM28,32h2v1h-2zM31,32h2v1h-2zM2,33h1v1h-1zM8,33h1v1h-1zM11,33h1v1h-1zM13,33h3v1h-3zM18,33h1v1h-1zM20,33h6v1h-6zM27,33h2v1h-2zM30,33h3v1h-3zM2,34h7v1h-7zM10,34h2v1h-2zM13,34h1v1h-1zM15,34h2v1h-2zM19,34h1v1h-1zM21,34h1v1h-1zM25,34h2v1h-2zM28,34h2v1h-2zM31,34h1v1h-1zM33,34h1v1h-1z"/></svg>';
+  /* تنظيف نص الخانة: الفراغ والصفر ما يتطبعوش خالص */
+  function txt(v) {
+    v = (v === null || v === undefined) ? '' : String(v).trim();
+    if (!v) return '';
+    if (/^[0٠]+$/.test(v)) return '';
+    if (/^[0٠]+\s*(أيام|يوم|يومًا)?$/.test(v)) return '';
+    return v;
+  }
   function printDoc(rx) {
     var p = patientById(rx.patientId) || { name: rx.patientName || '', phone: '' };
     var dateKey = String(rx.createdAt || new Date().toISOString()).slice(0, 10);
@@ -423,9 +431,9 @@
     var rows = items.map(function (it, i) {
       return '<tr><td class="num">' + (i + 1) + '</td>' +
         '<td><div class="m-ar">' + h(it.ar) + '</div>' +
-        (it.en ? '<div class="m-en">' + h(it.en) + '</div>' : '') +
-        (it.form ? '<div class="m-form">' + h(it.form) + '</div>' : '') + '</td>' +
-        '<td class="dose">' + h(it.dose || '') + (it.duration ? '<div class="dur">' + h(it.duration) + '</div>' : '') + '</td></tr>';
+        (txt(it.en) ? '<div class="m-en">' + h(txt(it.en)) + '</div>' : '') +
+        (txt(it.form) ? '<div class="m-form">' + h(txt(it.form)) + '</div>' : '') + '</td>' +
+        '<td class="dose">' + h(txt(it.dose)) + (txt(it.duration) ? '<div class="dur">' + h(txt(it.duration)) + '</div>' : '') + '</td></tr>';
     }).join('');
     var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
       '<title>روشتة ' + h(p.name || '') + '</title>' +
