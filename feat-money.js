@@ -305,9 +305,9 @@
     if (!(amount > 0)) { if (el) el.disabled = false; App.toast('اكتب مبلغ الدفعة', 'bad'); return; }
     listInvoices({ appointmentId: apptId }).then(function (rows) {
       var inv = rows && rows[0];
-      if (!inv) return;
+      if (!inv) { if (el) el.disabled = false; App.toast('مفيش فاتورة على الزيارة دي', 'bad'); return; }
       var left = Math.max(0, Number(inv.total) - Number(inv.paid));
-      if (amount > left) { App.toast('الباقي على الفاتورة ' + money(left) + ' ج بس', 'bad'); return; }
+      if (amount > left) { if (el) el.disabled = false; App.toast('الباقي على الفاتورة ' + money(left) + ' ج بس', 'bad'); return; }
       el.disabled = true;
       /* نفس المفتاح لو اتعادت المحاولة — عشان الدفعة ماتتحسبش مرتين لو الرد ضاع */
       var payId = el.getAttribute('data-pay-id');

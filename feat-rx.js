@@ -45,11 +45,14 @@
   }
   /* اسم الطبيب اللي بيوقع: من الجلسة الحالية (صف الطاقم) أولاً، وبعدين الاسم المضبوط في الإعدادات، ومفيش أي اسم محفوظ من جلسة قديمة */
   function doctorName() {
-    /* الاسم من صف الطاقم بس — مفيش اسم عيادة عام يتوقع به عن دكتور تاني */
-    try {
-      var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
-      if (s && s.doctorName && String(s.doctorName).trim()) return String(s.doctorName).trim();
-    } catch (e) {}
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null'); } catch (e) {}
+    if (s && s.doctorName && String(s.doctorName).trim()) return String(s.doctorName).trim();
+    /* لو عمود اسم الطبيب لسه مش موجود على السيرفر، نرجع للاسم المضبوط في الإعدادات بدل ما نقفل الطباعة على العيادة كلها */
+    if (s && s.doctorColMissing) {
+      var set = App.state.settings || {};
+      return set.doctorName || set.clinicDoctor || '';
+    }
     return '';
   }
   function requireDoctor() {
