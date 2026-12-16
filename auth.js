@@ -406,13 +406,19 @@
   }
 
   /* الدور ممكن يتغيّر من السيرفر (المدير بيدّي حد دور دكتور) — بنقراه كل فتحة */
+  /* بنتأكد من صف الطاقم في كل فتحة: الاسم والدور من السيرفر، ولو الحساب اتشال بنقفل */
   function refreshSessionRole(session) {
     if (!(global.SUPA && SUPA.enabled)) return;
     var email = '';
     try { email = localStorage.getItem('eyada_supa_email') || ''; } catch (e) {}
     if (!email) return;
     roleFor(email, session.id).then(function (info) {
-      if (!info || !info.role || info.role === session.role) return;
+      if (!info || !info.role) {
+        try { localStorage.removeItem('eyada_session_v1'); } catch (e) {}
+        showLock('حسابك مش موجود في طاقم العيادة — ادخل تاني');
+        return;
+      }
+      if (info.role === session.role && (info.name || '') === (session.name || '')) return;
       var s2 = writeSession({ id: session.id, name: info.name || session.name, role: info.role });
       applyUser(s2);
     }).catch(function () {});

@@ -32,10 +32,18 @@
     }
     return val;
   }
+  /* المواعيد والإعدادات والأطباء ماتتخزنش على الجهاز خالص — كاش في الذاكرة بس،
+     والمرضى بتتخزن من غير أرقام ولا تنبيهات طبية */
+  var MEM_CACHE = {};
   function cachePut(key, val) {
+    if (key.indexOf('patients') !== 0) { MEM_CACHE[key] = { at: Date.now(), val: val }; return; }
     try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: stripSensitive(key, val) })); } catch (e) {}
   }
   function cacheGet(key) {
+    if (key.indexOf('patients') !== 0) {
+      var m = MEM_CACHE[key];
+      return m ? m.val : null;
+    }
     try {
       var raw = localStorage.getItem(CACHE_PREFIX + key);
       if (!raw) return null;
@@ -44,6 +52,7 @@
     } catch (e) { return null; }
   }
   function clearCache() {
+    MEM_CACHE = {};
     try {
       Object.keys(localStorage).forEach(function (k) {
         if (k.indexOf(CACHE_PREFIX) === 0) localStorage.removeItem(k);

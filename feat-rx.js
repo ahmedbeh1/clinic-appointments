@@ -43,15 +43,24 @@
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
+  /* اسم الطبيب اللي بيوقع: من الجلسة الحالية (صف الطاقم) أولاً، وبعدين الاسم المضبوط في الإعدادات، ومفيش أي اسم محفوظ من جلسة قديمة */
   function doctorName() {
+    try {
+      var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
+      if (s && s.name && String(s.name).trim() && String(s.name).indexOf('@') < 0) return String(s.name).trim();
+    } catch (e) {}
     var set = App.state.settings || {};
     if (set.doctorName) return set.doctorName;
     if (set.clinicDoctor) return set.clinicDoctor;
-    try {
-      var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
-      if (s && s.name && String(s.name).indexOf('@') < 0) return s.name;
-    } catch (e) {}
     return '';
+  }
+  function requireDoctor() {
+    var nm = doctorName();
+    if (!nm) {
+      App.toast('اسم الطبيب مش متسجل في حسابك — مش هينفع أطبع روشتة بدون توقيع معروف. ادخل تاني أو خلي المدير يضبط اسم الطبيب في الإعدادات', 'bad');
+      return '';
+    }
+    return nm;
   }
 
   /* المادة الفعالة: من العنصر نفسه، أو من المكتبة لو الروشتة قديمة */
@@ -261,8 +270,8 @@
   App.actions['rx.quick'] = function (el) {
     if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     var id = el.getAttribute('data-med');
-    var d = draft();
-    if (!d.items.length && !d.patientId) d = draft();
+    /* الإضافة من مكتبة الأدوية بتبدأ روشتة جديدة — منفتحلكش روشتة مريض تاني */
+    resetDraft('', '');
     addMedToDraft(id);
     App.go('/rx/new');
   };
@@ -570,6 +579,11 @@
 
   App.actions['rx.print'] = function (el) {
     if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
+    if (!requireDoctor()) return;
+    var overNow = overMaxItems((el && el.getAttribute && el.getAttribute('data-id')) ? [] : draft().items);
+    if (overNow.length) {
+      return App.toast('مش هينفع أطبع كده — الجرعة أكتر من الحد: ' + overNow.join(' ، '), 'bad');
+    }
     var id = el && el.getAttribute ? el.getAttribute('data-id') : '';
     if (id) {
       listPrescriptions({ limit: 100 }).then(function (rows) {
@@ -590,6 +604,39 @@
     var rxNow = { patientId: d.patientId, doctorName: doctorName(), diagnosis: d.diagnosis, notes: d.notes, items: d.items, createdAt: new Date().toISOString() };
     if (!makeA5(rxNow)) printDoc(rxNow);
   };
+
+  /* عدد الجرعات في اليوم من نص الجرعة — لو مش واضح بنرجع null ومبنمنعش حاجة */
+  function dosesPerDay(doseText) {
+    var d = String(doseText || '').toLowerCase();
+    if (!d) return null;
+    var per = 1;
+    if (/قرصين|كبسولتين|2 قرص|2 كبسولة/.test(d)) per = 2;
+    var m = d.match(/كل\s*([0-9٠-٩]+)\s*ساع/);
+    if (m) {
+      var hours = Number(m[1].replace(/[٠-٩]/g, function (x) { return String(x.charCodeAt(0) - 0x0660); }));
+      if (!hours || hours < 1 || hours > 24) return null;
+      return Math.round(24 / hours) * per;
+    }
+    if (/ثلاث|٣\s*مرات|3\s*مرات/.test(d)) return 3 * per;
+    if (/مرتين|مرتين يومي/.test(d)) return 2 * per;
+    if (/أربع|اربع|4\s*مرات/.test(d)) return 4 * per;
+    if (/مرة واحدة|مرة يوم|مرة في اليوم|يوميًا|يوميا/.test(d)) return per;
+    return null;
+  }
+
+  /* أدوية تعدّت الحد اليومي المعروف */
+  function overMaxItems(items) {
+    var out = [];
+    (items || []).forEach(function (it) {
+      var lib = LIB.filter(function (m) { return m.id === it.id; })[0];
+      if (!lib || !lib.maxDay) return;
+      var perDay = dosesPerDay(it.dose);
+      if (perDay && perDay > lib.maxDay) {
+        out.push((it.ar || '') + ': ' + perDay + ' ' + (lib.unit || 'جرعة') + ' في اليوم، والحد الأقصى ' + lib.maxDay);
+      }
+    });
+    return out;
+  }
 
   /* روشتة A5 PDF من التطبيق نفسه — ترقيم الصفحات هنا مش في متصفح الطباعة */
   function makeA5(rx) {
@@ -655,12 +702,15 @@
     if (dx) d.diagnosis = dx.value;
     if (nt) d.notes = nt.value;
     App.toast('بتحفظ…');
+    var saveBtn = document.querySelector('[data-action="rx.save"]');
+    if (saveBtn) saveBtn.disabled = true;
     savePrescription(d).then(function () {
       App.toast('الروشتة اتحفظت في ملف المريض');
       resetDraft('', '');
       App.pending.rxTab = 'mine';
       App.go('/rx');
     }).catch(function (e) {
+      if (saveBtn) saveBtn.disabled = false;
       var msg = String((e && e.message) || '');
       if (/42P01|PGRST20/.test(msg)) { TABLE_MISSING = true; App.toast('جدول الروشتات مش متفعّل على السيرفر لسه', 'bad'); }
       else App.toast('مش عارف أحفظ الروشتة دلوقتي', 'bad');

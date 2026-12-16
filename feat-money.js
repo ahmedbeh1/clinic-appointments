@@ -206,6 +206,8 @@
   }
 
   App.actions['money.create'] = function (el) {
+    if (el && el.disabled) return;
+    if (el) el.disabled = true;
     var _id = el.getAttribute('data-appt');
     App.store.getAppointment(_id).then(function (a) {
       if (!a) return;
@@ -220,7 +222,10 @@
         App.toast('الفاتورة اتعملت');
         return App.store.getAppointment(a.id);
       }).then(function (a2) { if (a2) global.paintInvoice(a2); decorateCards(); })
-        .catch(function (e) { App.toast(errText(e, 'مش عارف أعمل الفاتورة'), 'bad'); });
+        .catch(function (e) {
+          if (el) el.disabled = false;
+          App.toast(errText(e, 'مش عارف أعمل الفاتورة'), 'bad');
+        });
     });
   };
 
@@ -292,6 +297,7 @@
   var METHOD_AR = {"cash": "نقدي", "instapay": "إنستاباي", "card": "كارت"};
 
   App.actions['money.pay'] = function (el) {
+    if (el && el.disabled) return;
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
     var amount = num((document.getElementById('pay-amount') || {}).value);
     var payMethod = ((document.getElementById('pay-method') || {}).value) || 'cash';
