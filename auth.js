@@ -90,10 +90,19 @@
     if (!(global.SUPA && SUPA.enabled) || !SUPA.rest) {
       return Promise.resolve({ role: roleFromUser(user), name: '' });
     }
-    return SUPA.rest('staff?select=role,name&email=eq.' + encodeURIComponent(email)).then(function (rows) {
+    /* لو عمود doctor_name لسه مش موجود على السيرفر، نقرأ بدونه بدل ما نفشل ونرجع للافتراضي */
+    var q = 'staff?select=role,name,doctor_name&email=eq.' + encodeURIComponent(email);
+    return SUPA.rest(q).catch(function () {
+      return SUPA.rest('staff?select=role,name&email=eq.' + encodeURIComponent(email)).then(function (rows) {
+        return (rows || []).map(function (x) { return { role: x.role, name: x.name, doctor_name: '' }; });
+      });
+    }).then(function (rows) {
       var r = rows && rows[0];
-      return { role: (r && r.role) || roleFromUser(user), name: (r && r.name) || '' };
-    }).catch(function () { return { role: roleFromUser(user), name: '' }; });
+      return { role: (r && r.role) || roleFromUser(user), name: (r && r.name) || '', doctorName: (r && r.doctor_name) || '' };
+    }).catch(function () {
+      /* قراءة الطاقم فشلت: أقل صلاحية — استقبال، مش مدير بالافتراض */
+      return { role: 'reception', name: '', doctorName: '' };
+    });
   }
 
   /* ------------------------------ الجلسة ------------------------------ */
@@ -107,7 +116,7 @@
     } catch (e) { return null; }
   }
   function writeSession(user) {
-    var s = { id: user.id, name: user.name, role: user.role, exp: Date.now() + SESSION_HOURS * 3600 * 1000 };
+    var s = { id: user.id, name: user.name, role: user.role, doctorName: user.doctorName || '', exp: Date.now() + SESSION_HOURS * 3600 * 1000 };
     try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) {}
     return s;
   }
@@ -252,7 +261,7 @@
           var t = readTries(); delete t[user]; writeTries(t);
           try { localStorage.setItem('eyada_last_user', user); } catch (e) {}
           var session = writeSession({
-            id: user, name: info.name || defaultName(info.role), role: info.role
+            id: user, name: info.name || defaultName(info.role), role: info.role, doctorName: info.doctorName || ''
           });
           hideLock();
           applyUser(session);
@@ -419,7 +428,7 @@
         return;
       }
       if (info.role === session.role && (info.name || '') === (session.name || '')) return;
-      var s2 = writeSession({ id: session.id, name: info.name || session.name, role: info.role });
+      var s2 = writeSession({ id: session.id, name: info.name || session.name, role: info.role, doctorName: info.doctorName || '' });
       applyUser(s2);
     }).catch(function () {});
   }

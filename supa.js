@@ -11,6 +11,7 @@
   var REFRESH_KEY = 'eyada_supa_refresh';
   var EXP_KEY = 'eyada_supa_exp';
   var CACHE_PREFIX = 'eyada_cache_';
+  var RF_LOCK = 'eyada_rf_lock';
 
   function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
@@ -85,9 +86,24 @@
     /* التوكن بيخلص بعد ساعة — بنجدده بالـ refresh_token قبل ما يخلص */
     refreshNow: function () {
       if (SUPA._refreshing) return SUPA._refreshing;
+      /* قفل بين التابات: لو تاب تاني بيجدد دلوقت، نستنى التوكن الجديد بدل ما نحرق الـrefresh_token */
+      var before = SUPA.token();
+      var held = Number(get(RF_LOCK) || 0);
+      if (held && (Date.now() - held) < 15000) {
+        return new Promise(function (resolve) {
+          var n = 0;
+          var iv = setInterval(function () {
+            n++;
+            var t = SUPA.token();
+            if (t && t !== before) { clearInterval(iv); resolve(t); return; }
+            if (n > 40) { clearInterval(iv); set(RF_LOCK, '0'); resolve(SUPA.refreshNow()); }
+          }, 400);
+        });
+      }
+      set(RF_LOCK, String(Date.now()));
       var r = get(REFRESH_KEY);
       /* مفيش refresh_token = الجلسة ميتة: نرجع لشاشة الدخول، مش لشاشة خطأ */
-      if (!r) { SUPA.sessionExpired(); return Promise.reject(httpErr('no_refresh', 401)); }
+      if (!r) { set(RF_LOCK, '0'); SUPA.sessionExpired(); return Promise.reject(httpErr('no_refresh', 401)); }
       SUPA._refreshing = fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
@@ -99,8 +115,9 @@
           if (j.user && j.user.email) set('eyada_supa_email', j.user.email);
           return j.access_token;
         });
-      }).then(function (t) { SUPA._refreshing = null; SUPA._rfail = 0; return t; }, function (e) {
+      }).then(function (t) { SUPA._refreshing = null; SUPA._rfail = 0; set(RF_LOCK, '0'); return t; }, function (e) {
         SUPA._refreshing = null;
+        set(RF_LOCK, '0');
         SUPA._rfail = (SUPA._rfail || 0) + 1;
         /* 400/401 من مسار التجديد = التوكن نفسه مرفوض، مفيش فايدة من محاولة تانية */
         if (e && (e.status === 400 || e.status === 401)) SUPA.sessionExpired();
@@ -157,6 +174,7 @@
 
     /* تغيير كلمة السر للحساب الحالي */
     changePassword: function (newPass) {
+      return SUPA.ensureToken().then(function () {
       return fetch(SUPA.url + '/auth/v1/user', {
         method: 'PUT',
         headers: {
@@ -177,6 +195,7 @@
           }
           return true;
         });
+      });
       });
     },
 
@@ -600,6 +619,9 @@
   var EXPORT_TABLES = ['invoices','payments','expenses','clinical_notes','patient_media','message_queue',
                        'tooth_records','visit_ratings','reminder_config','message_templates'];
   SupaStore.prototype.exportAll = function () {
+    var role = '';
+    try { role = (JSON.parse(localStorage.getItem('eyada_session_v1') || 'null') || {}).role || ''; } catch (e) {}
+    if (role !== 'manager') return Promise.reject(new Error('تصدير كل البيانات للمدير بس'));
     var self = this;
     var extra = EXPORT_TABLES.map(function (t) {
       return SUPA.rest(t + '?select=*').catch(function () { return null; });

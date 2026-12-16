@@ -47,7 +47,7 @@
   function doctorName() {
     try {
       var s = JSON.parse(localStorage.getItem('eyada_session_v1') || 'null');
-      if (s && s.name && String(s.name).trim() && String(s.name).indexOf('@') < 0) return String(s.name).trim();
+      if (s && s.doctorName && String(s.doctorName).trim()) return String(s.doctorName).trim();
     } catch (e) {}
     var set = App.state.settings || {};
     if (set.doctorName) return set.doctorName;
