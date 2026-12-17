@@ -198,6 +198,9 @@
       notes: (document.getElementById('np-notes') || {}).value || ''
     }).then(function (p) {
       return loadAndGo('/patient/' + p.id);
+    }).catch(function (e) {
+      var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+      App.toast(network ? 'مفيش نت — المريض ماتسجلش. جرّب لما النت يرجع' : 'مش عارف أسجّل المريض — جرّب تاني', 'bad');
     });
   };
 
@@ -227,6 +230,10 @@
     App.store.savePatient(p).then(function () {
       App.closeSheet();
       return loadAndGo('/patient/' + id, 'اتحفظ');
+    }).catch(function (e) {
+      /* التعديل ميتضيعش: الورقة تفضل مفتوحة والرسالة تقول إيه اللي حصل */
+      var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+      App.toast(network ? 'مفيش نت — التعديل ماتحفظش. الورقة مفتوحة، جرّب تاني لما النت يرجع' : 'مش عارف أحفظ تعديل المريض — جرّب تاني', 'bad');
     });
   };
 
@@ -281,10 +288,12 @@
   App.actions['noshow.pick'] = function (el) {
     var id = el.getAttribute('data-id');
     var reason = el.getAttribute('data-reason') || (document.getElementById('ns-custom') || {}).value || 'مش محدد';
-    App.store.setAppointmentStatus(id, 'no_show', reason).catch(function (e) { statusFailed(id, 'no_show', reason, e); }).then(function () {
+    App.store.setAppointmentStatus(id, 'no_show', reason).then(function () {
       App.closeSheet();
       App.toast('اتسجل إنه مجاش: ' + reason);
       App.render();
+    }).catch(function (e) {
+      statusFailed(id, 'no_show', reason, e);   /* رسالة واحدة بس — والنجاح مش بيظهر لو فشل */
     });
   };
 
@@ -332,10 +341,15 @@
   };
 
   App.actions['appt.status'] = function (el) {
-    App.store.setAppointmentStatus(el.getAttribute('data-id'), el.getAttribute('data-status'), '').then(function () {
+    var id = el.getAttribute('data-id'), status = el.getAttribute('data-status');
+    if (el) el.disabled = true;
+    App.store.setAppointmentStatus(id, status, '').then(function () {
       App.closeSheet();
       App.toast('اتحدّث');
       App.render();
+    }).catch(function (e) {
+      if (el) el.disabled = false;
+      statusFailed(id, status, '', e);   /* نفس مسار الطابور — مفيش فشل صامت */
     });
   };
 
@@ -699,6 +713,9 @@
   };
 
   App.actions['backup.export'] = function () {
+    if (!(App.state.role === 'manager' || (global.SUPA && SUPA.email && String(SUPA.email() || '').indexOf('manager') === 0))) {
+      return App.toast('تنزيل نسخة البيانات للمدير بس', 'bad');
+    }
     App.store.exportAll().then(function (data) {
       var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
@@ -710,6 +727,8 @@
       document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
       App.toast('النسخة نزلت');
+    }).catch(function (e) {
+      App.toast('مش عارف أعمل النسخة دلوقتي — جرّب تاني', 'bad');
     });
   };
 

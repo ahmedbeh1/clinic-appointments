@@ -90,8 +90,8 @@ App.views.settings=function(s){
   '<button class="btn btn-ghost btn-block" data-action="type.add2">إضافة نوع</button>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">قوالب الرسايل</h2>'+
   '<p class="hint">متغيّرات: {{name}} {{when}} {{clinic}} {{link}} — النص اللي بيتحفظ هنا هو نفسه اللي المريض بياخده على واتساب.</p>'+
-  E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||SRV_TPL[k.id]||'')+'</textarea></label>';}).join('')+
-  '<button class="btn btn-primary btn-block" data-action="tpl.save">حفظ القوالب</button></section>'+
+  E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'"'+(mgr?'':' readonly')+'>'+h(tpl[k.id]||SRV_TPL[k.id]||'')+'</textarea></label>';}).join('')+
+  (mgr?'<button class="btn btn-primary btn-block" data-action="tpl.save">حفظ القوالب</button>':'<p class="hint">قوالب الرسايل للمدير بس — تقدر تقراها هنا، والتعديل من حسابه.</p>')+'</section>'+
  '<section class="card"><h2 class="sec">حسابك</h2>'+
   '<p class="hint">'+(window.SUPA&&SUPA.enabled?'مسجّل دخول بحساب: '+h(SUPA.email()||'—'):'التطبيق شغال على تخزين المتصفح.')+'</p>'+
   ((window.SUPA&&SUPA.enabled)?'<button class="btn btn-ghost btn-block" data-action="pass.open">تغيير كلمة السر</button>':'')+
@@ -99,7 +99,7 @@ App.views.settings=function(s){
  '</section>'+
  '<section class="card"><h2 class="sec">نسخة احتياطية</h2><p class="hint">'+
   ((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر. النسخة دي بتنزل على الجهاز كاحتياط.':'البيانات على الجهاز ده بس.')+'</p>'+
-  '<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>'+
+  (mgr?'<button class="btn btn-ghost btn-block" data-action="backup.export">تنزيل نسخة (JSON)</button>':'<p class="hint">تنزيل نسخة البيانات للمدير بس.</p>')+
   '<p class="hint">الاسترجاع من التطبيق مقفول على قاعدة فيها بيانات حقيقية — الاسترجاع من لوحة Supabase بس، وبعد نسخة احتياطية.</p></section>'+
  '<p class="foot-note">'+((window.SUPA&&SUPA.enabled)?'البيانات محفوظة على السيرفر · متزامنة بين الأجهزة':'البيانات على الجهاز ده بس')+'</p>';
 };
@@ -261,6 +261,7 @@ App.actions['type.add2']=function(){
  saveSettingsGuarded({visitTypes:list}).then(refresh).then(function(){App.toast('اتضاف');App.render();}).catch(saveErr);
 };
 App.actions['tpl.save']=function(){
+ if(!((App.state&&App.state.role==='manager')||(window.SUPA&&SUPA.email&&String(SUPA.email()||'').indexOf('manager')===0)))return App.toast('قوالب الرسايل للمدير بس','bad');
  var out={};E.MESSAGE_KINDS.forEach(function(k){var el=document.querySelector('[data-tpl="'+k.id+'"]');
   if(el&&el.value.trim())out[k.id]=el.value.trim();});
  /* القوالب بتتحفظ في جدول message_templates — الرسايل بتتبني منه على السيرفر */

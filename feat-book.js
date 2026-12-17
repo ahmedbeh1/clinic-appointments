@@ -416,9 +416,21 @@ App.actions['appt.cancel']=function(el){var id=el.getAttribute('data-id');
   return '<button class="chip" data-action="appt.cancel-pick" data-id="'+id+'" data-reason="'+h(r)+'">'+h(r)+'</button>';}).join('')+
   '</div><label class="field"><span>أو اكتب سبب</span><input id="cancel-reason" type="text" placeholder="اختياري"></label>',
   {footer:'<button class="btn btn-danger btn-block" data-action="appt.cancel-pick" data-id="'+id+'" data-reason="">تأكيد الإلغاء</button>'});};
+/* فشل تغيير الحالة: طابور على الجهاز لو النت مقطوع، وإلا رسالة واضحة — مفيش فشل صامت */
+function statusFail(id,status,reason,e){
+ var network=(!navigator||!navigator.onLine||!e||!e.status);
+ if(network&&global.OF&&OF.queueApptStatus){
+  var a=null;try{a=OF.findCachedAppt?OF.findCachedAppt(id):null;}catch(x){}
+  var it=OF.queueApptStatus(a||{id:id},status,reason);
+  if(it){App.closeSheet();App.toast('النت مقطوع — الحالة اتسجلت على الجهاز وهتتزامن لوحدها');App.render();return;}
+ }
+ App.toast(network?'مفيش نت — الحالة ماتسجلتش، جرّب تاني لما النت يرجع':'مش عارف أغيّر الحالة — جرّب تاني','bad');
+}
 App.actions['appt.cancel-pick']=function(el){
  var id=el.getAttribute('data-id'),r=el.getAttribute('data-reason')||(document.getElementById('cancel-reason')||{}).value||'ملغي';
- App.store.setAppointmentStatus(id,'cancelled',r).then(function(){App.closeSheet();App.toast('اتلغى: '+r);App.render();});};
+ if(el)el.disabled=true;
+ App.store.setAppointmentStatus(id,'cancelled',r).then(function(){App.closeSheet();App.toast('اتلغى: '+r);App.render();})
+  .catch(function(e){if(el)el.disabled=false;statusFail(id,'cancelled',r,e);});};
 App.actions['appt.reschedule']=function(el){
  var id=el.getAttribute('data-id'),date=(document.getElementById('rs-date')||{}).value,time=(document.getElementById('rs-time')||{}).value;
  if(!date||!time){App.toast('اختار يوم ووقت','bad');return;}

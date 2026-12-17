@@ -47,6 +47,13 @@
     return r === 'manager' ? 'مدير العيادة' : (r === 'doctor' ? 'دكتور' : 'موظف استقبال');
   }
   function rest(path, opts) { return sup().rest(path, opts || {}); }
+  /* الحذف لازم يتأكد إن الصف اتشال فعلًا: السيرفر بيرجّع نجاح حتى لو صلاحياته منعت الحذف */
+  function del(path, msg) {
+    return rest(path, { method: 'DELETE', prefer: 'return=representation' }).then(function (rows) {
+      if (rows && rows.length) return rows;
+      throw new Error(msg || 'الحذف ما تمش — يمكن مش من حقك تحذف السجل ده');
+    });
+  }
 
   /* ------------------------------ قراءة ------------------------------ */
   /* آخر نسخة مخزّنة لجدول — بتمنع «Failed to fetch» والنت مقطوع */
@@ -59,6 +66,7 @@
     if (q.id) qs.push('id=eq.' + encodeURIComponent(q.id));
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
+    if (q.open) qs.push('status=neq.paid');
     if (q.from) qs.push('created_at=gte.' + encodeURIComponent(dayStartISO(q.from)));
     qs.push('order=created_at.desc');
     return rest('invoices?' + qs.join('&')).catch(function () {
@@ -404,6 +412,7 @@
     });
     var patch = { lines: lines };
     var disc = document.getElementById('inv-discount');
+    var paidBefore = num(box.getAttribute('data-paid'));
     if (disc) {
       var sub = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0);
       var dval = num(disc.value);
@@ -417,6 +426,13 @@
         return;
       }
       patch.discount = dval;
+    }
+    /* نفس شرط السيرفر: الإجمالي مينفعش ينزل تحت المدفوع */
+    var newDisc = (disc ? num(disc.value) : num(box.getAttribute('data-saved-disc')));
+    var newTotal = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0) - newDisc;
+    if (newTotal < paidBefore) {
+      App.toast('الإجمالي مينفعش يبقى أقل من المدفوع (' + money(paidBefore) + ' ج) — امسح دفعة الأول لو محتاج تقلّل الفاتورة', 'bad');
+      return;
     }
     el.disabled = true;
     patchInvoice(id, patch).then(function () {
@@ -564,7 +580,7 @@
       return;
     }
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
-    rest('payments?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
+    del('payments?id=eq.' + encodeURIComponent(id), 'الدفعة ما اتحذفتش — يمكن اليومية مقفولة أو مش من حقك تحذفها').then(function () {
       App.toast('الدفعة اتحذفت');
       return App.store.getAppointment(apptId);
     }).then(function (a) {
@@ -578,12 +594,12 @@
   App.actions['money.delinv'] = function (el) {
     if (!isManager()) { App.toast('حذف الفاتورة للمدير بس', 'bad'); return; }
     if (!el.getAttribute('data-ok')) {
-      App.askDelete('حذف الفاتورة', 'الفاتورة هتتشال مع كل دفعاتها، والمريض هيتحسب عليه من غيرها. مفيش رجوع.', 'أيوه، احذف الفاتورة',
+      App.askDelete('حذف الفاتورة', 'الفاتورة هتتشال من حساب المريض نهائي. لو عليها دفعات مش هتتحذف — لازم تمسح الدفعات الأول.', 'أيوه، احذف الفاتورة',
         function () { el.setAttribute('data-ok', '1'); App.actions['money.delinv'](el); });
       return;
     }
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
-    rest('invoices?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
+    del('invoices?id=eq.' + encodeURIComponent(id), 'الفاتورة ما اتحذفتش — عليها دفعات، امسح الدفعات الأول').then(function () {
       App.toast('الفاتورة اتحذفت');
       return App.store.getAppointment(apptId);
     }).then(function (a) { if (a) global.paintInvoice(a); decorateCards(); })
@@ -707,6 +723,7 @@
     Promise.all([
       listPayments({ from: from, to: to || undefined }),
       listInvoices({ from: from }),
+      listInvoices({ open: true }).catch(function () { return []; }),
       isManager() ? listExpenses({ from: from, to: to || undefined }) : Promise.resolve([]),
       App.store.listAppointments({ from: from, to: to || undefined }).catch(function () { return []; }),
       staffMap()
@@ -714,14 +731,13 @@
       if (seq !== moneySeq) return;   /* رد قديم — التاب اتغير، متغطيش على الجديد */
       clearTimeout(slow);
       lastPeriod = { tab: tab, from: from, to: to || null };
-      var pays = res[0] || [], invs = res[1] || [], exps = res[2] || [], appts = res[3] || [];
+      var pays = res[0] || [], invs = res[1] || [], openInvs = res[2] || [], exps = res[3] || [], appts = res[4] || [];
       var collected = pays.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
-      var billed = invs.reduce(function (s, i) { return s + (Number(i.total) || 0); }, 0);
-      var paidOnInv = invs.reduce(function (s, i) { return s + (Number(i.paid) || 0); }, 0);
-      var outstanding = Math.max(0, billed - paidOnInv);
       var spent = exps.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
       var visits = appts.filter(function (a) { return a.status === 'done'; }).length;
-      var due = invs.filter(function (i) { return Number(i.paid) < Number(i.total); });
+      /* «المستحق» = نفس رقم كارت «متأخر على المرضى» في شاشة النهاردة: كل فاتورة عليها باقي، من أي شهر */
+      var due = openInvs.filter(function (i) { return (Number(i.total) || 0) - (Number(i.paid) || 0) > 0.5; });
+      var outstanding = due.reduce(function (s, i) { return s + Math.max(0, (Number(i.total) || 0) - (Number(i.paid) || 0)); }, 0);
       box.innerHTML =
         '<div class="money-cards">' +
           '<div class="money-big" role="button" tabindex="0" data-action="money.collected" style="cursor:pointer"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
@@ -735,7 +751,7 @@
           return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
             '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(whoName(p.taken_by) || '') + '</small></div>';
         }).join('') : '<p class="hint">مفيش دفعات في الفترة دي.</p>') +
-        '<h2 class="sec">فواتير مستحقة</h2>' +
+        '<h2 class="sec">فواتير مستحقة (' + due.length + ')</h2>' +
         (due.length ? due.slice(0, 20).map(function (i) {
           var p = (App.state.patients || []).filter(function (x) { return x.id === i.patient_id; })[0];
           return '<div class="pay-row"><span>' + money(Number(i.total) - Number(i.paid)) + ' ج</span>' +
@@ -821,7 +837,7 @@
         function () { el.setAttribute('data-ok', '1'); App.actions['money.delexp'](el); });
       return;
     }
-    rest('expenses?id=eq.' + encodeURIComponent(el.getAttribute('data-id')), { method: 'DELETE' })
+    del('expenses?id=eq.' + encodeURIComponent(el.getAttribute('data-id')), 'المصروف ما اتحذفش — يمكن اليومية مقفولة')
       .then(function () { App.toast('اتحذف'); paintMoney(); })
       .catch(function (e) { App.toast(errText(e, 'مش عارف أحذف'), 'bad'); });
   };
@@ -1122,8 +1138,12 @@
   App.actions['pinv.del'] = function (el) {
     if (!isManager()) return;
     var id = el.getAttribute('data-id');
-    if (!global.confirm('تحذف الفاتورة دي؟')) return;
-    rest('invoices?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف الفاتورة', 'الفاتورة هتتشال من حساب المريض نهائي. لو عليها دفعات مش هتتحذف.', 'أيوه، احذف الفاتورة',
+        function () { el.setAttribute('data-ok', '1'); App.actions['pinv.del'](el); });
+      return;
+    }
+    del('invoices?id=eq.' + encodeURIComponent(id), 'الفاتورة ما اتحذفتش — عليها دفعات، امسح الدفعات الأول').then(function () {
       App.closeSheet();
       App.toast('الفاتورة اتحذفت');
       var box = document.getElementById('clinic-invoices');

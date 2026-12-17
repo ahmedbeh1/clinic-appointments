@@ -141,10 +141,14 @@
   function queueApptStatus(appt, status, reason) {
     if (!appt || !appt.id) return null;
     syncOwner();
-    var log = (appt.statusLog || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
+    var log = (appt.statusLog || appt.status_log || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
+    /* شرط updated_at: لو حد عدّل الموعد من جهاز تاني، الـPATCH بيرجع فاضي ويبقى «محتاج مراجعة» بدل ما يمسح تعديله */
+    var guard = appt.updatedAt || appt.updated_at || '';
+    var path = 'appointments?id=eq.' + encodeURIComponent(appt.id) +
+      (guard ? '&updated_at=eq.' + encodeURIComponent(guard) : '');
     var item = enqueue({
       kind: 'appt_status',
-      path: 'appointments?id=eq.' + encodeURIComponent(appt.id),
+      path: path,
       method: 'PATCH',
       prefer: 'return=representation',
       body: { status: status, status_log: log, updated_at: new Date().toISOString() },
@@ -451,6 +455,10 @@
         var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
         if (row && it.body && it.body.updated_at && row.updated_at) {
           it.body.updated_at = row.updated_at;
+          /* بنحدّث شرط updated_at في المسار كمان، وإلا التصحيح هيفضل يرجع فاضي */
+          if (it.path && it.path.indexOf('updated_at=eq.') >= 0) {
+            it.path = it.path.replace(/updated_at=eq\.[^&]*/, 'updated_at=eq.' + encodeURIComponent(row.updated_at));
+          }
         }
         it.state = 'pending';
         it.tries = 0;
