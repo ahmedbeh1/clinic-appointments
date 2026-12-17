@@ -52,6 +52,7 @@
   function listInvoices(q) {
     q = q || {};
     var qs = ['select=*'];
+    if (q.id) qs.push('id=eq.' + encodeURIComponent(q.id));
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
     if (q.from) qs.push('created_at=gte.' + encodeURIComponent(dayStartISO(q.from)));
@@ -223,12 +224,19 @@
     var list = document.getElementById('collect-list');
     var q = 'appointments?select=id,date,time,patient_id,price,status,type_id&status=neq.cancelled&order=date.desc,time.desc&limit=40' +
       (patientId ? ('&patient_id=eq.' + encodeURIComponent(patientId)) : ('&date=gte.' + encodeURIComponent(today())));
-    Promise.all([rest(q), openInvoicesFor()]).then(function (r) {
+    var invQ = 'invoices?select=*&appointment_id=is.null&order=created_at.desc&limit=40' + (patientId ? ('&patient_id=eq.' + encodeURIComponent(patientId)) : '');
+    Promise.all([rest(q), openInvoicesFor(), rest(invQ)]).then(function (r) {
       if (!list || !list.isConnected) return;
       var appts = (r[0] || []).filter(function (a) { return a.status !== 'cancelled'; });
       var byAppt = r[1] || {};
-      if (!appts.length) { list.innerHTML = '<p class="hint">مفيش زيارات مفتوحة. اعمل زيارة الأول من «حجز».</p>'; return; }
-      var rows = appts.map(function (a) {
+      if (!appts.length && !loose.length) { list.innerHTML = '<p class="hint">مفيش زيارات مفتوحة. اعمل زيارة الأول من «حجز».</p>'; return; }
+      var loose = (r[2] || []).filter(function (i) { return Number(i.paid) < Number(i.total); });
+      var rows = loose.map(function (i) {
+        var p = (App.state.patients || []).filter(function (x) { return x.id === i.patient_id; })[0] || {};
+        return '<button class="row-link" data-action="money.collectOpenInv" data-inv="' + h(i.id) + '">' +
+          '<span class="row-main"><b>' + h(p.name || 'مريض') + '</b><small>فاتورة بدون زيارة · باقي ' + money(Math.max(0, Number(i.total) - Number(i.paid))) + ' ج</small></span>' +
+          '<span class="row-side">‹</span></button>';
+      }).join('') + appts.map(function (a) {
         var p = (App.state.patients || []).filter(function (x) { return x.id === a.patient_id; })[0] || {};
         var inv = byAppt[a.id];
         var left = inv ? Math.max(0, Number(inv.total) - Number(inv.paid)) : null;
@@ -251,6 +259,19 @@
       App.openSheet('تحصيل · ' + (p.name || ''), '<div id="visit-money"></div>');
       global.paintInvoice(a);
     }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أفتح الزيارة', 'bad'); });
+  };
+
+  App.actions['money.collectOpenInv'] = function (el) {
+    var id = el && el.getAttribute('data-inv');
+    if (!id) return;
+    Promise.all([listInvoices({ id: id }), listPayments({ invoiceId: id }), staffMap()]).then(function (r) {
+      var inv = (r[0] || [])[0];
+      if (!inv) return App.toast('الفاتورة مش موجودة', 'bad');
+      var p = (App.state.patients || []).filter(function (x) { return x.id === inv.patient_id; })[0] || {};
+      App.openSheet('تحصيل · ' + (p.name || ''), '<div id="visit-money"></div>');
+      var box = document.getElementById('visit-money');
+      if (box) renderInvoice(box, { id: '', patientId: inv.patient_id, price: 0 }, inv, r[1] || []);
+    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أفتح الفاتورة', 'bad'); });
   };
 
   App.actions['money.create'] = function (el) {
@@ -366,7 +387,7 @@
         prefer: 'resolution=ignore-duplicates,return=minimal'
       }).then(function () {
         /* بنقرأ من السيرفر بعد الحفظ: الدفعة موجودة فعلاً؟ والباقي كام؟ */
-        return Promise.all([listPayments({ invoiceId: inv.id }), listInvoices({ appointmentId: apptId })]).then(function (r) {
+        return Promise.all([listPayments({ invoiceId: inv.id }), (apptId ? listInvoices({ appointmentId: apptId }) : listInvoices({ id: inv.id }))]).then(function (r) {
           var pays = r[0] || [], fresh = (r[1] || [])[0] || null;
           var recorded = pays.filter(function (x) { return x.id === payId; })[0];
           var left = fresh ? Math.max(0, Number(fresh.total) - Number(fresh.paid)) : null;
