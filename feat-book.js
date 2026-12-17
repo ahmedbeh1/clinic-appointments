@@ -72,17 +72,17 @@ function docById(id){return App.state.doctors.filter(function(d){return d.id===i
 var BQ = null;
 function tokenSubject() {
   try {
-    var t = global.SUPA && SUPA.token ? SUPA.token() : '';
+    var t = g.SUPA && SUPA.token ? SUPA.token() : '';
     var part = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     var sub = JSON.parse(atob(part)).sub;
     return /^[0-9a-f-]{36}$/i.test(sub) ? sub : '';
   } catch (e) { return ''; }
 }
 function bookQueue() {
-  if (!root.ClinicOutbox) return null;
+  if (!g.ClinicOutbox) return null;
   var who = tokenSubject();
   if (!who) return null;
-  if (!BQ) BQ = root.ClinicOutbox.queue('clinic-booking', who);
+  if (!BQ) BQ = g.ClinicOutbox.queue('clinic-booking', who);
   return BQ;
 }
 function enqueueBooking(payload) {
@@ -92,7 +92,7 @@ function enqueueBooking(payload) {
 }
 function flushBookings() {
   var q = bookQueue();
-  if (!q || !navigator.onLine || !global.SUPA) return Promise.resolve(null);
+  if (!q || !navigator.onLine || !g.SUPA) return Promise.resolve(null);
   return q.flush(function (op) {
     if (op.kind !== 'booking') return Promise.reject(new Error('نوع غير معروف'));
     var v = op.payload || {};
@@ -108,7 +108,7 @@ function flushBookings() {
     return r;
   }).catch(function () { return null; });
 }
-global.addEventListener('online', function () { setTimeout(flushBookings, 1200); });
+window.addEventListener('online', function () { setTimeout(flushBookings, 1200); });
 setTimeout(function () { flushBookings(); }, 4000);
 
 /* مسودة الحجز: الكلام اللي اتكتب في الفورم بيفضل بعد إعادة تحميل الصفحة */
