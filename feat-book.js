@@ -17,7 +17,14 @@ E.renderTpl=function(kind,c){
   day:c.date?E.relativeDayLabel(c.date):'',time:c.time?E.formatTimeAr(c.time):'',type:c.visitType||'',
   clinic:(c.settings&&c.settings.clinicName)||'العيادة',phone:(c.settings&&c.settings.clinicPhone)||'',
   address:(c.settings&&c.settings.clinicAddress)||''};
- return String(tpl).replace(/\{(\w+)\}/g,function(x,k){return m[k]!=null?m[k]:x;}).replace(/\s{2,}/g,' ').trim();
+ /* القوالب المحفوظة على السيرفر بتستخدم {{name}} {{when}} {{clinic}} — بنفهم الاتنين */
+ return String(tpl)
+  .replace(/\{\{name\}\}/g,m.patient)
+  .replace(/\{\{when\}\}/g,[m.date?'يوم '+m.date:'',m.time?'الساعة '+m.time:''].filter(Boolean).join(' '))
+  .replace(/\{\{clinic\}\}/g,m.clinic)
+  .replace(/\{\{link\}\}/g,(c&&c.link)||'')
+  .replace(/\{\{google\}\}/g,((c&&c.settings&&c.settings.googleReviewUrl)||''))
+  .replace(/\{(\w+)\}/g,function(x,k){return m[k]!=null?m[k]:x;}).replace(/\s{2,}/g,' ').trim();
 };
 E.defaultHours=function(){var h={};for(var d=0;d<7;d++)h[d]={on:d!==5,from:'16:00',to:'22:00',breakFrom:'',breakTo:''};return h;};
 function wd(dateStr){var p=E.cairoParts(new Date(E.cairoToInstant(dateStr,'12:00')));return p.weekday;}

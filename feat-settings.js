@@ -45,7 +45,9 @@ App.views.settings=function(s){
  var ro=mgr?'':' disabled style="background:#f1f1f4;color:#6f6f78"';
  var lockNote='<p class="hint">الحقول دي للمدير بس — ظاهرة للمراجعة ومش بتتعدل من حساب الاستقبال.</p>';
  var users=(s.settings.users&&s.settings.users.length)?s.settings.users:[{id:'u1',name:'استقبال',role:'reception'}];
- var tpl=E.tpls(s.settings),tps=types(s),hol=s.settings.holidays||[];
+ var savedTpl=(s.settings&&s.settings.templates)||{},tpl={};
+ E.MESSAGE_KINDS.forEach(function(k){tpl[k.id]=(savedTpl[k.id]&&String(savedTpl[k.id]).trim())?savedTpl[k.id]:SRV_TPL[k.id];});
+ var tps=types(s),hol=s.settings.holidays||[];
  return '<div class="page-head"><div class="page-title"><h1>الإعدادات</h1><p class="sub">'+((window.SUPA&&SUPA.enabled)?'البيانات على السيرفر':'كل حاجة محفوظة على الجهاز ده')+'</p></div></div>'+
  '<section class="card"><h2 class="sec">بيانات العيادة</h2>'+
   '<label class="field"><span>اسم العيادة (بيظهر في الرسايل)</span><input id="set-clinic" type="text" value="'+h(s.settings.clinicName||'')+'"'+ro+'></label>'+
@@ -88,7 +90,7 @@ App.views.settings=function(s){
   '<button class="btn btn-ghost btn-block" data-action="type.add2">إضافة نوع</button>':lockNote)+'</section>'+
  '<section class="card"><h2 class="sec">قوالب الرسايل</h2>'+
   '<p class="hint">متغيّرات: {{name}} {{when}} {{clinic}} {{link}} — النص اللي بيتحفظ هنا هو نفسه اللي المريض بياخده على واتساب.</p>'+
-  E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||'')+'</textarea></label>';}).join('')+
+  E.MESSAGE_KINDS.map(function(k){return '<label class="field"><span>'+h(k.label)+'</span><textarea rows="3" data-tpl="'+k.id+'">'+h(tpl[k.id]||SRV_TPL[k.id]||'')+'</textarea></label>';}).join('')+
   '<button class="btn btn-primary btn-block" data-action="tpl.save">حفظ القوالب</button></section>'+
  '<section class="card"><h2 class="sec">حسابك</h2>'+
   '<p class="hint">'+(window.SUPA&&SUPA.enabled?'مسجّل دخول بحساب: '+h(SUPA.email()||'—'):'التطبيق شغال على تخزين المتصفح.')+'</p>'+
@@ -118,6 +120,14 @@ App.afterRender=(function(orig){return function(){if(orig)orig.apply(this,argume
  if((location.hash||'').indexOf('/settings')>=0)loadServerTemplates();};})(App.afterRender);
 
 var PLACEHOLDER_NAMES=['العيادة','عيادة تجريبية'];
+/* القوالب بتتحفظ على السيرفر وبتترجم بـ {{name}} {{when}} {{clinic}} — الافتراضي هنا لازم بنفس الصيغة */
+var SRV_TPL={
+ confirm:'أهلاً {{name}}، موعدك في {{clinic}} اتأكد: {{when}}. لو محتاج تغيّره كلّمنا.',
+ reminder:'تذكير: موعدك في {{clinic}} {{when}}. مستنيينك.',
+ reschedule:'{{name}}، موعدك في {{clinic}} اتغيّر لـ {{when}}. لو الوقت مش مناسب كلّمنا.',
+ followup:'{{name}}، ازيك بعد الزيارة؟ لو في أي ألم أو سؤال بعد {{when}} كلّمنا في {{clinic}}.',
+ noshow:'أهلاً {{name}}، كان عندك موعد في {{clinic}} {{when}} ومجيتش. تحب نحجزلك موعد تاني؟'
+};
 App.actions['settings.save2']=function(){
  var nm=((document.getElementById('set-clinic')||{}).value||'').trim();
  if(!hasRealName(App.state)){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return;}

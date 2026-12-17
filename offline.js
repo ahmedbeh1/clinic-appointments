@@ -200,11 +200,13 @@
     App.actions['of.review'] = function () {
       var list = conflicts();
       if (!list.length) return App.toast('مفيش حاجة محتاجة مراجعة');
-      var html = '<h3 class="sec">عناصر محتاجة مراجعة</h3><p class="hint">اتغيّرت على السيرفر قبل ما تتزامن. اختار لكل واحد.</p>' +
+      var html = '<h3 class="sec">عناصر محتاجة مراجعة</h3>' +
+        '<p class="hint">السجل اتغيّر على السيرفر قبل ما تعديلك يتزامن. «صحّح» بيعيد تعديلك على النسخة الجديدة اللي على السيرفر، و«استبعد» بيسيب السيرفر زي ما هو ويلغي تعديلك.</p>' +
         list.map(function (it) {
           return '<div class="pay-row"><span>' + (it.label || it.kind) + '</span>' +
             '<small>' + (it.lastError || '') + '</small>' +
-            '<button class="mini" data-action="of.keep" data-id="' + it.id + '">شيل من الطابور</button></div>';
+            '<button class="mini" data-action="of.fix" data-id="' + it.id + '">صحّح</button>' +
+            '<button class="mini" data-action="of.keep" data-id="' + it.id + '">استبعد</button></div>';
         }).join('');
       App.openSheet('مراجعة', html);
     };
@@ -212,7 +214,39 @@
       drop(el.getAttribute('data-id'));
       App.closeSheet();
       paintBanner();
-      App.toast('اتشال من الطابور');
+      App.toast('اتشال — التعديل ده مش هيتطبق على السيرفر');
+    };
+    /* صحّح: بنقرأ النسخة الحالية من السيرفر ونعيد تطبيق التعديل عليها */
+    App.actions['of.fix'] = function (el) {
+      if (el && el.disabled) return;
+      var id = el.getAttribute('data-id');
+      var it = state.queue.filter(function (x) { return x.id === id; })[0];
+      if (!it) return App.toast('العنصر مش موجود');
+      if (el) el.disabled = true;
+      var fresh = Promise.resolve(null);
+      if (it.method === 'PATCH' && it.path) {
+        fresh = SUPA.rest(it.path).catch(function () { return null; });
+      }
+      fresh.then(function (rows) {
+        var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+        if (row && it.body && it.body.updated_at && row.updated_at) {
+          it.body.updated_at = row.updated_at;
+        }
+        it.state = 'pending';
+        it.tries = 0;
+        it.lastError = '';
+        save(); paintBanner();
+        return flush();
+      }).then(function (r) {
+        var still = conflicts().length;
+        App.closeSheet();
+        if (still) App.toast('لسه فيه عناصر محتاجة مراجعة — السيرفر رفض التعديل تاني', 'bad');
+        else App.toast('اتظبط — التعديل اتحفظ على السيرفر');
+        if (App.render) App.render();
+      }).catch(function (e) {
+        App.toast((e && e.message) || 'مش قادر أظبط العنصر ده', 'bad');
+        if (el) el.disabled = false;
+      });
     };
     global.addEventListener('online', function () { paintBanner(); flush(); });
     global.addEventListener('offline', function () { paintBanner(); });
