@@ -241,7 +241,11 @@
 
   App.actions['rem.del'] = function (el) {
     if (!isManager()) { App.toast('حذف الرسالة للمدير بس', 'bad'); return; }
-    if (!confirm('حذف الرسالة من الطابور نهائي؟')) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف الرسالة', 'الرسالة هتتشال من طابور الإرسال نهائي ومش هتتبعت.', 'أيوه، احذف الرسالة',
+        function () { el.setAttribute('data-ok', '1'); App.actions['rem.del'](el); });
+      return;
+    }
     rest('message_queue?id=eq.' + encodeURIComponent(el.getAttribute('data-id')), { method: 'DELETE' })
       .then(function () { App.toast('اتحذفت', 'ok'); paint(); })
       .catch(function (e) { App.toast(errText(e, 'مش عارف أحذف الرسالة'), 'bad'); });

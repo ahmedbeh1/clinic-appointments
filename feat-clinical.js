@@ -425,7 +425,11 @@
 
   App.actions['cn.delete'] = function (el) {
     if (!canClinical()) { App.toast('الملاحظات السريرية للدكتور والمدير بس', 'bad'); return; }
-    if (!confirm('حذف الملاحظة نهائي؟')) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف الملاحظة', 'الملاحظة هتتشال نهائي ومش هينفع نرجّعها.', 'أيوه، احذف الملاحظة',
+        function () { el.setAttribute('data-ok', '1'); App.actions['cn.delete'](el); });
+      return;
+    }
     var id = el.getAttribute('data-note');
     App.store.deleteClinicalNote(id).then(function () {
       App.closeSheet();
@@ -509,7 +513,11 @@
 
   App.actions['media.delete'] = function (el) {
     if (!canClinical()) { App.toast('الصور للدكتور والمدير بس', 'bad'); return; }
-    if (!confirm('حذف الصورة نهائي؟')) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف الصورة', 'الصورة/الأشعة هتتشال نهائي من ملف المريض ومش هينفع نرجّعها.', 'أيوه، احذف الصورة',
+        function () { el.setAttribute('data-ok', '1'); App.actions['media.delete'](el); });
+      return;
+    }
     var id = el.getAttribute('data-id');
     var m = mediaIndex[id];
     if (!m) return;

@@ -181,6 +181,13 @@ function paintArWhen(){
  });
 }
 document.addEventListener('change',function(e){if(e.target&&/^(f|rs)-(date|time)$/.test(e.target.id))paintArWhen();});
+/* اختيار الميعاد من الشبكة أو أزرار «دلوقتي/أقرب فاضي» بيحدّث سطر القراءة فورًا */
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(t&&t.closest&&(t.closest('#slot-grid')||t.closest('[data-action="book.now"]')||t.closest('[data-action="book.nextfree"]'))){
+  setTimeout(paintArWhen,0); setTimeout(paintArWhen,120);
+ }
+},true);
 document.addEventListener('input',function(e){if(e.target&&/^(f|rs)-(date|time)$/.test(e.target.id))paintArWhen();});
 function vals(){return{phone:(document.getElementById('f-phone')||{}).value||'',name:(document.getElementById('f-name')||{}).value||'',
  alert:(document.getElementById('f-alert')||{}).value||'',doctorId:(document.getElementById('f-doctor')||{}).value||'',
@@ -208,7 +215,11 @@ function paintFamily(){
  if(hint){hint.textContent=raw.trim()?(n.ok?'الرقم صح: '+n.display:'الرقم لسه مش مظبوط — لازم ١١ رقم يبدأوا بـ 01'):'اكتب الرقم، وأي حد من العيلة على نفس الرقم هيظهر';
   hint.className='hint'+(raw.trim()?(n.ok?' hint-ok':' hint-bad'):'');}
  if(!raw.trim()||!n.ok){box.innerHTML='';return;}
- App.store.patientsByPhone(E.phoneKey(raw)).then(function(rows){
+ (App.store.patientsByPhone(E.phoneKey(raw)).catch(function(){
+   /* بدون نت: بنبحث في المرضى المحمّلين على الجهاز بدل ما الشاشة تفضل فاضية */
+   var key=E.phoneKey(raw);
+   return (App.state.patients||[]).filter(function(x){return (x.phoneKey||E.phoneKey(x.phone))===key;});
+ })).then(function(rows){
   if(!rows.length){box.innerHTML='';return;}
   box.innerHTML='<div class="family"><div class="family-title">على الرقم ده '+rows.length+' مريض — اختار واحد أو كمّل باسم جديد:</div>'+
    rows.map(function(p){return '<button type="button" class="family-item" data-action="book.pickPatient" data-id="'+p.id+'">'+

@@ -50,7 +50,7 @@
   function wrapStore(store) {
     if (!store || store.__ofWrapped) return;
     store.__ofWrapped = true;
-    ['listPatients', 'listDoctors', 'listAppointments', 'listPayments', 'listInvoices', 'listExpenses', 'listMessages']
+    ['listPatients', 'listDoctors', 'listAppointments', 'listPayments', 'listInvoices', 'listExpenses', 'listMessages', 'patientsByPhone']
       .forEach(function (name) {
         var orig = store[name];
         if (typeof orig !== 'function') return;

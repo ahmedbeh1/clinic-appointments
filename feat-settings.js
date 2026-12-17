@@ -208,7 +208,7 @@ App.actions['doctor.remove']=function(el){
  if(!App.isManager()){App.toast('ده للمدير بس','bad');return;}
  var id=el.getAttribute('data-id'),d=docById(id);
  if(!d)return;
- if(!confirm('حذف الدكتور '+d.name+'؟ لو عليه مواعيد هيتوقف عن الحجز بدل ما يتمسح.'))return;
+ if(!el.getAttribute('data-ok')){App.askDelete('حذف الدكتور', 'لو عليه مواعيد هيتوقف عن الحجز بدل ما يتمسح، ومش هينفع نرجّعه.', 'أيوه، احذف الدكتور', function(){el.setAttribute('data-ok','1');App.actions['doctor.remove'](el);});return;}
  if(App.store.mode==='supa'&&window.SUPA){
   SUPA.rest('rpc/delete_doctor',{method:'POST',body:{p_id:id}}).then(function(r){
    App.toast(r&&r.deactivated?'الدكتور اتوقف — عليه مواعيد':'الدكتور اتحذف');
