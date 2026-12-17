@@ -128,7 +128,7 @@
           ((s.role === 'manager' || s.role === 'reception') ? '<button class="btn btn-ghost" data-action="money.collect" data-patient="' + p.id + '">تحصيل</button>' : '') +
           (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
           (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
-          (can('deletePatient') ? '<button class="btn btn-ghost btn-danger-text" data-action="patient.delete" data-id="' + p.id + '">حذف</button>' : '') +
+
         '</div>' +
         (p.medicalAlert ? '<div class="alert-box">⚠ تنبيه طبي: ' + h(p.medicalAlert) + '</div>' : '') +
         (p.notes ? '<div class="note-box">' + h(p.notes) + '</div>' : '') +
@@ -147,7 +147,9 @@
         '<div id="pt-timeline" class="tl-wrap"><p class="hint">بيتحمّل…</p></div>' +
         (can('clinicalNotes')
           ? '<h2 class="sec">الصور والأشعة</h2><div id="pt-media" class="media-wrap"></div>'
-          : '');
+          : '') +
+        /* حذف المريض بعيد عن أزرار الشغل اليومي — لينك صغير في آخر الصفحة */
+        (can('deletePatient') ? '<p class="foot-note"><button class="link danger" data-action="patient.delete" data-id="' + p.id + '">حذف ملف المريض</button></p>' : '');
       /* الملف الزمني بيتجمع في feat-clinical.js — الزيارات والملاحظات والصور
          والرسايل والتقييمات والمتابعات في ترتيب واحد */
       if (global.paintClinical) global.paintClinical(id);
@@ -332,6 +334,21 @@
     }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحذف', 'bad'); });
   };
 
+  /* تأكيد الحذف جوه التطبيق بالعربي — مش نافذة المتصفح */
+  var ASK = {};
+  App.askDelete = function (title, text, yesLabel, fn) {
+    var id = 'ask' + Math.random().toString(36).slice(2, 7);
+    ASK[id] = fn;
+    App.openSheet(title, '<p class="hint">' + h(text) + '</p>',
+      { footer: '<button class="btn btn-danger btn-block" data-action="ask.yes" data-ask="' + id + '">' + h(yesLabel) + '</button>' });
+  };
+  App.actions['ask.yes'] = function (el) {
+    var k = el.getAttribute('data-ask'), fn = ASK[k];
+    delete ASK[k];
+    App.closeSheet();
+    if (typeof fn === 'function') fn();
+  };
+
   App.actions['patient.delete'] = function (el) {
     var id = el.getAttribute('data-id');
     if (!E.roleCan(App.state.role, 'deletePatient')) { App.toast('حذف المريض للمدير بس', 'bad'); return; }
@@ -339,7 +356,11 @@
       if (!p) return;
       return App.store.listAppointments({ patientId: id }).then(function (appts) {
         var n = appts.length;
-        if (!confirm('حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. لو عليه فلوس (فاتورة أو دفعة) مش هيتحذف. مش ممكن نرجّعهم.')) return;
+        if (!el.getAttribute('data-ok')) {
+          App.askDelete('حذف المريض', 'حذف ' + p.name + '؟ هيتحذف معاه ' + n + ' موعد وكل الرسايل المسجلة عليه. لو عليه فلوس (فاتورة أو دفعة) مش هيتحذف. مش ممكن نرجّعهم.',
+            'أيوه، احذف المريض', function () { el.setAttribute('data-ok', '1'); App.actions['patient.delete'](el); });
+          return;
+        }
         /* على السيرفر الحذف بيتم في دالة بتتأكد إن اللي بيحذف مدير.
            صور المريض بتتشال من التخزين الأول — الصفوف بتتشال مع المريض تلقائيًا. */
         if (App.store.mode === 'supa' && window.SUPA) {

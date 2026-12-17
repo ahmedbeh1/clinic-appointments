@@ -784,6 +784,7 @@
   if (typeof origOpen === 'function') {
     App.actions['appt.open'] = function (el) {
       var res = origOpen.call(App.actions, el);
+      if (!canRx()) return res;   /* الاستقبال ملهوش روشتة — الزرار مش بيظهر أصلاً */
       var apptId = el.getAttribute('data-id') || '';
       var tries = 0;
       var iv = setInterval(function () {

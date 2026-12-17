@@ -182,7 +182,7 @@
     var paysHtml = pays.length ? pays.map(function (p) {
       return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
         '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(p.taken_by_name || whoName(p.taken_by)) + (p.method ? ' · ' + h(METHOD_AR[p.method] || p.method) : '') + '</small>' +
-        (isManager() ? '<button class="mini" data-action="money.delpay" data-id="' + p.id + '" data-appt="' + appt.id + '">حذف</button>' : '') +
+        (isManager() ? '<button class="link danger" data-action="money.delpay" data-id="' + p.id + '" data-appt="' + appt.id + '">حذف</button>' : '') +
         '</div>';
     }).join('') : '<p class="hint">مفيش دفعات لسه.</p>';
 
@@ -206,7 +206,7 @@
           '<button class="btn btn-primary" data-action="money.pay" data-id="' + inv.id + '" data-appt="' + appt.id + '">سجّل دفعة</button></div>' +
           '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p>'
         : '') +
-      (isManager() ? '<button class="btn btn-ghost btn-danger-text btn-block" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button>' : '');
+      (isManager() ? '<p class="foot-note"><button class="link danger" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button></p>' : '');
   }
 
   /* ---------------------- تحصيل سريع (من المال أو من المريض) ---------------------- */
@@ -469,7 +469,11 @@
 
   App.actions['money.delpay'] = function (el) {
     if (!isManager()) { App.toast('حذف الدفعة للمدير بس', 'bad'); return; }
-    if (!confirm('حذف الدفعة نهائي؟')) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف الدفعة', 'هتتشال من السجل نهائي ومش هينفع نرجّعها. الباقي على الفاتورة هيزيد تاني.', 'أيوه، احذف الدفعة',
+        function () { el.setAttribute('data-ok', '1'); App.actions['money.delpay'](el); });
+      return;
+    }
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
     rest('payments?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
       App.toast('الدفعة اتحذفت');
@@ -484,7 +488,11 @@
 
   App.actions['money.delinv'] = function (el) {
     if (!isManager()) { App.toast('حذف الفاتورة للمدير بس', 'bad'); return; }
-    if (!confirm('حذف الفاتورة وكل دفعاتها؟')) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف الفاتورة', 'الفاتورة هتتشال مع كل دفعاتها، والمريض هيتحسب عليه من غيرها. مفيش رجوع.', 'أيوه، احذف الفاتورة',
+        function () { el.setAttribute('data-ok', '1'); App.actions['money.delinv'](el); });
+      return;
+    }
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
     rest('invoices?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
       App.toast('الفاتورة اتحذفت');
@@ -718,7 +726,11 @@
 
   App.actions['money.delexp'] = function (el) {
     if (!isManager()) { App.toast('المصاريف للمدير بس', 'bad'); return; }
-    if (!confirm('حذف المصروف؟')) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('حذف المصروف', 'المصروف هيتشال من حساب الشهر ومش هينفع نرجّعه.', 'أيوه، احذف المصروف',
+        function () { el.setAttribute('data-ok', '1'); App.actions['money.delexp'](el); });
+      return;
+    }
     rest('expenses?id=eq.' + encodeURIComponent(el.getAttribute('data-id')), { method: 'DELETE' })
       .then(function () { App.toast('اتحذف'); paintMoney(); })
       .catch(function (e) { App.toast(errText(e, 'مش عارف أحذف'), 'bad'); });

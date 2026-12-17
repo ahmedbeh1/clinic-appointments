@@ -1,12 +1,12 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v96';
+var VERSION = 'stars-v97';
 var SHELL = [
   './',
   './index.html',
   './styles.css',
   './d1.css', './d2.css', './d3.css', './d4.css', './d5.css', './d6.css',
   './d8.css', './d9.css', './d10.css', './d11.css', './d12.css', './d13.css', './d14.css', './theme.css',
-  './supa-config.js', './supa.js', './storage.js', './offline.js', './core.js', './app.js', './views.js',
+  './supa-config.js', './supa.js', './storage.js', './offline.js', './offline-queue.js', './core.js', './app.js', './views.js',
   './feat-book.js', './feat-settings.js',
   './feat-msg.js', './feat-followup.js', './feat-review.js', './feat-reply.js', './feat-clinical.js', './feat-money.js', './feat-reminders.js', './feat-chart.js', './rx-pdf.js', './rx-library.js', './feat-rx.js', './wa-fix.js',
   './auth.js',
