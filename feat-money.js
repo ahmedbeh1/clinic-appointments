@@ -127,6 +127,9 @@
 
   function errText(e, fallback) {
     var m = (e && e.message) || '';
+    /* رسالة السيرفر العربي بتوصل زي ما هي — عشان المستخدم يفهم السبب الحقيقي */
+    var ar = m.match(/[\u0600-\u06FF][\u0600-\u06FF\s0-9%().،:\-]*/);
+    if (ar && ar[0] && ar[0].trim().length > 3) return ar[0].trim();
     if (m.indexOf('الخصم') >= 0) return 'الخصم للمدير بس';
     if (m.indexOf('مدفوعة') >= 0) return 'الفاتورة مدفوعة — مش بتتعدل';
     if (m.indexOf('فيها دفع') >= 0) return 'الفاتورة فيها دفع — التعديل للمدير بس';
@@ -519,7 +522,7 @@
         if (!clinic) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هطلع إيصال باسم مش متأكد منه', 'bad'); return; }
         var pname = (App.state.patients || []).filter(function (p) { return p.id === inv.patient_id; })[0];
         var rows = (pays || []).map(function (p) {
-          return '<tr><td>' + h(E.formatDateAr(cairoDay(p.paid_at))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(p.taken_by_name || whoName(p.taken_by)) + '</td></tr>';
+          return '<tr><td>' + h(E.formatDateAr(cairoDay(p.paid_at))) + '</td><td>' + money(p.amount) + ' ج</td><td>' + h(METHOD_AR[p.method] || p.method || '') + '</td><td>' + h(p.taken_by_name || whoName(p.taken_by)) + '</td></tr>';
         }).join('');
         var st = App.state.settings || {};
         var html = '<div class="receipt" id="receipt">' +
@@ -533,7 +536,7 @@
           '<div class="rc-row"><span>الإجمالي</span><b>' + money(inv.total) + ' ج</b></div>' +
           '<div class="rc-row"><span>اتدفع</span><b>' + money(inv.paid) + ' ج</b></div>' +
           '<div class="rc-row"><span>الباقي</span><b>' + money(Math.max(0, Number(inv.total) - Number(inv.paid))) + ' ج</b></div>' +
-          (rows ? '<table class="rc-table"><tr><th>التاريخ</th><th>المبلغ</th><th>استلمها</th></tr>' + rows + '</table>' : '') +
+          (rows ? '<table class="rc-table"><tr><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th><th>استلمها</th></tr>' + rows + '</table>' : '') +
           '</div>';
         App.openSheet('إيصال', html, { footer: '<button class="btn btn-primary btn-block" data-action="money.print">اطبع / شارك</button>' });
       });
