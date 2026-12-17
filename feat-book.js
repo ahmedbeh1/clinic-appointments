@@ -451,7 +451,7 @@ App.actions['appt.reschedule']=function(el){
 document.addEventListener('input',function(e){
  if(e.target&&e.target.closest&&e.target.closest('#book-form')){
   var b=bs();
-  if(e.target.id==='f-name')b.name=e.target.value;
+  if(e.target.id==='f-name'){b.name=e.target.value;if(!navigator.onLine)paintFamily();}
   else if(e.target.id==='f-time')b.time=e.target.value;
   else if(e.target.id==='f-date')b.date=e.target.value;
   else if(e.target.id==='f-alert')b.alert=e.target.value;

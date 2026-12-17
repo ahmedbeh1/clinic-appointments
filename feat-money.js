@@ -49,6 +49,10 @@
   function rest(path, opts) { return sup().rest(path, opts || {}); }
 
   /* ------------------------------ قراءة ------------------------------ */
+  /* آخر نسخة مخزّنة لجدول — بتمنع «Failed to fetch» والنت مقطوع */
+  function cachedRows(table) {
+    try { return (global.OF && OF.cachedTable) ? (OF.cachedTable(table) || []) : []; } catch (e) { return []; }
+  }
   function listInvoices(q) {
     q = q || {};
     var qs = ['select=*'];
@@ -163,7 +167,9 @@
     var box = document.getElementById('visit-money');
     if (!box || !appt) return;
     if (!sup() || !sup().rest) { box.innerHTML = '<p class="hint">الفلوس محتاجة السيرفر.</p>'; return; }
-    listInvoices({ appointmentId: appt.id }).then(function (rows) {
+    listInvoices({ appointmentId: appt.id }).catch(function () {
+      return cachedRows('invoices').filter(function (x) { return x.appointment_id === appt.id; });
+    }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) {
         var price = Number(appt.price) || 0;
@@ -174,7 +180,10 @@
             : '<p class="hint">الزيارة دي من غير سعر — عدّل سعر الزيارة أو اكتب السعر في الفاتورة الأول.</p>');
         return;
       }
-      return Promise.all([listPayments({ invoiceId: inv.id }), staffMap()]).then(function (r2) {
+      return Promise.all([
+        listPayments({ invoiceId: inv.id }).catch(function () { return cachedRows('payments').filter(function (x) { return x.invoice_id === inv.id; }); }),
+        staffMap().catch(function () { return []; })
+      ]).then(function (r2) {
         renderInvoice(box, appt, inv, r2[0] || []);
       });
     }).catch(function () {
@@ -253,7 +262,16 @@
     var q = 'appointments?select=id,date,time,patient_id,price,status,type_id&status=neq.cancelled&order=date.desc,time.desc&limit=40' +
       (patientId ? ('&patient_id=eq.' + encodeURIComponent(patientId)) : ('&date=gte.' + encodeURIComponent(today())));
     var invQ = 'invoices?select=*&appointment_id=is.null&order=created_at.desc&limit=40' + (patientId ? ('&patient_id=eq.' + encodeURIComponent(patientId)) : '');
-    Promise.all([rest(q), openInvoicesFor(), rest(invQ)]).then(function (r) {
+    /* بدون نت: بنكمل بآخر نسخة مخزّنة بدل ما الشاشة تطلع «Failed to fetch» */
+    Promise.all([
+      rest(q).catch(function () { return cachedRows('appointments'); }),
+      openInvoicesFor().catch(function () {
+        var byAppt = {};
+        cachedRows('invoices').forEach(function (i) { if (i && i.appointment_id) byAppt[i.appointment_id] = i; });
+        return byAppt;
+      }),
+      rest(invQ).catch(function () { return cachedRows('invoices'); })
+    ]).then(function (r) {
       if (!list || !list.isConnected) return;
       var appts = (r[0] || []).filter(function (a) { return a.status !== 'cancelled'; });
       var byAppt = r[1] || {};
@@ -400,7 +418,9 @@
     var amount = num((document.getElementById('pay-amount') || {}).value);
     var payMethod = ((document.getElementById('pay-method') || {}).value) || 'cash';
     if (!(amount > 0)) { if (el) el.disabled = false; App.toast('اكتب مبلغ الدفعة', 'bad'); return; }
-    (apptId ? listInvoices({ appointmentId: apptId }) : listInvoices({ id: id })).then(function (rows) {
+    (apptId ? listInvoices({ appointmentId: apptId }) : listInvoices({ id: id })).catch(function () {
+      return cachedRows('invoices').filter(function (x) { return apptId ? x.appointment_id === apptId : x.id === id; });
+    }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) { if (el) el.disabled = false; App.toast('مفيش فاتورة على الزيارة دي', 'bad'); return; }
       var left = Math.max(0, Number(inv.total) - Number(inv.paid));

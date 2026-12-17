@@ -8,6 +8,8 @@
   var state = null;
   var staleAt = 0;          /* آخر مرة عرضنا بيانات من الكاش */
   var flushing = false;
+  var bookQFn = null;       /* طابور الحجز (IndexedDB) — بيتحط من init */
+  var bookingPending = 0;
 
   /* ---------- كل حاجة على الجهاز مربوطة بالحساب اللي عملها ---------- */
   function tokenSub() {
@@ -172,6 +174,17 @@
     }
     save();
   }
+  /* آخر نسخة مخزّنة لجدول معيّن — بتستعملها الشاشات اللي بتسأل بفلتر مختلف كل مرة */
+  function cachedTable(table) {
+    syncOwner();
+    var best = null, bestTs = -1;
+    for (var k in state.cache) {
+      if (k.indexOf('rest:' + table) !== 0 && k.indexOf(table + ':') !== 0) continue;
+      var c = state.cache[k];
+      if (c && Array.isArray(c.data) && (c.ts || 0) > bestTs) { bestTs = c.ts || 0; best = c.data; }
+    }
+    return best;
+  }
   function cacheGet(fn, args) {
     var hit = state.cache[argKey(fn, args)];
     return hit && hit.data !== undefined ? hit : null;
@@ -308,7 +321,19 @@
       return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(ts));
     } catch (e) { return ''; }
   }
+  function refreshBookingCount() {
+    if (!bookQFn) return;
+    try {
+      var q = bookQFn();
+      if (!q || !q.personal) return;
+      q.personal().then(function (list) {
+        var n = (list || []).filter(function (x) { return x.state === 'pending'; }).length;
+        if (n !== bookingPending) { bookingPending = n; paintBanner(); }
+      }).catch(function () {});
+    } catch (e) {}
+  }
   function paintBanner() {
+    refreshBookingCount();
     var el = global.document.getElementById('of-banner');
     if (!el) {
       el = global.document.createElement('div');
@@ -325,12 +350,13 @@
     else if (staleAt) parts.push('النت ضعيف — بيانات آخر تحديث ' + fmtTime(staleAt));
     if (wait) parts.push(wait + ' في انتظار المزامنة');
     if (conf) parts.push(conf + ' محتاجة مراجعة');
+    if (bookingPending) parts.push(bookingPending + ' حجز على الجهاز');
     if (!parts.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
     el.classList.remove('hidden');
     el.innerHTML = '<span class="of-dot"></span><span>' + parts.join(' · ') + '</span>' +
       (conf ? '<button class="of-btn" data-action="of.review">راجع</button>' : '') +
       (wait && online() ? '<button class="of-btn" data-action="of.sync">زامن</button>' : '') +
-      ((wait || conf) ? '<button class="of-btn" data-action="of.queue">كل العمليات</button>' : '') +
+      ((wait || conf || bookingPending) ? '<button class="of-btn" data-action="of.queue">كل العمليات</button>' : '') +
       ((state.wipeWarn && !state.wipeDismissed) ? '<button class="of-btn" data-action="of.wipe">اعرف</button>' : '');
   }
 
@@ -432,6 +458,7 @@
         return global.ClinicOutbox.queue('clinic-booking', t);
       } catch (e) { return null; }
     }
+    bookQFn = bookingQueue;
     var STATE_AR = { pending: 'مستني النت', conflict: 'محتاج مراجعة', review: 'محتاج مراجعة' };
     function esc(v) {
       return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
@@ -485,7 +512,7 @@
     init: init, snapshot: snapshot, restore: restore, enqueue: enqueue, flush: flush,
     pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,
     queueApptStatus: queueApptStatus, statusPendingFor: statusPendingFor,
-    online: online, owner: owner, syncOwner: syncOwner, findCachedAppt: findCachedAppt,
+    online: online, owner: owner, syncOwner: syncOwner, findCachedAppt: findCachedAppt, cachedTable: cachedTable,
     markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
   };
 })(window);
