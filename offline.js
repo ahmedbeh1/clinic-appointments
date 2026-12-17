@@ -154,9 +154,43 @@
     }
     save();
   }
+  function cachePutRaw(key, data) {
+    state.cache[key] = { ts: Date.now(), data: data };
+    var keys = Object.keys(state.cache);
+    if (keys.length > 80) {
+      keys.sort(function (a, b) { return (state.cache[a].ts || 0) - (state.cache[b].ts || 0); });
+      for (var i = 0; i < keys.length - 80; i++) delete state.cache[keys[i]];
+    }
+    save();
+  }
   function cacheGet(fn, args) {
     var hit = state.cache[argKey(fn, args)];
     return hit && hit.data !== undefined ? hit : null;
+  }
+
+  /* بيلف قراءات SUPA.rest نفسها: أي شاشة اتفتحت والنت شغال بتفضل شغالة والنت مقطوع */
+  function wrapRest() {
+    if (!global.SUPA || !SUPA.rest || SUPA.__ofWrapped) return;
+    var orig = SUPA.rest;
+    SUPA.rest = function (path, opts) {
+      var method = (opts && opts.method) || 'GET';
+      var p = String(path || '');
+      if (method !== 'GET' || p.indexOf('rpc/') === 0 || p.indexOf('auth/') === 0) return orig.apply(SUPA, arguments);
+      var key = 'rest:' + p;
+      return orig.apply(SUPA, arguments).then(function (r) {
+        syncOwner();
+        cachePutRaw(key, r);
+        if (staleAt) { staleAt = 0; paintBanner(); }
+        return r;
+      }).catch(function (e) {
+        if (e && (e.status === 401 || e.status === 403)) throw e;
+        syncOwner();
+        var hit = state.cache[key];
+        if (hit && hit.data !== undefined) { staleAt = hit.ts; paintBanner(); return hit.data; }
+        throw e;
+      });
+    };
+    SUPA.__ofWrapped = true;
   }
 
   /* بيلف دوال المتجر: كل قراءة ناجحة بتتخزن، ولو النت قطع بنرجع آخر نسخة ونعلّم إنها قديمة */
@@ -308,10 +342,12 @@
     style();
     var App = global.App;
     if (!App) return;
+    wrapRest();
     if (App.store) wrapStore(App.store);
     var prevAR = App.afterRender;
     App.afterRender = function () {
       if (prevAR) prevAR.apply(this, arguments);
+      wrapRest();
       if (App.store && !App.store.__ofWrapped) wrapStore(App.store);
       paintBanner();
     };
