@@ -103,7 +103,7 @@ function flushBookings() {
     } }).then(function (saved) {
       return saved === 'queued_' + op.op ? { op: op.op, status: 'confirmed' } : null;
     });
-  }).then(function (r) {
+  }, function () { return tokenSubject(); }).then(function (r) {
     if (r && r.done) { App.toast('حجز كان مستني النت اتسجل على السيرفر'); if (App.render) App.render(); }
     return r;
   }).catch(function () { return null; });
@@ -377,6 +377,8 @@ document.addEventListener('input',function(e){
  if(e.target&&e.target.closest&&e.target.closest('#book-form')){
   var b=bs();
   if(e.target.id==='f-name')b.name=e.target.value;
+  else if(e.target.id==='f-time')b.time=e.target.value;
+  else if(e.target.id==='f-date')b.date=e.target.value;
   else if(e.target.id==='f-alert')b.alert=e.target.value;
   else if(e.target.id==='f-note')b.note=e.target.value;
   saveDraft();
