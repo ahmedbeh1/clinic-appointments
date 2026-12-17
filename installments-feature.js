@@ -1,9 +1,8 @@
-/* Test-project-only feature. Do not enable against production during review. */
+/* الأقساط ونسبة الأطباء — بيشتغل على المشروع اللي الصفحة متوصّلة بيه (S.url)، إنتاج أو اختبار. */
 (function (root) {
 'use strict';
 const E=root.Eyada, App=root.App, S=root.SUPA;
-const testOrigin='https://gyifkdpizefbsxkvazyh.supabase.co';
-if (!App||!E||!S||String(S.url).replace(/\/$/,'')!==testOrigin) return;
+if (!App||!E||!S||!S.url) return;
 const h=E.escapeHtml;
 const rpc=(name,body)=>S.rest('rpc/'+name,{method:'POST',body});
 const fmt=(n)=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(Number(n)/100)+' ج';
@@ -18,7 +17,7 @@ const label={deposit:'مقدم التقويم',monthly:'قسط شهري',before_
 const status=(root, msg)=>{if(root?.isConnected)root.textContent=msg;};
 function subject(){try{const part=S.token().split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const sub=JSON.parse(atob(part)).sub; return /^[0-9a-f-]{36}$/i.test(sub)?sub:'';}catch(_){return '';}}
 const boxes=new Map();
-function outbox(){const who=subject();if(!who||!root.ClinicOutbox)throw Error('سجّل دخول قبل تسجيل دفعة');if(!boxes.has(who)) boxes.set(who,root.ClinicOutbox.queue('stars-dental-test',who));return boxes.get(who);}
+function outbox(){const who=subject();if(!who||!root.ClinicOutbox)throw Error('سجّل دخول قبل تسجيل دفعة');if(!boxes.has(who)) boxes.set(who,root.ClinicOutbox.queue('stars-dental',who));return boxes.get(who);}
 function minor(v){const s=E.toLatinDigits(v).trim().replace('٫','.');if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(s))throw Error('اكتب مبلغ صحيح بالجنيه');const [p,d='']=s.split('.');const n=Number(p)*100+Number(d.padEnd(2,'0'));if(n<1)throw Error('المبلغ لازم يكون أكبر من صفر');return n;}
 async function pendingMark(target){try{const q=await outbox().personal();if(!target.isConnected||!q.length)return;target.textContent='عمليات على الجهاز: '+q.filter(x=>x.state==='pending').length+' معلّقة / '+q.filter(x=>x.state==='review').length+' للمراجعة. مش داخلة في الرصيد. ';const btn=document.createElement('button');btn.type='button';btn.className='btn btn-ghost';btn.style.marginInlineStart='8px';btn.dataset.action='plan.outbox';btn.textContent='اعرض العمليات';target.appendChild(btn);}catch(_){}}
 const reviewLabels={'duplicate-payment':'مبلغ زي ده متسجل قبل كده — أكّد لو دي دفعة تانية','booking-conflict':'الوقت اتحجز أو الحجز محتاج مراجعة','invoice-changed':'الفاتورة أو مبلغ الدفعة محتاج مراجعة','invalid-date':'ميعاد الحجز أو بياناته اتغيّرت','not-authorized':'الحساب مش مخوّل بتأكيد العملية'};
@@ -108,14 +107,41 @@ App.actions['plan.confirmActor']=el=>{if(!canManager())return;const inv=attr(el,
 App.actions['plan.saveActor']=async el=>{if(!canManager()||el.disabled)return;const doc=document.querySelector('#plan-performer')?.value;if(!doc)return App.toast('اختار دكتور','bad');el.disabled=true;try{await rpc('clinic_share_confirm',{p_invoice:attr(el,'invoice'),p_doctor:doc});App.closeSheet();App.toast('اتسجل الدكتور المنفّذ');}catch(e){App.toast(e.message||'المنفّذ ما اتحفظش','bad');}finally{el.disabled=false;}};
 App.actions['plan.fittingDone']=async el=>{if(!['doctor','manager'].includes(App.state.role)||el.disabled)return;el.disabled=true;try{await rpc('clinic_plan_finish_fitting',{p_invoice:attr(el,'invoice')});App.closeSheet();renderCurrent();App.toast('تم تسجيل مرحلة التركيب؛ ده مش تسجيل دفعة');}catch(e){App.toast(e.message||'المرحلة ما اتحفظتش','bad');}finally{el.disabled=false;}};
 /* الفواتير اللي عليها خطة وناقصها تأكيد الطبيب المنفّذ — أساس الحالة الفاضية في تقرير النسبة */
+/* التأكيد على السيرفر بيقبل بس فاتورة إجراء واحد وزيارة منتهية لنفس المريض —
+   فبنفلتر القايمة على نفس الشرط عشان كل زرار «تأكيد» يشتغل فعلاً */
+async function eligibleMissing(rows){
+  if(!rows||!rows.length)return {ok:[],blocked:0};
+  try{
+    const ids=rows.map(x=>x.invoice_id);
+    const invs=await S.rest('invoices?select=id,appointment_id,lines,total,paid&id=in.('+ids.map(encodeURIComponent).join(',')+')');
+    const apptIds=(invs||[]).map(i=>i.appointment_id).filter(Boolean);
+    const appts=apptIds.length?await S.rest('appointments?select=id,status,patient_id&id=in.('+apptIds.map(encodeURIComponent).join(',')+')'):[];
+    const done={};(appts||[]).forEach(a=>{if(a&&a.status==='done')done[a.id]=true;});
+    const byId={};(invs||[]).forEach(i=>{byId[i.id]=i;});
+    const ok=rows.filter(x=>{const i=byId[x.invoice_id];return !!i&&!!i.appointment_id&&!!done[i.appointment_id]&&Array.isArray(i.lines)&&i.lines.length===1;})
+      .map(x=>{const i=byId[x.invoice_id];return Object.assign({},x,{paid:Number(i.paid||0),total:Number(i.total||0)});});
+    return {ok:ok,blocked:rows.length-ok.length};
+  }catch(_){return {ok:rows,blocked:0};}
+}
 async function paintMissing(){
   const box=document.getElementById('plan-share-missing');if(!box)return;
   status(box,'بيتحمّل…');
   try{
-    const rows=await rpc('clinic_share_unconfirmed',{});
+    const all=await rpc('clinic_share_unconfirmed',{});
     if(!box.isConnected)return;
-    if(!rows||!rows.length){box.innerHTML='<p class="hint">كل الفواتير اللي عليها خطة متأكد لها الطبيب المنفّذ — أي دفعة تتأكد بعد كده بتتحسب لصاحبها.</p>';return;}
-    box.innerHTML=rows.map(x=>'<div class="pay-row"><span>'+h((x.invoice_number?'#'+x.invoice_number+' · ':'')+(x.patient_name||''))+'</span><small>'+h(fmt(Number(x.remaining_minor||0)))+' باقي</small><button class="mini" data-action="plan.confirmOne" data-invoice="'+h(x.invoice_id)+'">تأكيد</button></div>').join('')+'<button class="btn btn-ghost btn-block" data-action="plan.confirmAll">تأكيد الجماعي</button>';
+    const res=await eligibleMissing(all||[]);
+    const rows=res.ok;
+    if(!rows.length){
+      if(!(all||[]).length){
+        box.innerHTML='<p class="hint">مفيش أرقام تتحسب الشهر ده، ومفيش أي فاتورة عليها خطة أقساط لسه. أول ما تتعمل خطة، النسبة هتتحسب من الدفعات المؤكدة اللي عليها «الطبيب المنفّذ».</p>';
+        return;
+      }
+      box.innerHTML='<p class="hint">مفيش أرقام تتحسب الشهر ده. كل الفواتير اللي عليها خطة متأكد لها الطبيب المنفّذ — أي دفعة تتأكد بعد كده بتتحسب لصاحبها.</p>'+
+        (res.blocked?('<p class="hint">فيه '+res.blocked+' فاتورة عليها خطة لسه مش جاهزة للتأكيد (الزيارة مش منتهية أو الفاتورة أكتر من إجراء).</p>'):'');
+      return;
+    }
+    box.innerHTML=rows.map(x=>'<div class="pay-row"><span>'+h((x.invoice_number?'#'+x.invoice_number+' · ':'')+(x.patient_name||''))+'</span><small>'+(Number(x.total||0)>0?('محصّل '+h(fmt(Number(x.paid||0)*100))+' من '+h(fmt(Number(x.total||0)*100))):'')+'</small><button class="mini" data-action="plan.confirmOne" data-invoice="'+h(x.invoice_id)+'">تأكيد</button></div>').join('')+(res.blocked?('<p class="hint">فيه '+res.blocked+' فاتورة عليها خطة لسه مش جاهزة للتأكيد (الزيارة مش منتهية أو الفاتورة أكتر من إجراء).</p>'):'')+
+      '<button class="btn btn-ghost btn-block" data-action="plan.confirmAll">تأكيد الجماعي</button>';
   }catch(_){
     box.innerHTML='<p class="hint">مفيش دفعة مؤكدة منسوبة لطبيب مشارك — النسبة بتتحسب من الدفعات المؤكدة اللي عليها «الطبيب المنفّذ». افتح كارت الخطة واضغط «تأكيد الطبيب المنفّذ (٤٠٪)».</p>';
   }
@@ -127,8 +153,8 @@ function performerSheet(title,hint,action,labelTxt){
 App.actions['plan.confirmOne']=el=>{if(!canManager())return;performerSheet('تأكيد الطبيب المنفّذ','اختار الدكتور اللي نفّذ الإجراء على الفاتورة دي.','plan.confirmSave','أكد');const b=document.querySelector('#sheet [data-action="plan.confirmSave"]');if(b)b.setAttribute('data-invoice',attr(el,'invoice'));};
 App.actions['plan.confirmSave']=async el=>{if(!canManager()||el.disabled)return;const doc=document.querySelector('#plan-performer')?.value;const inv=attr(el,'invoice');if(!doc)return App.toast('اختار دكتور','bad');el.disabled=true;try{await rpc('clinic_share_confirm',{p_invoice:inv,p_doctor:doc});App.closeSheet();App.toast('اتسجل الطبيب المنفّذ — التقرير اتحدّث');App.actions['plan.report']();}catch(e){App.toast(e.message||'التأكيد ما اتحفظش','bad');el.disabled=false;}};
 App.actions['plan.confirmAll']=()=>{if(!canManager())return;performerSheet('تأكيد جماعي','هيتأكد نفس الطبيب لكل الفواتير اللي عليها خطة ولسه من غير تأكيد.','plan.confirmSaveAll','أكّد الكل');};
-App.actions['plan.confirmSaveAll']=async el=>{if(!canManager()||el.disabled)return;const doc=document.querySelector('#plan-performer')?.value;if(!doc)return App.toast('اختار دكتور','bad');el.disabled=true;try{const rows=await rpc('clinic_share_unconfirmed',{});if(!rows||!rows.length)throw Error('مفيش فواتير ناقصة تأكيد');let ok=0,fail=0;for(const x of rows){try{await rpc('clinic_share_confirm',{p_invoice:x.invoice_id,p_doctor:doc});ok++;}catch(_){fail++;}}App.closeSheet();App.actions['plan.report']();App.toast(fail?('اتأكد '+ok+' · فشل '+fail):('اتأكد '+ok+' فاتورة'));}catch(e){App.toast(e.message||'التأكيد الجماعي ما اتمش','bad');el.disabled=false;}};
-App.actions['plan.report']=async ()=>{if(!canManager())return;const mon=E.todayKey().slice(0,7);App.openSheet('نسبة الأطباء', '<p class="hint">٤٠٪ من الدفعات المؤكدة في الشهر · بتوقيت القاهرة.</p><label class="field"><span>شهر العرض</span><div class="plan-date-field"><output id="plan-share-month-ar">'+h(arMonth(mon))+'</output><input type="month" aria-label="شهر العرض" id="plan-share-month" value="'+mon+'"></div></label><div id="plan-share-data" class="list" aria-live="polite"></div>');const month=document.querySelector('#plan-share-month'),target=document.querySelector('#plan-share-data');let seq=0;const draw=async()=>{if(!month.value)return;document.getElementById('plan-share-month-ar').textContent=arMonth(month.value);const n=++seq;status(target,'بيتحمّل…');try{const rows=await rpc('clinic_share_report',{p_month:month.value+'-01'});if(!target.isConnected||n!==seq)return;target.innerHTML=rows.length?rows.map(x=>'<div class="card"><b>'+h(x.doctor_name)+'</b><p class="sub">محصّل '+h(fmt(x.collected*100))+' · المستحق '+h(fmt(x.share*100))+'</p></div>').join(''):'<p class="hint">مفيش أرقام تتحسب الشهر ده. فيه فواتير عليها خطة ولسه محتاجة «تأكيد الطبيب المنفّذ» — أكّدها من هنا والتقرير هيتحدّث فورًا.</p><div id="plan-share-missing" class="list" aria-live="polite"></div>';if(!rows.length)paintMissing();}catch(_){status(target,'التقرير غير متاح حاليًا.');}};month.addEventListener('input',draw);draw();};
+App.actions['plan.confirmSaveAll']=async el=>{if(!canManager()||el.disabled)return;const doc=document.querySelector('#plan-performer')?.value;if(!doc)return App.toast('اختار دكتور','bad');el.disabled=true;try{const all=await rpc('clinic_share_unconfirmed',{});const rows=(await eligibleMissing(all||[])).ok;if(!rows.length)throw Error('مفيش فواتير جاهزة للتأكيد');let ok=0,fail=0;for(const x of rows){try{await rpc('clinic_share_confirm',{p_invoice:x.invoice_id,p_doctor:doc});ok++;}catch(_){fail++;}}App.closeSheet();App.actions['plan.report']();App.toast(fail?('اتأكد '+ok+' · فشل '+fail):('اتأكد '+ok+' فاتورة'));}catch(e){App.toast(e.message||'التأكيد الجماعي ما اتمش','bad');el.disabled=false;}};
+App.actions['plan.report']=async ()=>{if(!canManager())return;const mon=E.todayKey().slice(0,7);App.openSheet('نسبة الأطباء', '<p class="hint">٤٠٪ من الدفعات المؤكدة في الشهر · بتوقيت القاهرة.</p><label class="field"><span>شهر العرض</span><div class="plan-date-field"><output id="plan-share-month-ar">'+h(arMonth(mon))+'</output><input type="month" aria-label="شهر العرض" id="plan-share-month" value="'+mon+'"></div></label><div id="plan-share-data" class="list" aria-live="polite"></div>');const month=document.querySelector('#plan-share-month'),target=document.querySelector('#plan-share-data');let seq=0;const draw=async()=>{if(!month.value)return;document.getElementById('plan-share-month-ar').textContent=arMonth(month.value);const n=++seq;status(target,'بيتحمّل…');try{const rows=await rpc('clinic_share_report',{p_month:month.value+'-01'});if(!target.isConnected||n!==seq)return;target.innerHTML=rows.length?rows.map(x=>'<div class="card"><b>'+h(x.doctor_name)+'</b><p class="sub">محصّل '+h(fmt(x.collected*100))+' · المستحق '+h(fmt(x.share*100))+'</p></div>').join(''):'<div id="plan-share-missing" class="list" aria-live="polite"></div>';if(!rows.length)paintMissing();}catch(_){status(target,'التقرير غير متاح حاليًا.');}};month.addEventListener('input',draw);draw();};
 root.queueExistingClinicBooking=async function(input){
   if(!canBilling())throw Error('الحجز مش متاح للحساب ده');
   const q=outbox();if((await q.personal()).some(x=>x.kind==='booking'&&x.payload.patientId===input.patientId&&x.payload.doctorId===input.doctorId&&x.payload.date===input.date&&x.payload.time===input.time))throw Error('الحجز ده موجود بالفعل في قائمة الانتظار');
