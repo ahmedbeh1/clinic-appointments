@@ -498,6 +498,12 @@
           '</div>' +
           '<div class="appt-side">' +
             '<span class="badge ' + st.cls + '">' + h(st.label) + '</span>' +
+            (function () {
+              /* حالة مسجّلة على الجهاز ولسه ما اتزامنتش */
+              var q = null;
+              try { q = global.OF && OF.statusPendingFor ? OF.statusPendingFor(a.id) : null; } catch (e) {}
+              return q ? '<span class="badge money-partial">مستني النت</span>' : '';
+            })() +
             '<div class="appt-actions">' +
               (canSt && (a.status === 'booked' || a.status === 'confirmed') ?
                 '<button class="mini" data-action="status.set" data-id="' + a.id + '" data-status="arrived">وصل</button>' : '') +

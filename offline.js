@@ -27,6 +27,27 @@
   function pending() { return state.queue.filter(function (x) { return x.state === 'pending'; }); }
   function conflicts() { return state.queue.filter(function (x) { return x.state === 'conflict'; }); }
 
+  /* ---------- تغيير حالة موعد أوفلاين ---------- */
+  function queueApptStatus(appt, status, reason) {
+    if (!appt || !appt.id) return null;
+    var log = (appt.statusLog || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
+    var item = enqueue({
+      kind: 'appt_status',
+      path: 'appointments?id=eq.' + encodeURIComponent(appt.id),
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: { status: status, status_log: log, updated_at: new Date().toISOString() },
+      label: 'حالة موعد: ' + (appt.patientName || appt.patientId || '') + ' → ' + status
+    });
+    state.statusPending = state.statusPending || {};
+    state.statusPending[appt.id] = status;
+    save(); paintBanner();
+    return item;
+  }
+  function statusPendingFor(id) {
+    return (state.statusPending && state.statusPending[id]) || null;
+  }
+
   /* ------------------------------ كاش القراءات ------------------------------ */
   function argKey(fn, args) {
     try { return fn + ':' + JSON.stringify([].slice.call(args || [])); } catch (e) { return fn + ':?'; }
@@ -120,6 +141,10 @@
           it.state = 'conflict'; it.lastError = 'اتغيّر على السيرفر قبل كده';
         } else {
           state.queue = state.queue.filter(function (x) { return x.id !== it.id; });
+          if (it.kind === 'appt_status' && state.statusPending) {
+            var m = /id=eq\.([^&]+)/.exec(String(it.path || ''));
+            if (m) delete state.statusPending[decodeURIComponent(m[1])];
+          }
           done++;
         }
         save();
@@ -257,6 +282,7 @@
   global.OF = {
     init: init, snapshot: snapshot, restore: restore, enqueue: enqueue, flush: flush,
     pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,
+    queueApptStatus: queueApptStatus, statusPendingFor: statusPendingFor,
     online: online, markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
   };
 })(window);

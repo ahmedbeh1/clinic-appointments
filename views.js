@@ -231,13 +231,30 @@
   };
 
   /* ------------------------------ الحالات ------------------------------ */
+  /* الحالة: لو النت قطع بنسجلها على الجهاز وبتتزامن لوحدها — مش فشل صامت */
+  function offlineStatus(id, status, reason) {
+    var a = (App.state.appointments || []).filter(function (x) { return x.id === id; })[0];
+    if (!a || !global.OF || !OF.queueApptStatus) return false;
+    var it = OF.queueApptStatus(a, status, reason);
+    if (!it) return false;
+    a.status = status;
+    App.toast('النت مقطوع — الحالة اتسجلت على الجهاز وهتتزامن لوحدها');
+    App.render();
+    if (App.afterRender) App.afterRender();
+    return true;
+  }
+  function statusFailed(id, status, reason, e) {
+    var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+    if (network && offlineStatus(id, status, reason)) return;
+    App.toast((e && e.message) || 'مش عارف أغيّر الحالة', 'bad');
+  }
   App.actions['status.set'] = function (el) {
     var id = el.getAttribute('data-id');
     var status = el.getAttribute('data-status');
     App.store.setAppointmentStatus(id, status, '').then(function () {
       App.toast('اتغيّر لـ ' + E.statusMeta(status).label);
       App.render();
-    });
+    }).catch(function (e) { statusFailed(id, status, '', e); });
   };
 
   App.actions['noshow.open'] = function (el) {
@@ -253,7 +270,7 @@
   App.actions['noshow.pick'] = function (el) {
     var id = el.getAttribute('data-id');
     var reason = el.getAttribute('data-reason') || (document.getElementById('ns-custom') || {}).value || 'مش محدد';
-    App.store.setAppointmentStatus(id, 'no_show', reason).then(function () {
+    App.store.setAppointmentStatus(id, 'no_show', reason).catch(function (e) { statusFailed(id, 'no_show', reason, e); }).then(function () {
       App.closeSheet();
       App.toast('اتسجل إنه مجاش: ' + reason);
       App.render();
