@@ -136,6 +136,29 @@
 
   var STATUS_AR = { unpaid: 'مش مدفوعة', partial: 'مدفوعة جزئي', paid: 'مدفوعة' };
 
+  /* دفعات اتسجلت على الجهاز ولسه ما اتزامنتش */
+  function queuedPayments(invoiceId) {
+    try {
+      if (!global.OF || !OF.pending) return [];
+      return OF.pending().filter(function (x) {
+        if (x.kind !== 'payment') return false;
+        var b = x.body && x.body[0];
+        return b && b.invoice_id === invoiceId;
+      }).map(function (x) { return x.body[0]; });
+    } catch (e) { return []; }
+  }
+  function queuePayment(payload) {
+    if (!global.OF || !OF.enqueue) return null;
+    return OF.enqueue({
+      kind: 'payment',
+      path: 'payments',
+      method: 'POST',
+      prefer: 'resolution=ignore-duplicates,return=minimal',
+      body: [payload],
+      label: 'دفعة ' + payload.amount + ' ج · ' + payload.patient_id
+    });
+  }
+
   global.paintInvoice = function (appt) {
     var box = document.getElementById('visit-money');
     if (!box || !appt) return;
@@ -179,12 +202,17 @@
     }).join('');
 
     var left = Math.max(0, Number(inv.total) - Number(inv.paid));
-    var paysHtml = pays.length ? pays.map(function (p) {
+    var queuedPays = queuedPayments(inv.id);
+    var queuedHtml = queuedPays.map(function (p) {
+      return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
+        '<small><span class="badge money-partial">مستني النت</span> ' + h(METHOD_AR[p.method] || p.method) + '</small></div>';
+    }).join('');
+    var paysHtml = (queuedHtml + (pays.length ? pays.map(function (p) {
       return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
         '<small>' + h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(p.taken_by_name || whoName(p.taken_by)) + (p.method ? ' · ' + h(METHOD_AR[p.method] || p.method) : '') + '</small>' +
         (isManager() ? '<button class="link danger" data-action="money.delpay" data-id="' + p.id + '" data-appt="' + appt.id + '">حذف</button>' : '') +
         '</div>';
-    }).join('') : '<p class="hint">مفيش دفعات لسه.</p>';
+    }).join('') : '')) || '<p class="hint">مفيش دفعات لسه.</p>';
 
     box.innerHTML = '<h3 class="sec">الفاتورة' + (inv.number ? ' #' + inv.number : '') + ' <span class="badge money-' + shown + '">' + STATUS_AR[shown] + '</span></h3>' +
       '<div class="inv">' + lines +
@@ -417,9 +445,26 @@
           }
         }, 700);
       }).catch(function (e) {
+        /* النت قطع؟ الدفعة بتتسجل على الجهاز بنفس مفتاحها وبتتزامن لوحدها */
+        var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+        var payload = { id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: payMethod, taken_by: who(), taken_by_name: staffLabel() };
+        if (network && queuePayment(payload)) {
+          el.disabled = false;
+          el.removeAttribute('data-pay-id');
+          App.toast('النت مقطوع — الدفعة اتسجلت على الجهاز وهتتزامن لوحدها');
+          var a0 = { id: apptId || '', patientId: inv.patient_id };
+          if (global.paintInvoice) global.paintInvoice(a0);
+          decorateCards();
+          return;
+        }
         el.disabled = false;
         App.toast(errText(e, 'مش عارف أسجل الدفعة'), 'bad');
       });
+    }).catch(function (e) {
+      /* فشل قراءة الفاتورة نفسها (مفيش كاش) — رسالة مفهومة بدل ما يقع بصمت */
+      if (el) el.disabled = false;
+      var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+      App.toast(network ? 'مش قادر أقرأ الفاتورة من غير نت — افتح الشاشة مرة وأنت متصل' : errText(e, 'مش عارف أسجل الدفعة'), 'bad');
     });
   };
 
