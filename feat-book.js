@@ -61,9 +61,14 @@ function refresh(){var s=App.state;return Promise.all([App.store.getSettings(),A
  .then(function(r){s.settings=r[0]||{};s.doctors=r[1]||[];s.patients=r[2]||[];s.role=s.settings.role||s.role;});}
 function types(s){var t=s.settings.visitTypes;return(t&&t.length)?t:E.DEFAULT_VISIT_TYPES;}
 function docById(id){return App.state.doctors.filter(function(d){return d.id===id;})[0];}
-function bs(){App.pending.book=App.pending.book||{};var b=App.pending.book;
+/* مسودة الحجز: الكلام اللي اتكتب في الفورم بيفضل بعد إعادة تحميل الصفحة */
+var DRAFT_KEY='eyada_book_draft_v1';
+function loadDraft(){try{var raw=localStorage.getItem(DRAFT_KEY);if(!raw)return null;var o=JSON.parse(raw);return o&&typeof o==='object'?o:null;}catch(e){return null;}}
+function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(App.pending.book||{}));}catch(e){}}
+function clearDraft(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}}
+function bs(){if(!App.pending.book||!Object.keys(App.pending.book).length){var d=loadDraft();App.pending.book=d||{};}var b=App.pending.book;
  if(!b.typeId)b.typeId=types(App.state)[0]?types(App.state)[0].id:'';
- if(!b.date)b.date=App.state.date||E.todayKey();return b;}
+ if(!b.date)b.date=App.state.date||E.todayKey();saveDraft();return b;}
 /* ---------- شاشة الحجز ---------- */
 var bookOpen=false; /* جلسة حجز مفتوحة — أي خروج منها بيمسح الحالة المعلقة */
 App.views.book=function(s,params){
@@ -76,7 +81,7 @@ App.views.book=function(s,params){
  return '<div class="page-head"><div class="page-title"><h1>حجز موعد</h1>'+
   '<p class="sub">المريض، الدكتور، والوقت من الجريد</p></div></div>'+
  '<form id="book-form" class="form" autocomplete="off" data-action="book.submit">'+
-  '<label class="field"><span>رقم التليفون (هو الهوية)</span><input id="f-phone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(pre?pre.phone:'')+'" required><small id="phone-hint" class="hint">اكتب الرقم، وأي حد من العيلة على نفس الرقم هيظهر</small></label>'+
+  '<label class="field"><span>رقم التليفون (هو الهوية)</span><input id="f-phone" type="tel" inputmode="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(b.phone||(pre?pre.phone:''))+'" required><small id="phone-hint" class="hint">اكتب الرقم، وأي حد من العيلة على نفس الرقم هيظهر</small></label>'+
   '<div id="family-box"></div><div id="pat-summary"></div>'+
   '<label class="field"><span>اسم المريض</span><input id="f-name" type="text" placeholder="الاسم بالكامل" value="'+h(pre?pre.name:'')+'" required></label>'+
   '<label class="field"><span>تنبيه طبي</span><input id="f-alert" type="text" placeholder="حساسية، ضغط، سكر… (اختياري)" value="'+h(pre?pre.medicalAlert||'':'')+'"></label>'+
@@ -204,7 +209,7 @@ App.actions['book.submit']=function(el,ev){
    if(clash)throw new Error('الوقت ده محجوز — اختار ميعاد تاني من الجريد');
    return App.store.saveAppointment({patientId:patient.id,doctorId:v.doctorId,date:v.date,time:v.time,typeId:vt.id,
     durationMin:vt.minutes,price:vt.price,status:'booked',note:v.note,walkin:!!b.walkin,paid:false,createdBy:s.role});
-  }).then(function(appt){App.pending.book={};App.state.date=v.date;
+  }).then(function(appt){App.pending.book={};clearDraft();App.state.date=v.date;
    return refresh().then(function(){App.go('/today');setTimeout(function(){showSaved(appt,patient);},120);});});
  }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أحفظ','bad');});
 };
@@ -216,7 +221,7 @@ function showSaved(appt,patient){
   App.openSheet('الموعد اتحفظ','<div class="ok-big">✓</div><p class="center">'+h(patient.name)+' — '+h(E.formatDateAr(appt.date))+
    ' الساعة '+h(E.formatTimeAr(appt.time))+'</p><p class="hint center">'+h(vt.name)+' · '+appt.durationMin+' دقيقة · '+appt.price+' ج</p>',
    {footer:foot+'<button class="btn btn-primary btn-block" data-action="sheet.close">تمام</button>'});
-  if(!text)App.toast('مفيش نص محفوظ للتأكيد — اكتبه في القوالب الأول','bad');
+  if(!text)App.toast('الموعد اتحفظ — بس مفيش قالب تأكيد محفوظ، فمفيش زرار واتساب. تقدر تكتبه من الإعدادات › القوالب');
  });
 }
 /* ---------- ورقة الموعد ---------- */
@@ -286,11 +291,12 @@ App.actions['appt.reschedule']=function(el){
    App.openSheet('اتأجل — ابعت للمريض','<p class="hint">الموعد الجديد: '+h(E.formatDateAr(a.date))+' الساعة '+h(E.formatTimeAr(a.time))+
     '</p><label class="field"><span>نص الرسالة</span><textarea id="msg-text" rows="4">'+h(text||'')+'</textarea></label>',
     {footer:foot});
-   if(!text)App.toast('مفيش نص محفوظ لتغيير الموعد — اكتبه في القوالب الأول','bad');
+   if(!text)App.toast('اتأجل — بس مفيش قالب لتغيير الموعد، فمفيش زرار واتساب. تقدر تكتبه من الإعدادات › القوالب');
   });
  }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أأجل','bad');});
 };
-document.addEventListener('input',function(e){if(e.target&&e.target.id==='f-phone')paintFamily();});
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='f-phone'){bs().phone=e.target.value;saveDraft();paintFamily();}
+ if(e.target&&(e.target.id==='f-note'||e.target.id==='f-time')){bs();saveDraft();}});
 document.addEventListener('change',function(e){if(!e.target)return;
  if(e.target.id==='f-doctor')paintGrid();
  if(e.target.id==='f-date'){bs().date=e.target.value;paintGrid();}});
@@ -301,6 +307,6 @@ function keepAlert(p,alert){
 }
 /* أي خروج من شاشة الحجز بيمسح الحالة المعلقة (المريض/الوقت/الواك إن) */
 window.addEventListener('hashchange',function(){
- if((location.hash||'').indexOf('#/book')!==0){bookOpen=false;App.pending.book={};}
+ if((location.hash||'').indexOf('#/book')!==0){bookOpen=false;App.pending.book={};clearDraft();}
 });
 })(window);
