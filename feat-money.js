@@ -142,9 +142,12 @@
     listInvoices({ appointmentId: appt.id }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) {
+        var price = Number(appt.price) || 0;
         box.innerHTML = '<h3 class="sec">الفاتورة</h3>' +
           '<p class="hint">مفيش فاتورة على الزيارة دي.</p>' +
-          (canTakeMoney() ? '<button class="btn btn-primary btn-block" data-action="money.create" data-appt="' + appt.id + '">اعمل فاتورة (' + money(Number(appt.price) || 0) + ' ج)</button>' : '');
+          (price > 0
+            ? (canTakeMoney() ? '<button class="btn btn-primary btn-block" data-action="money.create" data-appt="' + appt.id + '">اعمل فاتورة (' + money(price) + ' ج)</button>' : '')
+            : '<p class="hint">الزيارة دي من غير سعر — عدّل سعر الزيارة أو اكتب السعر في الفاتورة الأول.</p>');
         return;
       }
       return Promise.all([listPayments({ invoiceId: inv.id }), staffMap()]).then(function (r2) {
@@ -204,6 +207,51 @@
         : '') +
       (isManager() ? '<button class="btn btn-ghost btn-danger-text btn-block" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button>' : '');
   }
+
+  /* ---------------------- تحصيل سريع (من المال أو من المريض) ---------------------- */
+  function openInvoicesFor(apptIds) {
+    return listInvoices({}).then(function (rows) {
+      var byAppt = {};
+      (rows || []).forEach(function (i) { if (i.appointment_id) byAppt[i.appointment_id] = i; });
+      return byAppt;
+    });
+  }
+  App.actions['money.collect'] = function (el) {
+    if (!canTakeMoney()) return;
+    var patientId = (el && el.getAttribute('data-patient')) || '';
+    App.openSheet('تحصيل', '<p class="hint">اختار زيارة عليها باقي أو من غير فاتورة.</p><div id="collect-list"><p class="hint">بيتحمّل…</p></div>');
+    var list = document.getElementById('collect-list');
+    var q = 'appointments?select=id,date,time,patient_id,price,status,type_id&status=neq.cancelled&order=date.desc,time.desc&limit=40' +
+      (patientId ? ('&patient_id=eq.' + encodeURIComponent(patientId)) : ('&date=gte.' + encodeURIComponent(today())));
+    Promise.all([rest(q), openInvoicesFor()]).then(function (r) {
+      if (!list || !list.isConnected) return;
+      var appts = (r[0] || []).filter(function (a) { return a.status !== 'cancelled'; });
+      var byAppt = r[1] || {};
+      if (!appts.length) { list.innerHTML = '<p class="hint">مفيش زيارات مفتوحة. اعمل زيارة الأول من «حجز».</p>'; return; }
+      var rows = appts.map(function (a) {
+        var p = (App.state.patients || []).filter(function (x) { return x.id === a.patient_id; })[0] || {};
+        var inv = byAppt[a.id];
+        var left = inv ? Math.max(0, Number(inv.total) - Number(inv.paid)) : null;
+        var state = inv ? (left > 0 ? 'باقي ' + money(left) + ' ج' : 'مدفوعة') : 'من غير فاتورة';
+        return '<button class="row-link" data-action="money.collectOpen" data-appt="' + h(a.id) + '">' +
+          '<span class="row-main"><b>' + h(p.name || 'مريض') + '</b><small>' + h(E.formatDateAr(a.date)) + ' · ' + h(E.formatTimeAr(a.time)) + ' · ' + h(state) + '</small></span>' +
+          '<span class="row-side">‹</span></button>';
+      }).join('');
+      list.innerHTML = rows;
+    }).catch(function (e) {
+      if (list && list.isConnected) list.innerHTML = '<p class="hint">' + h((e && e.message) || 'مش عارف أحمّل الزيارات') + '</p>';
+    });
+  };
+  App.actions['money.collectOpen'] = function (el) {
+    var id = el && el.getAttribute('data-appt');
+    if (!id) return;
+    App.store.getAppointment(id).then(function (a) {
+      if (!a) return App.toast('الزيارة مش موجودة', 'bad');
+      var p = (App.state.patients || []).filter(function (x) { return x.id === a.patientId; })[0] || {};
+      App.openSheet('تحصيل · ' + (p.name || ''), '<div id="visit-money"></div>');
+      global.paintInvoice(a);
+    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أفتح الزيارة', 'bad'); });
+  };
 
   App.actions['money.create'] = function (el) {
     if (el && el.disabled) return;
@@ -473,7 +521,8 @@
   /* ------------------------------ شاشة المال ------------------------------ */
   App.views.money = function () {
     return '<div class="page-head"><div class="page-title"><h1>المال</h1>' +
-        '<p class="sub">' + (isManager() ? 'المحصّل والمستحق والمصاريف' : 'المحصّل والمستحق') + '</p></div></div>' +
+        '<p class="sub">' + (isManager() ? 'المحصّل والمستحق والمصاريف' : 'المحصّل والمستحق') + '</p></div>' +
+        (canTakeMoney() ? '<button class="btn btn-primary" data-action="money.collect">تحصيل</button>' : '') + '</div>' +
       '<div class="segmented" id="money-tabs">' +
         '<button class="seg' + (App.pending.moneyTab === 'today' || !App.pending.moneyTab ? ' seg-active' : '') + '" data-action="money.tab" data-tab="today">النهاردة</button>' +
         '<button class="seg' + (App.pending.moneyTab === 'month' ? ' seg-active' : '') + '" data-action="money.tab" data-tab="month">الشهر</button>' +

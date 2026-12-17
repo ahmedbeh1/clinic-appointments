@@ -125,6 +125,7 @@
         '<div class="quick-row">' +
           '<a class="btn btn-ghost" href="tel:' + h(E.phoneKey(p.phone)) + '">اتصال</a>' +
           (can('clinicalNotes') ? '<button class="btn btn-ghost" data-action="rx.fromVisit" data-patient="' + p.id + '">روشتة</button>' : '') +
+          ((s.role === 'manager' || s.role === 'reception') ? '<button class="btn btn-ghost" data-action="money.collect" data-patient="' + p.id + '">تحصيل</button>' : '') +
           (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
           (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
           (can('deletePatient') ? '<button class="btn btn-ghost btn-danger-text" data-action="patient.delete" data-id="' + p.id + '">حذف</button>' : '') +
