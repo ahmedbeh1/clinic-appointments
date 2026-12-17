@@ -710,6 +710,7 @@
     ]).then(function (res) {
       if (seq !== moneySeq) return;   /* رد قديم — التاب اتغير، متغطيش على الجديد */
       clearTimeout(slow);
+      lastPeriod = { tab: tab, from: from, to: to || null };
       var pays = res[0] || [], invs = res[1] || [], exps = res[2] || [], appts = res[3] || [];
       var collected = pays.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
       var billed = invs.reduce(function (s, i) { return s + (Number(i.total) || 0); }, 0);
@@ -720,7 +721,7 @@
       var due = invs.filter(function (i) { return Number(i.paid) < Number(i.total); });
       box.innerHTML =
         '<div class="money-cards">' +
-          '<div class="money-big"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
+          '<div class="money-big" role="button" tabindex="0" data-action="money.collected" style="cursor:pointer"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
           '<div class="money-big money-warn"><span>' + money(outstanding) + ' ج</span><small>المستحق</small></div>' +
           (isManager() ? '<div class="money-big money-bad"><span>' + money(spent) + ' ج</span><small>المصاريف</small></div>' +
             '<div class="money-big money-ok"><span>' + money(collected - spent) + ' ج</span><small>الصافي</small></div>' : '') +
@@ -866,6 +867,7 @@
     injectCss();
     wrapOpen();
     setTimeout(wrapOpen, 800);
+    hookPatientInvoices();
     var prev = App.afterRender;
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
@@ -879,6 +881,262 @@
       }, 150);
     });
     setTimeout(decorateCards, 2000);
+  }
+
+
+  /* ------------------------------ المحصّل: مين حصّل كام ------------------------------ */
+  var lastPeriod = { tab: 'today', from: null, to: null };
+  function clockAr(ts) {
+    try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(ts)); }
+    catch (e) { return ''; }
+  }
+  App.actions['money.collected'] = function () {
+    var from = lastPeriod.from, to = lastPeriod.to;
+    Promise.all([listPayments({ from: from, to: to || undefined }), staffMap()]).then(function (r) {
+      var pays = r[0] || [];
+      var byWho = {};
+      pays.forEach(function (p) {
+        var k = (p.taken_by_name || whoName(p.taken_by) || 'غير معروف').trim();
+        byWho[k] = (byWho[k] || 0) + (Number(p.amount) || 0);
+      });
+      var pats = {};
+      (App.state.patients || []).forEach(function (x) { pats[x.id] = x.name; });
+      var keys = Object.keys(byWho).sort(function (a, b) { return byWho[b] - byWho[a]; });
+      var totals = keys.map(function (k) {
+        return '<div class="detail-row"><span>' + h(k) + '</span><b>' + money(byWho[k]) + ' ج</b></div>';
+      }).join('');
+      var total = pays.reduce(function (s2, p) { return s2 + (Number(p.amount) || 0); }, 0);
+      var rows = pays.map(function (p) {
+        return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
+          '<small>' + h(pats[p.patient_id] || 'مريض') + ' · ' + h(METHOD_AR[p.method] || p.method || '') +
+          ' · ' + h(clockAr(p.paid_at)) + ' · ' + h((p.taken_by_name || whoName(p.taken_by) || '—')) + '</small></div>';
+      }).join('');
+      App.openSheet('التحصيل — ' + (lastPeriod.tab === 'today' ? 'النهاردة' : 'الشهر'),
+        '<div class="detail-row"><span>الإجمالي</span><b>' + money(total) + ' ج</b></div>' +
+        '<h3 class="sec">إجمالي كل موظف</h3>' + (totals || '<p class="hint">مفيش دفعات في الفترة دي.</p>') +
+        '<h3 class="sec">الدفعات (' + pays.length + ')</h3>' + (rows || '<p class="hint">مفيش دفعات في الفترة دي.</p>'));
+    }).catch(function () { App.toast('مش عارف أحمّل الدفعات دلوقتي', 'bad'); });
+  };
+
+  /* ------------------------------ فواتير المريض ------------------------------ */
+  function statusOf(inv) {
+    var t = Number(inv.total) || 0, p2 = Number(inv.paid) || 0;
+    if (t > 0 && p2 >= t) return 'مدفوعة';
+    return p2 > 0 ? 'مدفوعة جزئي' : 'مش مدفوعة';
+  }
+  function mountPatientInvoices() {
+    var root = document.getElementById('app');
+    if (!root) return;
+    var m = String(location.hash || '').match(/^#\/patient\/([^\/?]+)/);
+    var box = document.getElementById('clinic-invoices');
+    if (!m) { if (box) box.remove(); return; }
+    if (!box) { box = document.createElement('div'); box.id = 'clinic-invoices'; box.className = 'card'; root.appendChild(box); }
+    var pid = decodeURIComponent(m[1]);
+    if (box.dataset.patient !== pid) { box.dataset.patient = pid; }
+    paintPatientInvoices(box, pid);
+  }
+  function paintPatientInvoices(box, patientId) {
+    if (!box || !box.isConnected || !patientId) return;
+    listInvoices({ patientId: patientId }).then(function (rows) {
+      if (!box.isConnected) return;
+      rows = (rows || []).slice().sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+      var list = rows.map(function (i) {
+        var left = Math.max(0, Number(i.total) - Number(i.paid));
+        return '<div class="pay-row"><span>' + money(left) + ' ج باقي</span>' +
+          '<small>فاتورة' + (i.number ? ' #' + i.number : '') + ' · ' + h(E.formatDateAr(cairoDay(i.created_at))) +
+          ' · إجمالي ' + money(i.total) + ' · اتدفع ' + money(i.paid) + ' · ' + h(statusOf(i)) + '</small>' +
+          '<button class="mini" data-action="pinv.open" data-id="' + h(i.id) + '">فتح</button>' +
+          (canTakeMoney() && left > 0 ? '<button class="mini mini-ok" data-action="pinv.pay" data-id="' + h(i.id) + '">تحصيل</button>' : '') +
+          '</div>';
+      }).join('');
+      box.innerHTML = '<h2 class="sec">فواتير المريض</h2>' +
+        (canTakeMoney() ? '<button class="btn btn-ghost btn-block" data-action="pinv.new" data-patient="' + h(patientId) + '">+ فاتورة جديدة</button>' : '') +
+        (rows.length ? list : '<p class="hint">مفيش فواتير للمريض ده.</p>');
+    }).catch(function () {
+      if (box.isConnected) box.innerHTML = '<h2 class="sec">فواتير المريض</h2><p class="hint">الفواتير مش متاحة دلوقتي.</p>';
+    });
+  }
+  function invoiceSheet(inv, pays) {
+    var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+    var lines = (inv.lines || []).map(function (l, i) {
+      return '<div class="inv-line">' +
+        (isManager()
+          ? '<input class="inv-line-label" data-pinv-label="' + i + '" value="' + h(l.label || '') + '">' +
+            '<input class="inv-line-amount" type="number" inputmode="decimal" min="0" step="1" data-pinv-amount="' + i + '" value="' + (Number(l.amount) || 0) + '">'
+          : '<span class="inv-line-label-ro">' + h(l.label || '') + '</span><span class="inv-line-amount-ro">' + money(l.amount) + ' ج</span>') +
+        '</div>';
+    }).join('');
+    var paysHtml = (pays && pays.length ? pays.map(function (p) {
+      return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span><small>' +
+        h(E.formatDateAr(cairoDay(p.paid_at))) + ' · ' + h(p.taken_by_name || whoName(p.taken_by) || '') +
+        (p.method ? ' · ' + h(METHOD_AR[p.method] || p.method) : '') + '</small></div>';
+    }).join('') : '<p class="hint">مفيش دفعات لسه.</p>');
+    return '<div class="inv">' + lines +
+      '<div class="inv-line inv-disc"><span>خصم</span>' +
+        (isManager() ? '<input type="number" inputmode="decimal" min="0" step="1" id="pinv-disc" value="' + (Number(inv.discount) || 0) + '">' : '<span class="inv-line-amount-ro">' + money(inv.discount) + ' ج</span>') +
+      '</div>' +
+      '<div class="inv-total"><span>الإجمالي</span><b>' + money(inv.total) + ' ج</b></div>' +
+      '<div class="inv-total"><span>اتدفع</span><b>' + money(inv.paid) + ' ج</b></div>' +
+      '<div class="inv-total inv-due"><span>الباقي</span><b>' + money(left) + ' ج</b></div></div>' +
+      '<h3 class="sec">الدفعات</h3>' + paysHtml +
+      (isManager() ? '<p class="foot-note"><button class="link danger" data-action="pinv.del" data-id="' + h(inv.id) + '">حذف الفاتورة</button></p>' : '');
+  }
+  App.actions['pinv.open'] = function (el) {
+    var id = el.getAttribute('data-id');
+    Promise.all([listInvoices({ id: id }), listPayments({ invoiceId: id }), staffMap()]).then(function (r) {
+      var inv = (r[0] || [])[0];
+      if (!inv) return App.toast('الفاتورة مش موجودة', 'bad');
+      var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+      App.openSheet('فاتورة' + (inv.number ? ' #' + inv.number : ''), invoiceSheet(inv, r[1] || []),
+        { footer: (isManager() ? '<button class="btn btn-primary btn-block" data-action="pinv.save" data-id="' + h(inv.id) + '">حفظ التعديل</button>' : '') });
+    }).catch(function () { App.toast('مش عارف أفتح الفاتورة', 'bad'); });
+  };
+  App.actions['pinv.save'] = function (el) {
+    if (!isManager() || el.disabled) return;
+    var id = el.getAttribute('data-id');
+    var lines = [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pinv-label]'), function (inp) {
+      var i = inp.getAttribute('data-pinv-label');
+      var amt = document.querySelector('[data-pinv-amount="' + i + '"]');
+      lines.push({ label: inp.value || '', amount: num(amt && amt.value) });
+    });
+    var disc = document.getElementById('pinv-disc');
+    var dval = disc ? num(disc.value) : 0;
+    var sub = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0);
+    el.disabled = true;
+    listInvoices({ id: id }).then(function (rows) {
+      var inv = (rows || [])[0];
+      if (!inv) throw new Error('الفاتورة مش موجودة');
+      var paid = Number(inv.paid) || 0;
+      if (sub - dval < paid) throw new Error('الإجمالي مينفعش يبقى أقل من المدفوع (' + money(paid) + ' ج)');
+      return patchInvoice(id, { lines: lines, discount: dval }).then(function () {
+        App.closeSheet();
+        App.toast('الفاتورة اتحفظت');
+        var box = document.getElementById('clinic-invoices');
+        if (box && box.dataset.patient) paintPatientInvoices(box, box.dataset.patient);
+        if (String(location.hash).indexOf('#/money') === 0) paintMoney();
+      });
+    }).catch(function (e) {
+      App.toast((e && e.message) || 'مش عارف أحفظ الفاتورة', 'bad');
+    }).then(function () { el.disabled = false; });
+  };
+  App.actions['pinv.pay'] = function (el) {
+    var id = el.getAttribute('data-id');
+    listInvoices({ id: id }).then(function (rows) {
+      var inv = (rows || [])[0];
+      if (!inv) return App.toast('الفاتورة مش موجودة', 'bad');
+      var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+      if (left <= 0) return App.toast('الفاتورة مدفوعة بالكامل');
+      App.openSheet('تحصيل فاتورة' + (inv.number ? ' #' + inv.number : ''),
+        '<p class="hint">الباقي على الفاتورة ' + money(left) + ' ج</p>' +
+        '<div class="pay-add"><input id="pinv-amount" type="number" inputmode="decimal" min="1" step="1" placeholder="المبلغ">' +
+        '<select id="pinv-method" class="pay-method"><option value="cash">نقدي</option><option value="vodafone_cash">فودافون كاش</option><option value="instapay">إنستاباي</option><option value="card">كارت / فيزا</option></select></div>',
+        { footer: '<button class="btn btn-primary btn-block" data-action="pinv.payDo" data-id="' + h(inv.id) + '">سجّل دفعة</button>' });
+    }).catch(function () { App.toast('مش عارف أفتح الفاتورة', 'bad'); });
+  };
+  App.actions['pinv.payDo'] = function (el) {
+    if (el.disabled) return;
+    var id = el.getAttribute('data-id');
+    var amount = num((document.getElementById('pinv-amount') || {}).value);
+    var method = (document.getElementById('pinv-method') || {}).value || 'cash';
+    if (!(amount > 0)) return App.toast('اكتب مبلغ الدفعة', 'bad');
+    el.disabled = true;
+    var payId = el.getAttribute('data-pay-id');
+    if (!payId) { payId = uid('pay'); el.setAttribute('data-pay-id', payId); }
+    listInvoices({ id: id }).then(function (rows) {
+      var inv = (rows || [])[0];
+      if (!inv) throw new Error('الفاتورة مش موجودة');
+      var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+      if (amount > left) throw new Error('الباقي على الفاتورة ' + money(left) + ' ج بس');
+      var payload = { id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: method, taken_by: who(), taken_by_name: staffLabel() };
+      return rest('payments', { method: 'POST', body: [payload], prefer: 'resolution=ignore-duplicates,return=minimal' }).then(function () {
+        App.closeSheet();
+        App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج');
+        var box = document.getElementById('clinic-invoices');
+        if (box && box.dataset.patient) paintPatientInvoices(box, box.dataset.patient);
+        if (String(location.hash).indexOf('#/money') === 0) paintMoney();
+      }).catch(function (e) {
+        var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+        if (network && queuePayment(payload)) {
+          App.closeSheet();
+          App.toast('النت مقطوع — الدفعة اتسجلت على الجهاز وهتتزامن لوحدها');
+          return;
+        }
+        throw e;
+      });
+    }).catch(function (e) {
+      App.toast(errText(e, (e && e.message) || 'مش عارف أسجل الدفعة'), 'bad');
+    }).then(function () { el.disabled = false; });
+  };
+  App.actions['pinv.new'] = function (el) {
+    if (!canTakeMoney()) return;
+    var pid = el.getAttribute('data-patient');
+    App.openSheet('فاتورة جديدة',
+      '<div id="pinv-lines">' + [0, 1].map(function (i) {
+        return '<div class="inv-line"><input class="inv-line-label" data-new-label="' + i + '" placeholder="البند" value="">' +
+          '<input class="inv-line-amount" type="number" inputmode="decimal" min="0" step="1" data-new-amount="' + i + '" placeholder="0" value=""></div>';
+      }).join('') + '</div>' +
+      '<button class="btn btn-ghost btn-block" data-action="pinv.addLine">+ بند تاني</button>' +
+      '<div class="inv-line inv-disc"><span>خصم</span><input type="number" inputmode="decimal" min="0" step="1" id="pinv-new-disc" value="0"></div>' +
+      '<p class="hint">الفاتورة دي مستقلة — مش مربوطة بموعد.</p>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="pinv.create" data-patient="' + h(pid) + '">احفظ الفاتورة</button>' });
+  };
+  App.actions['pinv.addLine'] = function () {
+    var box = document.getElementById('pinv-lines');
+    if (!box) return;
+    var i = box.querySelectorAll('[data-new-label]').length;
+    var d = document.createElement('div');
+    d.className = 'inv-line';
+    d.innerHTML = '<input class="inv-line-label" data-new-label="' + i + '" placeholder="البند" value="">' +
+      '<input class="inv-line-amount" type="number" inputmode="decimal" min="0" step="1" data-new-amount="' + i + '" placeholder="0" value="">';
+    box.appendChild(d);
+  };
+  App.actions['pinv.create'] = function (el) {
+    if (!canTakeMoney() || el.disabled) return;
+    var pid = el.getAttribute('data-patient');
+    var lines = [];
+    Array.prototype.forEach.call(document.querySelectorAll('[data-new-label]'), function (inp) {
+      var i = inp.getAttribute('data-new-label');
+      var amt = document.querySelector('[data-new-amount="' + i + '"]');
+      var label = (inp.value || '').trim();
+      var v = num(amt && amt.value);
+      if (label || v > 0) lines.push({ label: label || 'بند', amount: v });
+    });
+    if (!lines.length) return App.toast('اكتب بند واحد على الأقل', 'bad');
+    var disc = num((document.getElementById('pinv-new-disc') || {}).value);
+    var sub = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0);
+    if (sub - disc <= 0) return App.toast('إجمالي الفاتورة لازم يكون أكبر من صفر', 'bad');
+    el.disabled = true;
+    writeInvoice({ id: uid('inv'), appointment_id: null, patient_id: pid, lines: lines, discount: disc, created_by: who() }).then(function () {
+      App.closeSheet();
+      App.toast('الفاتورة اتعملت');
+      var box = document.getElementById('clinic-invoices');
+      if (box && box.dataset.patient) paintPatientInvoices(box, box.dataset.patient);
+    }).catch(function (e) {
+      App.toast(errText(e, 'مش عارف أعمل الفاتورة'), 'bad');
+    }).then(function () { el.disabled = false; });
+  };
+  App.actions['pinv.del'] = function (el) {
+    if (!isManager()) return;
+    var id = el.getAttribute('data-id');
+    if (!global.confirm('تحذف الفاتورة دي؟')) return;
+    rest('invoices?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }).then(function () {
+      App.closeSheet();
+      App.toast('الفاتورة اتحذفت');
+      var box = document.getElementById('clinic-invoices');
+      if (box && box.dataset.patient) paintPatientInvoices(box, box.dataset.patient);
+      if (String(location.hash).indexOf('#/money') === 0) paintMoney();
+    }).catch(function (e) { App.toast(errText(e, 'مش عارف أحذف الفاتورة'), 'bad'); });
+  };
+
+  /* مونتاج قسم الفواتير في ملف المريض */
+  function hookPatientInvoices() {
+    var prev = App.afterRender;
+    App.afterRender = function () {
+      if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
+      try { mountPatientInvoices(); } catch (e) {}
+    };
+    window.addEventListener('hashchange', function () { setTimeout(function () { try { mountPatientInvoices(); } catch (e) {} }, 150); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook);
