@@ -79,6 +79,7 @@
       s.doctors = res[1] || [];
       s.patients = res[2] || [];
       s.dataReady = true; /* البيانات وصلت — قبل كده الشاشة بتقول بنجهّز مش مريض محذوف */
+      try { if (global.OF && OF.snapshot) OF.snapshot(s); } catch (e) {}
       /* الدور جاي من الحساب اللي داخل بيه، مش من صف الإعدادات المشترك */
       var sessionRole = '';
       try { sessionRole = localStorage.getItem('eyada_role') || ''; } catch (e) {}
@@ -894,6 +895,8 @@
     /* بنطلب من المتصفح إنه مايمسحش البيانات تلقائيًا */
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     App.store = global.EyadaStorage.create();
+    /* وضع عدم الاتصال: كاش القراءات + طابور الكتابة — قبل أول تحميل */
+    try { if (global.OF && OF.init) OF.init(); } catch (e) {}
     /* تليفون المريض بيتعرض بشكله المفهوم من غير أي كتابة على السيرفر */
     (function wrapPhoneDisplay() {
       var st = App.store;
@@ -916,7 +919,28 @@
         }
         throw err;
       })
-      .catch(bootFail);
+      .catch(function (err) {
+        /* النت قطع؟ بنفتح بآخر بيانات معروفة ونقول إنها قديمة — بدل شاشة ميتة */
+        var snap = null;
+        try { snap = global.OF && OF.restore ? OF.restore() : null; } catch (e) {}
+        var hardRefusal = !!(err && err.status && err.status >= 400 && err.status < 500);
+        if (snap && snap.ts && !hardRefusal) {
+          var st = App.state;
+          st.settings = snap.settings || {};
+          st.settingsOk = !!snap.settingsOk;
+          st.doctors = snap.doctors || [];
+          st.patients = snap.patients || [];
+          st.dataReady = true;
+          st.offline = true;
+          st.offlineTs = snap.ts;
+          try { OF.markStale(snap.ts); } catch (e2) {}
+          render();
+          if (App.afterRender) App.afterRender();
+          document.body.classList.add('ready');
+          return;
+        }
+        bootFail(err);
+      });
   }
 
   // مستمع واحد لكل الأفعال

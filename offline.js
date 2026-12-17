@@ -1,0 +1,226 @@
+/* offline.js — التطبيق يشتغل من غير نت: آخر بيانات معروفة + طابور كتابة بيتأكد من السيرفر
+   قواعد: مفيش حاجة بتتعلّم «اتحفظت» غير لما السيرفر يأكد. الطابور بيفضل بعد الريستارت. */
+(function (global) {
+  'use strict';
+  var KEY = 'eyada_offline_v1';
+  var state = load();
+  var staleAt = 0;          /* آخر مرة عرضنا بيانات من الكاش */
+  var flushing = false;
+
+  function load() {
+    try {
+      var raw = global.localStorage.getItem(KEY);
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && typeof o === 'object') {
+        o.snap = o.snap || { ts: 0, settings: null, doctors: null, patients: null };
+        o.cache = o.cache || {};
+        o.queue = o.queue || [];
+        return o;
+      }
+    } catch (e) {}
+    return { snap: { ts: 0, settings: null, doctors: null, patients: null }, cache: {}, queue: [] };
+  }
+  function save() {
+    try { global.localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function online() { return global.navigator.onLine !== false; }
+  function pending() { return state.queue.filter(function (x) { return x.state === 'pending'; }); }
+  function conflicts() { return state.queue.filter(function (x) { return x.state === 'conflict'; }); }
+
+  /* ------------------------------ كاش القراءات ------------------------------ */
+  function argKey(fn, args) {
+    try { return fn + ':' + JSON.stringify([].slice.call(args || [])); } catch (e) { return fn + ':?'; }
+  }
+  function cachePut(fn, args, data) {
+    state.cache[argKey(fn, args)] = { ts: Date.now(), data: data };
+    /* منمسحش الكاش القديم كله؛ بس نحدد حجمه */
+    var keys = Object.keys(state.cache);
+    if (keys.length > 60) {
+      keys.sort(function (a, b) { return (state.cache[a].ts || 0) - (state.cache[b].ts || 0); });
+      for (var i = 0; i < keys.length - 60; i++) delete state.cache[keys[i]];
+    }
+    save();
+  }
+  function cacheGet(fn, args) {
+    var hit = state.cache[argKey(fn, args)];
+    return hit && hit.data !== undefined ? hit : null;
+  }
+
+  /* بيلف دوال المتجر: كل قراءة ناجحة بتتخزن، ولو النت قطع بنرجع آخر نسخة ونعلّم إنها قديمة */
+  function wrapStore(store) {
+    if (!store || store.__ofWrapped) return;
+    store.__ofWrapped = true;
+    ['listPatients', 'listDoctors', 'listAppointments', 'listPayments', 'listInvoices', 'listExpenses', 'listMessages']
+      .forEach(function (name) {
+        var orig = store[name];
+        if (typeof orig !== 'function') return;
+        store[name] = function () {
+          var args = arguments, self = this;
+          return orig.apply(self, args).then(function (r) {
+            cachePut(name, args, r);
+            if (staleAt) { staleAt = 0; paintBanner(); }
+            return r;
+          }).catch(function (e) {
+            var hit = cacheGet(name, args);
+            if (hit) { staleAt = hit.ts; paintBanner(); return hit.data; }
+            throw e;
+          });
+        };
+      });
+  }
+
+  /* ------------------------------ لقطة البداية ------------------------------ */
+  function snapshot(st) {
+    if (!st) return;
+    state.snap = {
+      ts: Date.now(),
+      settings: st.settings || null,
+      doctors: st.doctors || null,
+      patients: st.patients || null,
+      settingsOk: !!st.settingsOk
+    };
+    save();
+  }
+  function restore() {
+    var s = state.snap;
+    if (!s || !s.ts) return null;
+    return s;
+  }
+
+  /* ------------------------------ الطابور ------------------------------ */
+  function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function enqueue(op) {
+    var item = {
+      id: op.id || uid('op_'), kind: op.kind || 'write', path: op.path, method: op.method || 'POST',
+      body: op.body, prefer: op.prefer, at: Date.now(), state: 'pending', label: op.label || '', tries: 0, lastError: ''
+    };
+    state.queue.push(item);
+    save(); paintBanner();
+    return item;
+  }
+  function drop(id) {
+    state.queue = state.queue.filter(function (x) { return x.id !== id; });
+    save(); paintBanner();
+  }
+  function flush() {
+    if (flushing || !online() || !global.SUPA || !SUPA.rest) return Promise.resolve({ done: 0, left: pending().length });
+    flushing = true;
+    var done = 0;
+    var list = pending().slice();
+    function step(i) {
+      if (i >= list.length) { flushing = false; paintBanner(); return Promise.resolve({ done: done, left: pending().length }); }
+      var it = list[i];
+      if (!online()) { flushing = false; return Promise.resolve({ done: done, left: pending().length }); }
+      return SUPA.rest(it.path, { method: it.method, body: it.body, prefer: it.prefer }).then(function (res) {
+        /* PATCH بيرجع [] لو مفيش صف اتغير — يعني حاجة اتعدلت على السيرفر */
+        var emptyPatch = it.method === 'PATCH' && Array.isArray(res) && res.length === 0;
+        if (emptyPatch) {
+          it.state = 'conflict'; it.lastError = 'اتغيّر على السيرفر قبل كده';
+        } else {
+          state.queue = state.queue.filter(function (x) { return x.id !== it.id; });
+          done++;
+        }
+        save();
+        return step(i + 1);
+      }).catch(function (e) {
+        var msg = String((e && e.message) || '');
+        it.tries++;
+        it.lastError = msg;
+        if (e && e.status === 409) { it.state = 'conflict'; }
+        else if (e && e.status && e.status < 500 && e.status !== 429) { it.state = 'conflict'; }
+        save();
+        return step(i + 1);
+      });
+    }
+    return step(0);
+  }
+
+  /* ------------------------------ اللافتة ------------------------------ */
+  function fmtTime(ts) {
+    try {
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(ts));
+    } catch (e) { return ''; }
+  }
+  function paintBanner() {
+    var el = global.document.getElementById('of-banner');
+    if (!el) {
+      el = global.document.createElement('div');
+      el.id = 'of-banner';
+      el.className = 'of-banner';
+      el.setAttribute('role', 'status');
+      global.document.body.insertBefore(el, global.document.body.firstChild);
+    }
+    var wait = pending().length, conf = conflicts().length;
+    var parts = [];
+    if (!online()) parts.push('بدون نت');
+    else if (staleAt) parts.push('النت ضعيف — بيانات آخر تحديث ' + fmtTime(staleAt));
+    if (wait) parts.push(wait + ' في انتظار المزامنة');
+    if (conf) parts.push(conf + ' محتاجة مراجعة');
+    if (!parts.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.classList.remove('hidden');
+    el.innerHTML = '<span class="of-dot"></span><span>' + parts.join(' · ') + '</span>' +
+      (conf ? '<button class="of-btn" data-action="of.review">راجع</button>' : '') +
+      (wait && online() ? '<button class="of-btn" data-action="of.sync">زامن</button>' : '');
+  }
+
+  function style() {
+    if (global.document.getElementById('of-css')) return;
+    var st = global.document.createElement('style');
+    st.id = 'of-css';
+    st.textContent = '.of-banner{position:sticky;top:0;z-index:60;display:flex;gap:8px;align-items:center;justify-content:center;' +
+      'padding:8px 12px;background:#B45309;color:#fff;font-size:.85rem;font-weight:600;text-align:center}' +
+      '.of-banner.hidden{display:none}' +
+      '.of-dot{width:8px;height:8px;border-radius:50%;background:#fff;opacity:.85;flex:none}' +
+      '.of-btn{background:#fff;color:#B45309;border:0;border-radius:999px;padding:4px 12px;font-weight:700;font-size:.8rem}';
+    global.document.head.appendChild(st);
+  }
+
+  /* ------------------------------ الربط ------------------------------ */
+  function init() {
+    style();
+    var App = global.App;
+    if (!App) return;
+    if (App.store) wrapStore(App.store);
+    var prevAR = App.afterRender;
+    App.afterRender = function () {
+      if (prevAR) prevAR.apply(this, arguments);
+      if (App.store && !App.store.__ofWrapped) wrapStore(App.store);
+      paintBanner();
+    };
+    App.actions['of.sync'] = function (el) {
+      if (el) el.disabled = true;
+      flush().then(function (r) {
+        paintBanner();
+        if (App.toast) App.toast(r.left ? ('اتزامن ' + r.done + ' · فاضل ' + r.left) : ('اتزامن ' + r.done + ' عنصر'), r.left ? 'bad' : '');
+        if (App.render) App.render();
+      });
+    };
+    App.actions['of.review'] = function () {
+      var list = conflicts();
+      if (!list.length) return App.toast('مفيش حاجة محتاجة مراجعة');
+      var html = '<h3 class="sec">عناصر محتاجة مراجعة</h3><p class="hint">اتغيّرت على السيرفر قبل ما تتزامن. اختار لكل واحد.</p>' +
+        list.map(function (it) {
+          return '<div class="pay-row"><span>' + (it.label || it.kind) + '</span>' +
+            '<small>' + (it.lastError || '') + '</small>' +
+            '<button class="mini" data-action="of.keep" data-id="' + it.id + '">شيل من الطابور</button></div>';
+        }).join('');
+      App.openSheet('مراجعة', html);
+    };
+    App.actions['of.keep'] = function (el) {
+      drop(el.getAttribute('data-id'));
+      App.closeSheet();
+      paintBanner();
+      App.toast('اتشال من الطابور');
+    };
+    global.addEventListener('online', function () { paintBanner(); flush(); });
+    global.addEventListener('offline', function () { paintBanner(); });
+    paintBanner();
+    if (online() && pending().length) setTimeout(flush, 2500);
+  }
+
+  global.OF = {
+    init: init, snapshot: snapshot, restore: restore, enqueue: enqueue, flush: flush,
+    pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,
+    online: online, markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
+  };
+})(window);
