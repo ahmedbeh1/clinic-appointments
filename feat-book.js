@@ -170,7 +170,7 @@ App.actions['book.pickPatient']=function(el){var id=el.getAttribute('data-id'),
 App.actions['book.submit']=function(el,ev){
  if(ev)ev.preventDefault();
  var s=App.state,v=vals(),b=bs(),n=E.normalizePhone(v.phone);
- if(!n.ok){App.toast('رقم التليفون مش مظبوط','bad');return;}
+ if(!n.ok){App.toast(String(v.phone||'').trim()?'رقم التليفون مش مظبوط':'اكتب رقم التليفون','bad');return;}
  if(!v.name.trim()){App.toast('اكتب اسم المريض','bad');return;}
  if(!v.time){App.toast('اختار وقت من الجريد','bad');return;}
  if(!v.doctorId){App.toast('مفيش دكتور مسجل','bad');return;}

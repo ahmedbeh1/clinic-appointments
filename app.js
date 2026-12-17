@@ -724,7 +724,7 @@
     var s = App.state;
     var v = currentFormValues();
     var norm = E.normalizePhone(v.phone);
-    if (!norm.ok) { toast('رقم التليفون مش مظبوط', 'bad'); return; }
+    if (!norm.ok) { toast(String(v.phone || '').trim() ? 'رقم التليفون مش مظبوط' : 'اكتب رقم التليفون', 'bad'); return; }
     if (!v.name.trim()) { toast('اكتب اسم المريض', 'bad'); return; }
     if (!v.time) { toast('اختار الساعة', 'bad'); return; }
     if (!v.doctorId) { toast('مفيش دكتور مسجل', 'bad'); return; }

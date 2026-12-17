@@ -31,6 +31,13 @@
     var s = App.state;
     var box = document.getElementById('patients-list');
     if (!box) return;
+    /* لسه بنحمّل: منقولش «مفيش مرضى» قبل ما البيانات توصل فعلاً */
+    if (!s.dataReady) {
+      box.innerHTML = '<div class="empty">' + (s.lastError
+        ? 'مش عارف أحمّل المرضى دلوقتي — اتأكد من النت وجرب تاني.'
+        : 'بنجهّز قائمة المرضى…') + '</div>';
+      return;
+    }
     var q = (s.query || '').trim();
     var qDigits = E.toLatinDigits(q).replace(/\D/g, '');
     var rows = s.patients.filter(function (p) {
@@ -181,7 +188,7 @@
     var phone = (document.getElementById('np-phone') || {}).value || '';
     var norm = E.normalizePhone(phone);
     if (!name.trim()) { App.toast('اكتب الاسم', 'bad'); return; }
-    if (!norm.ok) { App.toast('رقم التليفون مش مظبوط', 'bad'); return; }
+    if (!norm.ok) { App.toast(String(phone).trim() ? 'رقم التليفون مش مظبوط' : 'اكتب رقم التليفون', 'bad'); return; }
     App.store.savePatient({
       name: name.trim(), phone: norm.display, phoneKey: norm.e164,
       medicalAlert: (document.getElementById('np-alert') || {}).value || '',
@@ -206,8 +213,9 @@
     var id = el.getAttribute('data-id');
     var p = patById(id);
     if (!p) return;
-    var norm = E.normalizePhone((document.getElementById('ep-phone') || {}).value || '');
-    if (!norm.ok) { App.toast('رقم التليفون مش مظبوط', 'bad'); return; }
+    var epPhone = (document.getElementById('ep-phone') || {}).value || '';
+    var norm = E.normalizePhone(epPhone);
+    if (!norm.ok) { App.toast(String(epPhone).trim() ? 'رقم التليفون مش مظبوط' : 'اكتب رقم التليفون', 'bad'); return; }
     p.name = (document.getElementById('ep-name') || {}).value || p.name;
     p.phone = norm.display;
     p.phoneKey = norm.e164;

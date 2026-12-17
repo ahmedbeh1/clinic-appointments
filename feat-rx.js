@@ -65,6 +65,11 @@
   }
 
   /* المادة الفعالة: من العنصر نفسه، أو من المكتبة لو الروشتة قديمة */
+  /* الأرقام في النص العربي: «5–7 أيام» كانت بتطلع «7–5» — بنحط عزل LTR حوالين المدى */
+  function bidiNum(v) {
+    return String(v == null ? '' : v).replace(/([0-9\u0660-\u0669]+)\s*[\u2013\u2014-]\s*([0-9\u0660-\u0669]+)/g, '\u2066$1\u2013$2\u2069');
+  }
+  function hb(v) { return h(bidiNum(v)); }
   function ingOf(it) {
     if (!it) return '';
     if (it.ing) return it.ing;
@@ -248,7 +253,7 @@
           '<div class="med-main">' +
             '<div class="med-name">' + h(m.ar) + (m.sensitive ? ' <span class="badge st-arrived">يحتاج مراجعة</span>' : '') + '</div>' +
             '<div class="med-sub">' + h(m.en) + ' · ' + h(m.form) + '</div>' +
-            '<div class="med-dose">' + h(m.dose) + (m.duration ? ' · ' + h(m.duration) : '') + '</div>' +
+            '<div class="med-dose">' + hb(m.dose) + (m.duration ? ' · ' + hb(m.duration) : '') + '</div>' +
           '</div>' +
           '<button class="mini mini-ok" data-action="rx.quick" data-med="' + h(m.id) + '">+ أضف</button>' +
         '</article>';
@@ -316,7 +321,7 @@
         '<h2 class="sec">الأدوية</h2>' +
         (r.items || []).map(function (i) {
           return '<div class="rx-item-static"><b>' + h(i.ar) + '</b>' +
-            '<small>' + [txt(i.form), txt(i.dose), txt(i.duration)].filter(Boolean).map(h).join(' · ') + '</small>' +
+            '<small>' + [txt(i.form), txt(i.dose), txt(i.duration)].filter(Boolean).map(hb).join(' · ') + '</small>' +
             (i.note ? '<small class="rx-note">' + h(i.note) + '</small>' : '') + '</div>';
         }).join('') +
         (r.notes ? '<h2 class="sec">ملاحظات</h2><p class="note-box">' + h(r.notes) + '</p>' : '');
@@ -514,7 +519,7 @@
         '<td><div class="m-ar">' + h(it.ar) + '</div>' +
         (txt(it.en) ? '<div class="m-en">' + h(txt(it.en)) + '</div>' : '') +
         (txt(it.form) ? '<div class="m-form">' + h(txt(it.form)) + '</div>' : '') + '</td>' +
-        '<td class="dose">' + h(txt(it.dose)) + (txt(it.duration) ? '<div class="dur">' + h(txt(it.duration)) + '</div>' : '') + '</td></tr>';
+        '<td class="dose">' + hb(txt(it.dose)) + (txt(it.duration) ? '<div class="dur">' + hb(txt(it.duration)) + '</div>' : '') + '</td></tr>';
     }).join('');
     var html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
       '<title>روشتة ' + h(p.name || '') + '</title>' +
@@ -708,12 +713,12 @@
     if (!d.patientId) return App.toast('اختار المريض الأول', 'bad');
     if (!d.items.length) return App.toast('ضيف دواء واحد على الأقل', 'bad');
     var over = overMaxItems(d.items);
-    if (over.length) return App.toast('مش هينفع تحفط كده — ' + over.join(' ، '), 'bad');
+    if (over.length) return App.toast('مش هينفع تحفظ كده — ' + over.join(' ، '), 'bad');
     var gaps = d.items.filter(function (it) { return !txt(it.dose) || !txt(it.duration); })
       .map(function (it) { return (it.ar || '') + (!txt(it.dose) ? ' (ناقصة الجرعة)' : '') + (!txt(it.duration) ? ' (ناقصة المدة)' : ''); });
     if (gaps.length && !App.pending.rxSaveAnyway) {
       App.pending.rxSaveAnyway = true;
-      return App.toast('مش هينفع تحفط كده: ' + gaps.join('، ') + ' — اكمل الجرعة والمدة، ولو مش عاوز اضغط حفظ تاني مرة للتأكيد', 'bad');
+      return App.toast('مش هينفع تحفظ كده: ' + gaps.join('، ') + ' — اكمل الجرعة والمدة، ولو مش عاوز اضغط حفظ تاني مرة للتأكيد', 'bad');
     }
     App.pending.rxSaveAnyway = false;
     var dx = $('#rx-dx'), nt = $('#rx-notes');

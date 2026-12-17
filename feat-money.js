@@ -484,11 +484,44 @@
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-01';
   }
 
+  /* شاشة المال: هيكل تحميل + مهلة + منع إن رد قديم يغطي على تاب أحدث */
+  var moneySeq = 0;
+  var MONEY_TIMEOUT_MS = 12000;
+  function moneySkCss() {
+    if (document.getElementById('money-sk-css')) return;
+    var st = document.createElement('style');
+    st.id = 'money-sk-css';
+    st.textContent = '.money-big.sk{background:#eef2f9;border-color:#e3e9f4}' +
+      '.money-big.sk span,.money-big.sk small{visibility:hidden}' +
+      '.sk-line{height:14px;border-radius:8px;background:#eef2f9;margin:10px 0;animation:moneySk 1.2s ease-in-out infinite}' +
+      '@keyframes moneySk{0%,100%{opacity:.5}50%{opacity:1}}';
+    document.head.appendChild(st);
+  }
+  function moneySkeleton(box, tab) {
+    moneySkCss();
+    var card = '<div class="money-big sk"><span>0</span><small>···</small></div>';
+    box.innerHTML = '<div class="money-cards">' + card + card + (isManager() ? card + card : '') + card + '</div>' +
+      '<h2 class="sec">دفعات ' + (tab === 'today' ? 'النهاردة' : 'الشهر') + '</h2>' +
+      '<div class="sk-line" style="width:70%"></div><div class="sk-line" style="width:52%"></div>' +
+      '<p class="hint">بنجهّز الأرقام…</p>';
+  }
+  function moneyRetry(box, msg) {
+    box.innerHTML = '<p class="hint">' + msg + '</p>' +
+      '<button class="btn btn-primary btn-block" data-action="money.retry">جرّب تاني</button>';
+  }
+  App.actions['money.retry'] = function () { paintMoney(); };
+
   function paintMoney() {
     var box = document.getElementById('money-body');
     if (!box) return;
     var tab = App.pending.moneyTab || 'today';
     if (tab === 'expenses') { paintExpenses(box); return; }
+    var seq = ++moneySeq;
+    moneySkeleton(box, tab);
+    var slow = setTimeout(function () {
+      if (seq !== moneySeq) return;
+      moneyRetry(box, 'النت بطيء والأرقام لسه مجتش — جرّب تاني.');
+    }, MONEY_TIMEOUT_MS);
     var from = tab === 'today' ? today() : monthStart();
     var to = tab === 'today' ? null : nextMonth();
     Promise.all([
@@ -498,6 +531,8 @@
       App.store.listAppointments({ from: from, to: to || undefined }).catch(function () { return []; }),
       staffMap()
     ]).then(function (res) {
+      if (seq !== moneySeq) return;   /* رد قديم — التاب اتغير، متغطيش على الجديد */
+      clearTimeout(slow);
       var pays = res[0] || [], invs = res[1] || [], exps = res[2] || [], appts = res[3] || [];
       var collected = pays.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
       var billed = invs.reduce(function (s, i) { return s + (Number(i.total) || 0); }, 0);
@@ -525,7 +560,11 @@
           return '<div class="pay-row"><span>' + money(Number(i.total) - Number(i.paid)) + ' ج</span>' +
             '<small>' + h(p ? p.name : 'مريض') + ' · ' + h(STATUS_AR[i.status]) + '</small></div>';
         }).join('') : '<p class="hint">مفيش مستحق.</p>');
-    }).catch(function () { box.innerHTML = '<p class="hint">مش عارف أحمّل أرقام الفترة دي.</p>'; });
+    }).catch(function () {
+      if (seq !== moneySeq) return;
+      clearTimeout(slow);
+      moneyRetry(box, 'مش عارف أحمّل أرقام الفترة دي.');
+    });
   }
 
   /* ------------------------------ المصاريف (مدير) ------------------------------ */
@@ -538,7 +577,16 @@
 
   function paintExpenses(box) {
     if (!isManager()) { box.innerHTML = '<p class="hint">المصاريف للمدير بس.</p>'; return; }
+    var seq = ++moneySeq;
+    moneySkCss();
+    box.innerHTML = '<div class="sk-line" style="width:60%"></div><div class="sk-line" style="width:45%"></div><p class="hint">بنجهّز المصاريف…</p>';
+    var slow = setTimeout(function () {
+      if (seq !== moneySeq) return;
+      moneyRetry(box, 'النت بطيء والمصاريف لسه مجتش — جرّب تاني.');
+    }, MONEY_TIMEOUT_MS);
     listExpenses({ from: monthStart() }).then(function (rows) {
+      if (seq !== moneySeq) return;
+      clearTimeout(slow);
       var list = rows || [];
       var total = list.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
       box.innerHTML =
@@ -555,7 +603,11 @@
             '<small>' + h(E.formatDateAr(String(x.spent_on))) + ' · ' + h(catLabel(x.category)) + (x.note ? ' · ' + h(x.note) : '') + '</small>' +
             '<button class="mini" data-action="money.delexp" data-id="' + x.id + '">حذف</button></div>';
         }).join('') : '<p class="hint">مفيش مصاريف الشهر ده.</p>');
-    }).catch(function () { box.innerHTML = '<p class="hint">مش عارف أحمّل المصاريف.</p>'; });
+    }).catch(function () {
+      if (seq !== moneySeq) return;
+      clearTimeout(slow);
+      moneyRetry(box, 'مش عارف أحمّل المصاريف.');
+    });
   }
 
   App.actions['money.addexp'] = function (el) {

@@ -107,7 +107,10 @@
     setFont(ctx, enSize, false);
     var subLines = sub ? wrap(ctx, sub, cols.nameW - 8) : [];
     /* الجرعة والمدة في سطر واحد عشان تدخل أدوية أكتر في الصفحة */
-    var doseTxt = [it.dose, it.duration].filter(Boolean).join(' · ');
+    function bidiNum(v) {
+      return String(v == null ? '' : v).replace(/([0-9\u0660-\u0669]+)\s*[\u2013\u2014-]\s*([0-9\u0660-\u0669]+)/g, '\u2066$1\u2013$2\u2069');
+    }
+    var doseTxt = [bidiNum(it.dose), bidiNum(it.duration)].filter(Boolean).join(' · ');
     setFont(ctx, doseSize, false);
     var doseLines = doseTxt ? wrap(ctx, doseTxt, cols.doseW - 8) : [];
     var nameH = nameLines.length * px(arSize + 1.2);
