@@ -213,6 +213,18 @@ function paintGrid(){
 function paintFamily(){
  var box=document.getElementById('family-box'),hint=document.getElementById('phone-hint');if(!box)return;
  var raw=(document.getElementById('f-phone')||{}).value||'',n=E.normalizePhone(raw);
+ /* بدون نت: أرقام التليفون مش متخزنة على الجهاز، فالاختيار من الملفات المحمّلة بالاسم */
+ if(!navigator.onLine){
+  var nameQ=((document.getElementById('f-name')||{}).value||'').trim();
+  var all=(App.state.patients||[]);
+  var list=nameQ?all.filter(function(x){return (x.name||'').indexOf(nameQ)>=0;}):(raw.trim()?all:[]);
+  if(hint){hint.textContent=nameQ||raw.trim()?'بدون نت — اختار المريض من الملفات المحمّلة على الجهاز':'بدون نت — اكتب اسم المريض عشان تختار من الملفات المحمّلة';hint.className='hint';}
+  if(!list.length){box.innerHTML='';return;}
+  box.innerHTML='<div class="family"><div class="family-title">بدون نت — '+list.length+' ملف محمّل على الجهاز:</div>'+
+   list.slice(0,8).map(function(p){return '<button type="button" class="family-item" data-action="book.pickPatient" data-id="'+p.id+'">'+
+    '<span>'+h(p.name)+'</span><small>ملف موجود</small></button>';}).join('')+'</div>';
+  return;
+ }
  if(hint){hint.textContent=raw.trim()?(n.ok?'الرقم صح: '+n.display:'الرقم لسه مش مظبوط — لازم ١١ رقم يبدأوا بـ 01'):'اكتب الرقم، وأي حد من العيلة على نفس الرقم هيظهر';
   hint.className='hint'+(raw.trim()?(n.ok?' hint-ok':' hint-bad'):'');}
  if(!raw.trim()||!n.ok){box.innerHTML='';return;}
@@ -304,7 +316,9 @@ App.actions['book.pickPatient']=function(el){var id=el.getAttribute('data-id'),
 App.actions['book.submit']=function(el,ev){
  if(ev)ev.preventDefault();
  var s=App.state,v=vals(),b=bs(),n=E.normalizePhone(v.phone);
- if(!n.ok){App.toast(String(v.phone||'').trim()?'رقم التليفون مش مظبوط':'اكتب رقم التليفون','bad');return;}
+ /* أوفلاين: المريض بيتاخد من الملف المحمّل، فالرقم مش شرط (الرقم مش متخزن على الجهاز) */
+ var offlinePick=!navigator.onLine&&!!b.patientId;
+ if(!offlinePick&&!n.ok){App.toast(String(v.phone||'').trim()?'رقم التليفون مش مظبوط':'اكتب رقم التليفون','bad');return;}
  if(!v.name.trim()){App.toast('اكتب اسم المريض','bad');return;}
  if(!v.time){App.toast('اختار وقت من المواعيد المتاحة','bad');return;}
  if(!v.doctorId){App.toast('مفيش دكتور مسجل','bad');return;}

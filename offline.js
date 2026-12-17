@@ -108,6 +108,15 @@
   function conflicts() { syncOwner(); return state.queue.filter(function (x) { return x.state === 'conflict'; }); }
 
   /* ---------- تغيير حالة موعد أوفلاين ---------- */
+  var STATUS_AR = { arrived: 'وصل', done: 'خلص', no_show: 'مجاش', booked: 'محجوز', confirmed: 'مؤكد' };
+  function patientNameOf(appt) {
+    if (appt.patientName) return appt.patientName;
+    try {
+      var ps = (global.App && App.state && App.state.patients) || [];
+      for (var i = 0; i < ps.length; i++) { if (ps[i] && ps[i].id === appt.patientId) return ps[i].name || ''; }
+    } catch (e) {}
+    return '';
+  }
   function queueApptStatus(appt, status, reason) {
     if (!appt || !appt.id) return null;
     syncOwner();
@@ -118,7 +127,7 @@
       method: 'PATCH',
       prefer: 'return=representation',
       body: { status: status, status_log: log, updated_at: new Date().toISOString() },
-      label: 'حالة موعد: ' + (appt.patientName || appt.patientId || '') + ' → ' + status
+      label: 'حالة موعد: ' + (patientNameOf(appt) || appt.patientId || '') + ' → ' + (STATUS_AR[status] || status)
     });
     state.statusPending = state.statusPending || {};
     state.statusPending[appt.id] = status;

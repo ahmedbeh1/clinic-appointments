@@ -307,7 +307,7 @@
     var d = document.createElement('div');
     d.id = 'offline-bar';
     d.className = 'offline-bar';
-    d.textContent = 'مفيش اتصال — اللي بتشوفه آخر بيانات محفوظة على الجهاز. أي تعديل دلوقتي مش هيتحفظ.';
+    d.textContent = 'مفيش اتصال — اللي بتشوفه آخر بيانات محفوظة على الجهاز. أي تعديل دلوقتي بيتسجل على الجهاز وهيتزامن أول ما النت يرجع.';
     document.body.insertBefore(d, document.body.firstChild);
   }
   function hideOfflineBar() {
