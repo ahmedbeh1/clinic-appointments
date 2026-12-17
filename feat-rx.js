@@ -357,6 +357,14 @@
     paintRx();
   };
 
+  /* فلتر أقسام المكتبة جوه شاشة كتابة الروشتة */
+  App.actions['rx.medcat'] = function (el) {
+    App.pending.rxMedCat = el.getAttribute('data-cat') || 'الكل';
+    paintWrite();
+    var box = $('#rx-med-list');
+    if (box && box.scrollIntoView) { try { box.scrollIntoView({ block: 'start' }); } catch (e) {} }
+  };
+
   /* إضافة سريعة من المكتبة: بتبدأ روشتة جديدة لو مفيش واحدة مفتوحة */
   App.actions['rx.quick'] = function (el) {
     if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
@@ -464,9 +472,13 @@
     }
 
     var mq = App.pending.rxMedQuery || '';
+    var mcat = App.pending.rxMedCat || 'الكل';
+    /* المكتبة كلها — مفيش حد أقصى، والبحث والفلاتر على كل الأدوية */
     var meds = LIB.filter(function (m) {
-      return !mq || (m.ar + ' ' + m.en).toLowerCase().indexOf(mq.toLowerCase()) >= 0;
-    }).slice(0, 8);
+      var okCat = mcat === 'الكل' || m.cat === mcat;
+      var okQ = !mq || ((m.ar || '') + ' ' + (m.en || '')).toLowerCase().indexOf(mq.toLowerCase()) >= 0;
+      return okCat && okQ;
+    });
 
     box.innerHTML =
       '<div class="rx-patient-bar">' +
@@ -493,7 +505,11 @@
 
       '<h2 class="sec">أضف دواء</h2>' +
       '<div class="search"><input type="search" id="rx-med" placeholder="دوّر في مكتبة الأدوية" value="' + h(mq) + '"></div>' +
-      '<div class="list">' + meds.map(function (m) {
+      '<div class="fchips">' + CATS.map(function (c) {
+        return '<button class="chip ' + (c === mcat ? 'chip-active' : '') + '" data-action="rx.medcat" data-cat="' + h(c) + '">' + h(c) + '</button>';
+      }).join('') + '</div>' +
+      '<p class="hint" style="margin:0 0 8px">' + meds.length + ' دواء' + (mq ? ' في نتيجة البحث' : '') + (mcat !== 'الكل' ? ' · ' + h(mcat) : '') + ' — المكتبة كلها تحت، اسحب لتحت.</p>' +
+      '<div class="list" id="rx-med-list">' + meds.map(function (m) {
         return '<article class="med-row">' +
           '<div class="med-main"><div class="med-name">' + h(m.ar) + '</div>' +
           '<div class="med-sub">' + h(m.en) + ' · ' + h(m.form) + '</div>' +
