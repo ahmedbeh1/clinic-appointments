@@ -913,13 +913,17 @@
     })();
     bootChain()
       .catch(function (err) {
-        if (err && err.status && !App._bootRetried) {
+        if (err && err.status && err.status !== 401 && err.status !== 403 && !App._bootRetried) {
           App._bootRetried = true;
           return new Promise(function (res) { setTimeout(res, 1500); }).then(bootChain);
         }
         throw err;
       })
       .catch(function (err) {
+        /* التوكن مرفوض/منتهي: نقفل الجلسة ونقول السبب — مش نعرض شاشة فاضية */
+        var dead = err && (err.status === 401 || err.status === 403 ||
+          /no_session|no_refresh|refresh_failed|invalid_token|JWT/i.test(String(err.message || '')));
+        if (dead && global.SUPA && SUPA.sessionExpired) { SUPA.sessionExpired(); return; }
         /* النت قطع؟ بنفتح بآخر بيانات معروفة ونقول إنها قديمة — بدل شاشة ميتة */
         var snap = null;
         try { snap = global.OF && OF.restore ? OF.restore() : null; } catch (e) {}

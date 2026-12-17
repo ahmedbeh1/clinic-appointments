@@ -55,6 +55,13 @@
     }
     return '';
   }
+  /* الاستقبال مش بيشوف الروشتات خالص — بدل ما يفتحها وتترفض */
+  function gateRxTab() {
+    var on = canRx();
+    var a = document.querySelector('.tabbar a[href="#/rx"]');
+    if (a) a.style.display = on ? '' : 'none';
+  }
+
   function requireDoctor() {
     var nm = doctorName();
     if (!nm) {
@@ -705,6 +712,15 @@
     } catch (e) {}
     try { global.open(url, '_blank'); } catch (e2) {}
   }
+
+  (function hookRxGate() {
+    var prev = App.afterRender;
+    App.afterRender = function () {
+      if (prev) prev.apply(this, arguments);
+      try { gateRxTab(); } catch (e) {}
+    };
+    setTimeout(function () { try { gateRxTab(); } catch (e) {} }, 400);
+  })();
 
   /* ------------------------------ الحفظ ------------------------------ */
   App.actions['rx.save'] = function () {

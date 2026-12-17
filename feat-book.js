@@ -250,7 +250,7 @@ App.actions['appt.open']=function(el){
    '<button class="btn btn-ghost btn-block" data-action="appt.reschedule" data-id="'+a.id+'">تأجيل وإرسال رسالة</button>'+
    '<h3 class="sec">سجل الحالة</h3><div class="log">'+log+'</div>',
    {footer:'<button class="btn btn-ghost btn-block" data-action="msg.open" data-id="'+a.id+'">رسالة واتساب</button>'+
-    (E.roleCan(App.state.role,'delete')?'<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="'+a.id+'">حذف الموعد</button>':'')});
+    (App.state.role==='manager'?'<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="'+a.id+'">حذف الموعد</button>':'')});
  });
 };
 App.actions['appt.cancel']=function(el){var id=el.getAttribute('data-id');

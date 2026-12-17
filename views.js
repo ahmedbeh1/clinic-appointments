@@ -293,7 +293,7 @@
         ((App.state.role === 'manager' || App.state.role === 'reception') ? '<div id="visit-money" class="visit-money"></div>' : ''),
         { footer:
           '<button class="btn btn-wa btn-block" data-action="msg.open" data-id="' + a.id + '">رسالة واتساب</button>' +
-          (can('delete') ? '<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="' + a.id + '">حذف الموعد</button>' : '')
+          (App.state.role === 'manager' ? '<button class="btn btn-danger btn-block" data-action="appt.delete" data-id="' + a.id + '">حذف الموعد</button>' : '')
         });
       if (can('clinicalNotes') && global.paintVisitClinical) global.paintVisitClinical(a);
       if (global.paintInvoice) global.paintInvoice(a);
@@ -310,7 +310,17 @@
 
   App.actions['appt.delete'] = function (el) {
     var id = el.getAttribute('data-id');
-    if (!confirm('حذف الموعد نهائي؟ لو عليه فاتورة أو دفعة مش هيتحذف — ساعتها الغيه. الرسايل المستنية عليه هتتلغي.')) return;
+    if (App.state.role !== 'manager') return App.toast('حذف الموعد للمدير بس — الاستقبال يقدر يلغي مش يحذف', 'bad');
+    App.openSheet('حذف الموعد',
+      '<p class="hint">الحذف نهائي ومش بيرجع. لو على الموعد فاتورة أو دفعة مش هينفع يتحذف — ساعتها الغيه.</p>' +
+      '<p class="hint">الرسايل المستنية على الموعد هتتلغي.</p>',
+      { footer: '<button class="btn btn-danger btn-block" data-action="appt.deleteDo" data-id="' + id + '">أيوه، احذف الموعد</button>' });
+  };
+
+  App.actions['appt.deleteDo'] = function (el) {
+    var id = el.getAttribute('data-id');
+    if (App.state.role !== 'manager') return App.toast('حذف الموعد للمدير بس', 'bad');
+    if (el) el.disabled = true;
     App.store.deleteAppointment(id).then(function () {
       App.closeSheet();
       App.toast('الموعد اتحذف');

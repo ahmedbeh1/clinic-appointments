@@ -182,6 +182,10 @@
         sessionStorage.removeItem('eyada_signed_out');
         msg = 'الجلسة خلصت — ادخل تاني بنفس الحساب.';
       }
+      if (sessionStorage.getItem('eyada_kicked') === 'other_tab') {
+        sessionStorage.removeItem('eyada_kicked');
+        msg = 'اتعمل خروج من تاب تاني على نفس الجهاز — ادخل تاني.';
+      }
     } catch (e) {}
     buildLock();
     lockEl.hidden = false;
@@ -236,7 +240,8 @@
     var rec = tries[user] || { n: 0, until: 0 };
     if (rec.until && rec.until > Date.now()) {
       var secs = Math.ceil((rec.until - Date.now()) / 1000);
-      return fail('محاولات كتير غلط. استنى ' + secs + ' ثانية وجرّب تاني.');
+      var wait = secs >= 90 ? Math.ceil(secs / 60) + ' دقيقة' : secs + ' ثانية';
+      return fail('محاولات كتير غلط. الحساب مقفول مؤقتًا — استنى ' + wait + ' وجرّب تاني، أو كلّم المدير.');
     }
 
     busy = true;
@@ -247,7 +252,12 @@
       var t2 = readTries();
       var r = t2[user] || { n: 0, until: 0 };
       r.n = (r.n || 0) + 1;
-      if (r.n >= MAX_TRIES) { r.until = Date.now() + LOCK_MS; r.n = 0; }
+      if (r.n >= MAX_TRIES) {
+        /* القفل بيطول مع كل ٥ محاولات غلط: دقيقة → ٥ → ١٥ (أقصى حاجة) */
+        r.locks = (r.locks || 0) + 1;
+        r.until = Date.now() + Math.min(LOCK_MS * Math.pow(5, r.locks - 1), 900000);
+        r.n = 0;
+      }
       t2[user] = r;
       writeTries(t2);
       fail(msg);
@@ -442,6 +452,18 @@
     show: showLock
   };
 
+  /* تاب تاني عمل خروج أو دخل بحساب تاني → التاب ده يقفل كمان */
+  function watchOtherTabs() {
+    try {
+      global.addEventListener('storage', function (ev) {
+        if (!ev || ev.key !== SESSION_KEY) return;
+        try { sessionStorage.setItem(ev.newValue ? 'eyada_signed_out' : 'eyada_kicked', ev.newValue ? '1' : 'other_tab'); } catch (e) {}
+        try { location.reload(); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+  watchOtherTabs();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -61,6 +61,8 @@
             if (staleAt) { staleAt = 0; paintBanner(); }
             return r;
           }).catch(function (e) {
+            /* 401/403 معناها الجلسة خلصت — مش نت ضعيف، فمينفعش نعرض كاش قديم */
+            if (e && (e.status === 401 || e.status === 403)) throw e;
             var hit = cacheGet(name, args);
             if (hit) { staleAt = hit.ts; paintBanner(); return hit.data; }
             throw e;
