@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <base href="../">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0B2A5B">
@@ -10,21 +9,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
-  <link rel="stylesheet" href="d1.css?v=3">
-  <link rel="stylesheet" href="d2.css?v=3">
-  <link rel="stylesheet" href="d3.css?v=4">
-  <link rel="stylesheet" href="d4.css?v=4">
-  <link rel="stylesheet" href="d5.css?v=3">
-  <link rel="stylesheet" href="d6.css?v=4">
-  <link rel="stylesheet" href="d8.css?v=3">
-  <link rel="stylesheet" href="d9.css?v=3">
-  <link rel="stylesheet" href="d10.css?v=4">
-  <link rel="stylesheet" href="d11.css?v=3">
-  <link rel="stylesheet" href="d12.css?v=3">
-  <link rel="stylesheet" href="d13.css?v=15">
-  <link rel="stylesheet" href="d14.css?v=2">
-  <link rel="stylesheet" href="theme.css?v=3">
+  <link rel="stylesheet" href="../styles.css?v=5">
+  <link rel="stylesheet" href="../d1.css?v=3">
+  <link rel="stylesheet" href="../d2.css?v=3">
+  <link rel="stylesheet" href="../d3.css?v=4">
+  <link rel="stylesheet" href="../d4.css?v=4">
+  <link rel="stylesheet" href="../d5.css?v=3">
+  <link rel="stylesheet" href="../d6.css?v=4">
+  <link rel="stylesheet" href="../d8.css?v=3">
+  <link rel="stylesheet" href="../d9.css?v=3">
+  <link rel="stylesheet" href="../d10.css?v=4">
+  <link rel="stylesheet" href="../d11.css?v=3">
+  <link rel="stylesheet" href="../d12.css?v=3">
+  <link rel="stylesheet" href="../d13.css?v=15">
+  <link rel="stylesheet" href="../d14.css?v=2">
+  <link rel="stylesheet" href="../theme.css?v=3">
   <style>
     .logo-img { width: 32px; height: 32px; border-radius: 10px; display: block; }
   </style>
@@ -34,11 +33,11 @@
     /* أرقام التليفون تتعرض شمال-يمين من غير قلب أجزاء */
     .appt-phone, .patient-head .appt-name { direction: ltr; unicode-bidi: isolate; text-align: right; }
   </style>
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="../manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ستارز دنتال">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B2A5B'/%3E%3Cpath d='M32 13l5.2 12.1 13.1 1.1-9.9 8.7 2.9 12.8L32 41.1l-11.3 6.6 2.9-12.8-9.9-8.7 13.1-1.1z' fill='%23E9B44C'/%3E%3C/svg%3E">
   <script>
     /* منع ظهور شاشة التطبيق قبل التأكد من الجلسة */
@@ -121,7 +120,7 @@
   })();
   </script>
   <header class="topbar">
-    <div class="brand"><img class="logo-img" src="mark-white.svg" alt="" width="32" height="32"><span>عيادة د. صلاح الجمال<span class="brand-sub">مواعيد العيادة</span></span></div>
+    <div class="brand"><img class="logo-img" src="../mark-white.svg" alt="" width="32" height="32"><span>عيادة د. صلاح الجمال<span class="brand-sub">مواعيد العيادة</span></span></div>
     <button class="topbar-gear" type="button" aria-label="الإعدادات" title="الإعدادات">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
@@ -150,9 +149,9 @@
       emailDomain: 'stars-test.invalid'
     };
   </script>
-  <script src="supa.js?v=45"></script>
-  <script src="storage.js?v=11"></script>
-  <script src="core.js?v=36"></script>
+  <script src="../supa.js?v=45"></script>
+  <script src="../storage.js?v=11"></script>
+  <script src="../core.js?v=36"></script>
   <script>
     /* هوية العيادة + إصلاح دالة nowISO */
     (function () {
@@ -241,22 +240,22 @@
       });
     })();
   </script>
-  <script src="app.js?v=44"></script>
-  <script src="views.js?v=45"></script>
-  <script src="feat-book.js?v=43"></script>
-  <script src="feat-settings.js?v=50"></script>
-  <script src="feat-msg.js?v=16"></script>
-  <script src="feat-followup.js?v=21"></script>
-  <script src="feat-review.js?v=39"></script>
-  <script src="wa-fix.js?v=3"></script>
-  <script src="feat-reply.js?v=20"></script>
-  <script src="feat-clinical.js?v=4"></script>
-  <script src="feat-money.js?v=18"></script>
-  <script src="feat-reminders.js?v=5"></script>
-  <script src="feat-chart.js?v=6"></script>
-  <script src="rx-pdf.js?v=2"></script>
-  <script src="rx-library.js?v=7"></script>
-  <script src="feat-rx.js?v=14"></script>
+  <script src="../app.js?v=45"></script>
+  <script src="../views.js?v=46"></script>
+  <script src="../feat-book.js?v=44"></script>
+  <script src="../feat-settings.js?v=50"></script>
+  <script src="../feat-msg.js?v=16"></script>
+  <script src="../feat-followup.js?v=21"></script>
+  <script src="../feat-review.js?v=39"></script>
+  <script src="../wa-fix.js?v=3"></script>
+  <script src="../feat-reply.js?v=20"></script>
+  <script src="../feat-clinical.js?v=4"></script>
+  <script src="../feat-money.js?v=19"></script>
+  <script src="../feat-reminders.js?v=5"></script>
+  <script src="../feat-chart.js?v=6"></script>
+  <script src="../rx-pdf.js?v=3"></script>
+  <script src="../rx-library.js?v=7"></script>
+  <script src="../feat-rx.js?v=15"></script>
   <script>
     /* الإعدادات من الأفاتار في الهيدر */
     document.addEventListener('click', function (e) {
@@ -267,7 +266,7 @@
       }
     });
   </script>
-  <script src="auth.js?v=39"></script>
+  <script src="../auth.js?v=39"></script>
 
   <script>
     /* تحديث خفيف للشاشات اللي بيشتغل عليها أكتر من واحد — من غير ما يهد الشاشة */
