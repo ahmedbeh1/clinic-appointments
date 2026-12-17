@@ -372,7 +372,7 @@
     var amount = num((document.getElementById('pay-amount') || {}).value);
     var payMethod = ((document.getElementById('pay-method') || {}).value) || 'cash';
     if (!(amount > 0)) { if (el) el.disabled = false; App.toast('اكتب مبلغ الدفعة', 'bad'); return; }
-    listInvoices({ appointmentId: apptId }).then(function (rows) {
+    (apptId ? listInvoices({ appointmentId: apptId }) : listInvoices({ id: id })).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) { if (el) el.disabled = false; App.toast('مفيش فاتورة على الزيارة دي', 'bad'); return; }
       var left = Math.max(0, Number(inv.total) - Number(inv.paid));
