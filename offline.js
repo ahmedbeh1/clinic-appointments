@@ -81,30 +81,43 @@
     } catch (e) { return ''; }
   }
   /* علامة بره الستوراج: لو بيانات المتصفح اتمسحت والطابور ضاع، العلامة تفضل ونحذّر الموظف */
+  function readMarks() {
+    var out = {};
+    try {
+      var raw = readMark();
+      if (!raw) return out;
+      raw.split('~').forEach(function (seg) {
+        var p = String(seg).split('|');
+        if (p.length === 3 && p[0]) out[p[0]] = { n: Number(p[1]) || 0, at: Number(p[2]) || 0 };
+      });
+    } catch (e) {}
+    return out;
+  }
+  function writeMarks(m) {
+    try {
+      var segs = [];
+      for (var k in m) { if (m[k] && m[k].n > 0) segs.push(k + '|' + m[k].n + '|' + m[k].at); }
+      if (!segs.length) { global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax'; return; }
+      global.document.cookie = MARK + '=' + encodeURIComponent(segs.join('~')) + ';path=/;max-age=2592000;SameSite=Lax';
+    } catch (e) {}
+  }
+  /* علامة لكل حساب لوحده — حساب مش بيمسح علامة حساب تاني */
   function markCookie() {
     try {
-      var cur = readMark();
-      var curOwner = cur ? String(cur).split('|')[0] : '';
-      var n = markCount();
-      if (!n) {
-        /* منمسحش علامة حساب تاني — كل حساب ليه علامته */
-        if (!curOwner || curOwner === stateOwner) global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax';
-        return;
-      }
-      global.document.cookie = MARK + '=' + encodeURIComponent(stateOwner + '|' + n + '|' + Date.now()) +
-        ';path=/;max-age=2592000;SameSite=Lax';
+      var m = readMarks();
+      if (markCount() > 0) m[stateOwner] = { n: markCount(), at: Date.now() };
+      else delete m[stateOwner];
+      writeMarks(m);
     } catch (e) {}
   }
   function checkWipe() {
-    var m = readMark();
-    if (!m) return null;
-    var parts = m.split('|');
-    if (parts[0] !== stateOwner) return null;
-    var n = Number(parts[1]) || 0;
-    if (!n || markCount()) return null;
-    state.wipeWarn = { n: n, at: Number(parts[2]) || 0 };
+    var m = readMarks();
+    var mine = m[stateOwner];
+    if (!mine || !mine.n || markCount()) return null;
+    state.wipeWarn = { n: mine.n, at: mine.at || 0 };
     try { global.localStorage.setItem(keyFor(stateOwner), JSON.stringify(state)); } catch (e) {}
-    try { global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax'; } catch (e) {}
+    delete m[stateOwner];
+    writeMarks(m);
     return state.wipeWarn;
   }
   function save() {
