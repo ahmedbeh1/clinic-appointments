@@ -201,7 +201,7 @@
       '<button class="btn btn-ghost btn-block" data-action="money.receipt" data-id="' + inv.id + '" data-appt="' + appt.id + '">إيصال للطبع أو المشاركة</button>' +
       (canTakeMoney() && Number(inv.paid) < Number(inv.total)
         ? '<div class="pay-add"><input id="pay-amount" type="number" inputmode="decimal" min="1" step="1" max="' + left + '" placeholder="الباقي ' + money(left) + ' ج">' +
-          '<select id="pay-method" class="pay-method"><option value="cash">نقدي</option><option value="instapay">إنستاباي</option><option value="card">كارت / فيزا</option></select>' +
+          '<select id="pay-method" class="pay-method"><option value="cash">نقدي</option><option value="vodafone_cash">فودافون كاش</option><option value="instapay">إنستاباي</option><option value="card">كارت / فيزا</option></select>' +
           '<button class="btn btn-primary" data-action="money.pay" data-id="' + inv.id + '" data-appt="' + appt.id + '">سجّل دفعة</button></div>' +
           '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p>'
         : '') +
@@ -342,7 +342,7 @@
     });
   };
 
-  var METHOD_AR = {"cash": "نقدي", "instapay": "إنستاباي", "card": "كارت"};
+  var METHOD_AR = {"cash": "نقدي", "vodafone_cash": "فودافون كاش", "instapay": "إنستاباي", "card": "كارت"};
 
   App.actions['money.pay'] = function (el) {
     if (el && el.disabled) return;
