@@ -8,6 +8,19 @@
   var App = global.App;
   var h = App.h;
 
+  /* رقم المريض المسلسل من السيرفر — بيتعرض زي #0007، و«—» لو العمود لسه مش موجود */
+  var SEQ_STYLE = 'font:600 12px/1.7 inherit;color:#7a5c14;background:#f7f0dc;border:1px solid #e8d9ac;border-radius:999px;padding:1px 7px;margin-inline-start:6px;white-space:nowrap;direction:ltr;display:inline-block';
+  function seqTag(p) {
+    if (!p) return '—';
+    var v = p.seq;
+    if (v === null || v === undefined || v === '') return '—';
+    var n = Number(v);
+    if (!isFinite(n) || n <= 0) return '—';
+    return '#' + String(n).padStart(4, '0');
+  }
+  function seqBadge(p) {
+    return '<span class="pat-seq" style="' + SEQ_STYLE + '">' + h(seqTag(p)) + '</span>';
+  }
   function patById(id) {
     return App.state.patients.filter(function (p) { return p.id === id; })[0];
   }
@@ -44,6 +57,11 @@
       if (!q) return true;
       if (p.name.indexOf(q) >= 0) return true;
       if (qDigits && (p.phoneKey || '').replace(/\D/g, '').indexOf(qDigits) >= 0) return true;
+      /* البحث بالرقم المسلسل كمان: «12» أو «#12» أو «0012» */
+      if (qDigits && p.seq !== null && p.seq !== undefined) {
+        var sq = String(p.seq);
+        if (sq === qDigits || ('0000' + sq).slice(-4).indexOf(qDigits) >= 0) return true;
+      }
       return false;
     });
 
@@ -74,7 +92,7 @@
         '</div>' +
         members.map(function (p) {
           return '<button class="row-link" data-action="patient.open" data-id="' + p.id + '">' +
-            '<span class="row-main"><b>' + h(p.name) + '</b>' +
+            '<span class="row-main"><b>' + h(p.name) + '</b>' + seqBadge(p) +
               (p.medicalAlert ? '<small class="bad">⚠ ' + h(p.medicalAlert) + '</small>' : '') + '</span>' +
             '<span class="row-side">‹</span></button>';
         }).join('') +
@@ -118,7 +136,7 @@
 
       box.innerHTML = '' +
         '<div class="page-head">' +
-          '<div class="page-title"><h1>' + h(p.name) + '</h1>' +
+          '<div class="page-title"><h1>' + h(p.name) + seqBadge(p) + '</h1>' +
             '<div class="patient-contact"><p class="sub" dir="ltr">' + (p.phone ? ('<a class="tel" href="tel:' + h(E.phoneKey(p.phone)) + '">' + h(p.phone) + '</a>') : 'بدون رقم') + '</p>' + App.patientWhatsApp(p, nextSlot) + '</div></div>' +
           '<button class="icon-btn" data-action="back" aria-label="رجوع">‹</button>' +
         '</div>' +
@@ -313,7 +331,7 @@
       }).join('');
       App.openSheet('تفاصيل الموعد',
         '<div class="detail">' +
-          '<div class="detail-row"><span>المريض</span><b>' + h(p.name || '—') + '</b></div>' +
+          '<div class="detail-row"><span>المريض</span><b>' + h(p.name || '—') + seqBadge(p) + '</b></div>' +
           '<div class="detail-row"><span>التليفون</span><b dir="ltr">' + (p.phone ? ('<a class="tel" href="tel:' + h(E.phoneKey(p.phone)) + '">' + h(p.phone) + '</a>') : '—') + '</b></div>' +
           '<div class="detail-row"><span>الدكتور</span><b>' + h(d.name || '—') + '</b></div>' +
           '<div class="detail-row"><span>الميعاد</span><b>' + h(E.formatDateAr(a.date, { withYear: true })) + ' · ' + h(E.formatTimeAr(a.time)) + '</b></div>' +

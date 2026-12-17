@@ -8,6 +8,17 @@
   var E = global.Eyada, App = global.App;
   if (!E || !App) return;
 
+  /* رقم المريض المسلسل من السيرفر — #0007، و«—» لو العمود لسه مش موجود */
+  var SEQ_STYLE = 'font:600 12px/1.7 inherit;color:#7a5c14;background:#f7f0dc;border:1px solid #e8d9ac;border-radius:999px;padding:1px 7px;margin-inline-start:6px;white-space:nowrap;direction:ltr;display:inline-block';
+  function seqTag(p) {
+    if (!p) return '—';
+    var v = p.seq;
+    if (v === null || v === undefined || v === '') return '—';
+    var n = Number(v);
+    if (!isFinite(n) || n <= 0) return '—';
+    return '#' + String(n).padStart(4, '0');
+  }
+  function seqBadge(p) { return '<span class="pat-seq" style="' + SEQ_STYLE + '">' + h(seqTag(p)) + '</span>'; }
   var LIB = global.RX_LIBRARY || [];
   var CATS = ['الكل', 'مسكن', 'مضاد حيوي', 'مضاد التهاب', 'مسكن قوي', 'غرغرة', 'فيتامين', 'مضاد هيستامين', 'كورتيزون', 'مضاد فطري'];
   var TABLE_MISSING = false;
@@ -387,7 +398,7 @@
         var p = patientById(r.patient_id);
         var items = r.items || [];
         return '<article class="card rx-card" data-action="rx.open" data-id="' + h(r.id) + '">' +
-          '<div class="rx-card-top"><span class="rx-patient">' + h(p ? p.name : 'مريض') + '</span>' +
+          '<div class="rx-card-top"><span class="rx-patient">' + h(p ? p.name : 'مريض') + (p ? seqBadge(p) : '') + '</span>' +
           '<span class="rx-date">' + h(E.formatDateAr(String(r.created_at || '').slice(0, 10))) + '</span></div>' +
           '<div class="rx-line">' + items.length + ' دواء · ' + h(items.slice(0, 2).map(function (i) { return i.ar; }).join('، ')) + '</div>' +
         '</article>';
@@ -402,7 +413,7 @@
       if (!r) { App.toast('مش لاقي الروشتة', 'bad'); return; }
       var p = patientById(r.patient_id);
       var body = '<div class="detail">' +
-        '<div class="detail-row"><span>المريض</span><b>' + h(p ? p.name : '—') + '</b></div>' +
+        '<div class="detail-row"><span>المريض</span><b>' + h(p ? p.name : '—') + (p ? seqBadge(p) : '') + '</b></div>' +
         '<div class="detail-row"><span>التاريخ</span><b>' + h(E.formatDateAr(String(r.created_at || '').slice(0, 10))) + '</b></div>' +
         '<div class="detail-row"><span>الطبيب</span><b>' + h(r.doctor_name || '') + '</b></div>' +
         (r.diagnosis ? '<div class="detail-row"><span>التشخيص</span><b>' + h(r.diagnosis) + '</b></div>' : '') +
@@ -483,7 +494,7 @@
     box.innerHTML =
       '<div class="rx-patient-bar">' +
         '<div class="rx-avatar">' + h((p.name || '؟').trim().charAt(0)) + '</div>' +
-        '<div class="rx-pinfo"><b>' + h(p.name) + '</b><small>' + h(p.phone || '') + '</small></div>' +
+        '<div class="rx-pinfo"><b>' + h(p.name) + seqBadge(p) + '</b><small>' + h(p.phone || '') + '</small></div>' +
         '<button class="mini" data-action="rx.changePatient">تغيير</button>' +
       '</div>' +
       (p.medicalAlert ? '<div class="alert-box">⚠ ' + h(p.medicalAlert) + '</div>' : '') +
@@ -660,7 +671,7 @@
       '<div class="head"><div class="brand">' + LOGO_SVG + 
         '<div class="clinic">' + h(clinicName()) + '<small>عيادة أسنان · ' + h((App.state.settings || {}).clinicPhone || '') + '</small></div></div>' +
         '<div class="rx-mark">℞</div></div>' +
-      '<div class="meta"><div>المريض: <b>' + h(p.name || '') + '</b>' + (p.phone ? ' · ' + h(p.phone) : '') + '</div>' +
+      '<div class="meta"><div>المريض: <b>' + h(p.name || '') + (seqTag(p) !== '—' ? ' · ' + h(seqTag(p)) : '') + '</b>' + (p.phone ? ' · ' + h(p.phone) : '') + '</div>' +
         '<div>التاريخ: <b>' + h(E.formatDateAr(dateKey, { withYear: true })) + '</b></div></div>' +
       (rx.diagnosis ? '<div class="notes" style="margin:0 0 8px"><b>التشخيص:</b> ' + h(rx.diagnosis) + '</div>' : '') +
       '<table><thead><tr><th></th><th>الدواء</th><th>الجرعة</th></tr></thead><tbody>' + rows + '</tbody></table>' +

@@ -340,7 +340,10 @@
      SupaStore — نفس واجهة LocalStore بالظبط، بس على السيرفر
      ========================================================================= */
   function mapPatient(r) {
+    /* seq = الرقم المسلسل اللي السيرفر بيديه؛ لو العمود لسه مش موجود بيفضل null والواجهة بتعرض «—» */
+    var sq = (r.seq === null || r.seq === undefined || r.seq === '') ? null : Number(r.seq);
     return { id: r.id, name: r.name || '', phone: r.phone || '', phoneKey: r.phone_key || '',
+      seq: (sq !== null && isFinite(sq)) ? sq : null,
       medicalAlert: r.medical_alert || '', notes: r.notes || '', createdAt: r.created_at || '' };
   }
   function unmapPatient(p) {
