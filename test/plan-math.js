@@ -22,7 +22,7 @@
     const remainder = total - initial;
     if (kind === 'prosthetic') return [{name:'قبل التركيب', amount:initial}, {name:'بعد التركيب', amount:remainder}];
     if (!Number.isInteger(count) || count < 1 || count > 60) throw new Error('اختار عدد أقساط من ١ لـ٦٠ في المعاينة.');
-    if (first < planDate) throw new Error('أول قسط ما ينفعش يسبق تاريخ الخطة في المثال.');
+    if (first <= planDate) throw new Error('أول قسط لازم يكون بعد يوم الخطة (المقدم) — بعد شهر على الأقل.');
     const base = Math.floor(remainder/count), extra = remainder%count;
     return [{name:'مقدم التقويم', amount:initial, date:planDate}].concat(Array.from({length:count}, (_,i)=>({name:'قسط '+(i+1), amount:base+(i===count-1?extra:0), date:month(first,i)})));
   }
