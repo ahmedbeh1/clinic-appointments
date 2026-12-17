@@ -83,8 +83,14 @@
   /* علامة بره الستوراج: لو بيانات المتصفح اتمسحت والطابور ضاع، العلامة تفضل ونحذّر الموظف */
   function markCookie() {
     try {
+      var cur = readMark();
+      var curOwner = cur ? String(cur).split('|')[0] : '';
       var n = markCount();
-      if (!n) { global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax'; return; }
+      if (!n) {
+        /* منمسحش علامة حساب تاني — كل حساب ليه علامته */
+        if (!curOwner || curOwner === stateOwner) global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax';
+        return;
+      }
       global.document.cookie = MARK + '=' + encodeURIComponent(stateOwner + '|' + n + '|' + Date.now()) +
         ';path=/;max-age=2592000;SameSite=Lax';
     } catch (e) {}
@@ -177,11 +183,15 @@
   /* آخر نسخة مخزّنة لجدول معيّن — بتستعملها الشاشات اللي بتسأل بفلتر مختلف كل مرة */
   function cachedTable(table) {
     syncOwner();
-    var best = null, bestTs = -1;
+    var best = null, bestScore = -1;
     for (var k in state.cache) {
       if (k.indexOf('rest:' + table) !== 0 && k.indexOf(table + ':') !== 0) continue;
       var c = state.cache[k];
-      if (c && Array.isArray(c.data) && (c.ts || 0) > bestTs) { bestTs = c.ts || 0; best = c.data; }
+      if (!c || !Array.isArray(c.data) || !c.data.length) continue;
+      /* بنفضّل النسخة الأكمل (أكتر حقول) — مش مجرد الأحدث، عشان استعلام فيه select=id ميشوّش الشاشة */
+      var score = 0;
+      try { score = Object.keys(c.data[0] || {}).length * 1000000 + (c.ts || 0) / 1e6; } catch (e) { score = c.ts || 0; }
+      if (score > bestScore) { bestScore = score; best = c.data; }
     }
     return best;
   }

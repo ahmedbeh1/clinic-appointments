@@ -61,7 +61,15 @@
     if (q.patientId) qs.push('patient_id=eq.' + encodeURIComponent(q.patientId));
     if (q.from) qs.push('created_at=gte.' + encodeURIComponent(dayStartISO(q.from)));
     qs.push('order=created_at.desc');
-    return rest('invoices?' + qs.join('&'));
+    return rest('invoices?' + qs.join('&')).catch(function () {
+      return cachedRows('invoices').filter(function (x) {
+        if (!x) return false;
+        if (q.id && x.id !== q.id) return false;
+        if (q.appointmentId && x.appointment_id !== q.appointmentId) return false;
+        if (q.patientId && x.patient_id !== q.patientId) return false;
+        return true;
+      });
+    });
   }
   function listPayments(q) {
     q = q || {};
@@ -70,7 +78,13 @@
     if (q.from) qs.push('paid_at=gte.' + encodeURIComponent(dayStartISO(q.from)));
     if (q.to) qs.push('paid_at=lt.' + encodeURIComponent(dayStartISO(q.to)));
     qs.push('order=paid_at.desc');
-    return rest('payments?' + qs.join('&'));
+    return rest('payments?' + qs.join('&')).catch(function () {
+      return cachedRows('payments').filter(function (x) {
+        if (!x) return false;
+        if (q.invoiceId && x.invoice_id !== q.invoiceId) return false;
+        return true;
+      });
+    });
   }
   function listExpenses(q) {
     q = q || {};
@@ -151,6 +165,13 @@
       }).map(function (x) { return x.body[0]; });
     } catch (e) { return []; }
   }
+  function patientNameFor(id) {
+    try {
+      var ps = (App.state && App.state.patients) || [];
+      for (var i = 0; i < ps.length; i++) { if (ps[i] && ps[i].id === id) return ps[i].name || ''; }
+    } catch (e) {}
+    return '';
+  }
   function queuePayment(payload) {
     if (!global.OF || !OF.enqueue) return null;
     return OF.enqueue({
@@ -159,7 +180,7 @@
       method: 'POST',
       prefer: 'resolution=ignore-duplicates,return=minimal',
       body: [payload],
-      label: 'دفعة ' + payload.amount + ' ج · ' + payload.patient_id
+      label: 'دفعة ' + payload.amount + ' ج · ' + (patientNameFor(payload.patient_id) || payload.patient_id)
     });
   }
 
