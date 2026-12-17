@@ -31,10 +31,14 @@
     return SUPA.rest(path, opts || {});
   }
   /* المسودة على الجهاز — مش في الذاكرة بس */
-  var DRAFT_KEY = 'eyada_rx_draft_v1';
+  var DRAFT_KEY_BASE = 'eyada_rx_draft_v1';
+  function DRAFT_KEY() {
+    try { return DRAFT_KEY_BASE + '::' + (global.OF && OF.owner ? OF.owner() : 'anon'); }
+    catch (e) { return DRAFT_KEY_BASE + '::anon'; }
+  }
   function loadLocalDraft() {
     try {
-      var raw = localStorage.getItem(DRAFT_KEY);
+      var raw = localStorage.getItem(DRAFT_KEY());
       if (!raw) return null;
       var o = JSON.parse(raw);
       return o && typeof o === 'object' ? o : null;
@@ -43,11 +47,11 @@
   function persistDraft() {
     try {
       var d = App.pending.rxDraft;
-      if (!d || (!d.patientId && !(d.items || []).length)) { localStorage.removeItem(DRAFT_KEY); return; }
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+      if (!d || (!d.patientId && !(d.items || []).length)) { localStorage.removeItem(DRAFT_KEY()); return; }
+      localStorage.setItem(DRAFT_KEY(), JSON.stringify(d));
     } catch (e) {}
   }
-  function clearLocalDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+  function clearLocalDraft() { try { localStorage.removeItem(DRAFT_KEY()); } catch (e) {} }
   function draft() {
     if (!App.pending.rxDraft) App.pending.rxDraft = loadLocalDraft() || { id: '', patientId: '', appointmentId: '', diagnosis: '', notes: '', items: [] };
     return App.pending.rxDraft;

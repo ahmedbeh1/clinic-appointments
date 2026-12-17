@@ -119,10 +119,11 @@ window.addEventListener('online', function () { setTimeout(flushBookings, 1200);
 setTimeout(function () { flushBookings(); }, 4000);
 
 /* مسودة الحجز: الكلام اللي اتكتب في الفورم بيفضل بعد إعادة تحميل الصفحة */
-var DRAFT_KEY='eyada_book_draft_v1';
-function loadDraft(){try{var raw=localStorage.getItem(DRAFT_KEY);if(!raw)return null;var o=JSON.parse(raw);return o&&typeof o==='object'?o:null;}catch(e){return null;}}
-function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(App.pending.book||{}));}catch(e){}}
-function clearDraft(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}}
+var DRAFT_KEY_BASE='eyada_book_draft_v1';
+function DRAFT_KEY(){try{return DRAFT_KEY_BASE+'::'+((g.OF&&g.OF.owner)?g.OF.owner():'anon');}catch(e){return DRAFT_KEY_BASE+'::anon';}}
+function loadDraft(){try{var raw=localStorage.getItem(DRAFT_KEY());if(!raw)return null;var o=JSON.parse(raw);return o&&typeof o==='object'?o:null;}catch(e){return null;}}
+function saveDraft(){try{localStorage.setItem(DRAFT_KEY(),JSON.stringify(App.pending.book||{}));}catch(e){}}
+function clearDraft(){try{localStorage.removeItem(DRAFT_KEY());}catch(e){}}
 function bs(){if(!App.pending.book||!Object.keys(App.pending.book).length){var d=loadDraft();App.pending.book=d||{};}var b=App.pending.book;
  if(!b.typeId)b.typeId=types(App.state)[0]?types(App.state)[0].id:'';
  if(!b.date)b.date=App.state.date||E.todayKey();saveDraft();return b;}

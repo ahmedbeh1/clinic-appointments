@@ -232,9 +232,20 @@
 
   /* ------------------------------ الحالات ------------------------------ */
   /* الحالة: لو النت قطع بنسجلها على الجهاز وبتتزامن لوحدها — مش فشل صامت */
+  function findApptAnywhere(id) {
+    var pools = [App._todayAppts, (App.state && App.state.appointments), (App.state && App.state.dayAppts)];
+    for (var i = 0; i < pools.length; i++) {
+      var arr = pools[i];
+      if (!arr || !arr.length) continue;
+      for (var j = 0; j < arr.length; j++) { if (arr[j] && arr[j].id === id) return arr[j]; }
+    }
+    try { if (global.OF && OF.findCachedAppt) return OF.findCachedAppt(id); } catch (e) {}
+    return null;
+  }
   function offlineStatus(id, status, reason) {
-    var a = (App.state.appointments || []).filter(function (x) { return x.id === id; })[0];
-    if (!a || !global.OF || !OF.queueApptStatus) return false;
+    if (!global.OF || !OF.queueApptStatus) return false;
+    /* الموعد ممكن يكون في جدول اليوم أو في الكاش — لو مش لاقيينه بنسجل الحالة بالـ id بس */
+    var a = findApptAnywhere(id) || { id: id };
     var it = OF.queueApptStatus(a, status, reason);
     if (!it) return false;
     a.status = status;

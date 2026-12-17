@@ -3,33 +3,114 @@
 (function (global) {
   'use strict';
   var KEY = 'eyada_offline_v1';
-  var state = load();
+  var MARK = 'eyada_pending_mark';
+  var stateOwner = null;
+  var state = null;
   var staleAt = 0;          /* آخر مرة عرضنا بيانات من الكاش */
   var flushing = false;
 
-  function load() {
+  /* ---------- كل حاجة على الجهاز مربوطة بالحساب اللي عملها ---------- */
+  function tokenSub() {
     try {
-      var raw = global.localStorage.getItem(KEY);
-      var o = raw ? JSON.parse(raw) : null;
-      if (o && typeof o === 'object') {
-        o.snap = o.snap || { ts: 0, settings: null, doctors: null, patients: null };
-        o.cache = o.cache || {};
-        o.queue = o.queue || [];
-        return o;
-      }
-    } catch (e) {}
+      var t = String(SUPA.token()).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      var sub = JSON.parse(atob(t)).sub || '';
+      return /^[0-9a-f-]{36}$/i.test(sub) ? sub : '';
+    } catch (e) { return ''; }
+  }
+  function owner() {
+    var sub = tokenSub();
+    if (sub) return sub;
+    try {
+      var e = (global.SUPA && SUPA.email && SUPA.email()) || '';
+      if (e) return String(e).trim().toLowerCase();
+    } catch (x) {}
+    return 'anon';
+  }
+  function keyFor(o) { return KEY + '::' + o; }
+  function blank() {
     return { snap: { ts: 0, settings: null, doctors: null, patients: null }, cache: {}, queue: [] };
   }
+  function norm(o) {
+    o.snap = o.snap || { ts: 0, settings: null, doctors: null, patients: null };
+    o.cache = o.cache || {};
+    o.queue = o.queue || [];
+    return o;
+  }
+  function loadFor(o) {
+    try {
+      var raw = global.localStorage.getItem(keyFor(o));
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return norm(parsed);
+      }
+      /* ترحيل مرة واحدة من النسخة القديمة اللي كانت من غير حساب:
+         بننقل الطابور بس، وبنرمي كاش المرضى القديم لأنه مش مربوط بحساب */
+      var legacyRaw = global.localStorage.getItem(KEY);
+      if (legacyRaw) {
+        var lg = null;
+        try { lg = JSON.parse(legacyRaw); } catch (e2) { lg = null; }
+        if (lg && (lg.queue || []).length) {
+          lg.queue.forEach(function (x) { x.legacy = true; });
+          lg.snap = { ts: 0, settings: null, doctors: null, patients: null };
+          lg.cache = {};
+          norm(lg);
+          global.localStorage.setItem(keyFor(o), JSON.stringify(lg));
+          global.localStorage.setItem(KEY + '.moved', String(Date.now()));
+          global.localStorage.removeItem(KEY);
+          return lg;
+        }
+        global.localStorage.removeItem(KEY);
+      }
+    } catch (e) {}
+    return blank();
+  }
+  function syncOwner() {
+    var o = owner();
+    if (o !== stateOwner || !state) { stateOwner = o; state = loadFor(o); checkWipe(); }
+    return stateOwner;
+  }
+  function markCount() {
+    return (state.queue || []).filter(function (x) { return x.state === 'pending' || x.state === 'conflict'; }).length;
+  }
+  function readMark() {
+    try {
+      var m = new RegExp('(?:^|; )' + MARK + '=([^;]*)').exec(global.document.cookie);
+      return m ? decodeURIComponent(m[1]) : '';
+    } catch (e) { return ''; }
+  }
+  /* علامة بره الستوراج: لو بيانات المتصفح اتمسحت والطابور ضاع، العلامة تفضل ونحذّر الموظف */
+  function markCookie() {
+    try {
+      var n = markCount();
+      if (!n) { global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax'; return; }
+      global.document.cookie = MARK + '=' + encodeURIComponent(stateOwner + '|' + n + '|' + Date.now()) +
+        ';path=/;max-age=2592000;SameSite=Lax';
+    } catch (e) {}
+  }
+  function checkWipe() {
+    var m = readMark();
+    if (!m) return null;
+    var parts = m.split('|');
+    if (parts[0] !== stateOwner) return null;
+    var n = Number(parts[1]) || 0;
+    if (!n || markCount()) return null;
+    state.wipeWarn = { n: n, at: Number(parts[2]) || 0 };
+    try { global.localStorage.setItem(keyFor(stateOwner), JSON.stringify(state)); } catch (e) {}
+    try { global.document.cookie = MARK + '=;path=/;max-age=0;SameSite=Lax'; } catch (e) {}
+    return state.wipeWarn;
+  }
   function save() {
-    try { global.localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    try { global.localStorage.setItem(keyFor(stateOwner || owner()), JSON.stringify(state)); } catch (e) {}
+    markCookie();
   }
   function online() { return global.navigator.onLine !== false; }
-  function pending() { return state.queue.filter(function (x) { return x.state === 'pending'; }); }
-  function conflicts() { return state.queue.filter(function (x) { return x.state === 'conflict'; }); }
+  function pending() { syncOwner(); return state.queue.filter(function (x) { return x.state === 'pending'; }); }
+  function conflicts() { syncOwner(); return state.queue.filter(function (x) { return x.state === 'conflict'; }); }
 
   /* ---------- تغيير حالة موعد أوفلاين ---------- */
   function queueApptStatus(appt, status, reason) {
     if (!appt || !appt.id) return null;
+    syncOwner();
     var log = (appt.statusLog || []).concat([{ status: status, at: new Date().toISOString(), reason: reason || '' }]);
     var item = enqueue({
       kind: 'appt_status',
@@ -44,7 +125,18 @@
     save(); paintBanner();
     return item;
   }
+  function findCachedAppt(id) {
+    syncOwner();
+    var c = state.cache || {};
+    for (var k in c) {
+      if (k.indexOf('listAppointments') !== 0) continue;
+      var d = c[k] && c[k].data;
+      if (Array.isArray(d)) for (var i = 0; i < d.length; i++) { if (d[i] && d[i].id === id) return d[i]; }
+    }
+    return null;
+  }
   function statusPendingFor(id) {
+    syncOwner();
     return (state.statusPending && state.statusPending[id]) || null;
   }
 
@@ -95,6 +187,7 @@
   /* ------------------------------ لقطة البداية ------------------------------ */
   function snapshot(st) {
     if (!st) return;
+    syncOwner();
     state.snap = {
       ts: Date.now(),
       settings: st.settings || null,
@@ -105,6 +198,7 @@
     save();
   }
   function restore() {
+    syncOwner();
     var s = state.snap;
     if (!s || !s.ts) return null;
     return s;
@@ -113,9 +207,11 @@
   /* ------------------------------ الطابور ------------------------------ */
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function enqueue(op) {
+    syncOwner();
     var item = {
       id: op.id || uid('op_'), kind: op.kind || 'write', path: op.path, method: op.method || 'POST',
-      body: op.body, prefer: op.prefer, at: Date.now(), state: 'pending', label: op.label || '', tries: 0, lastError: ''
+      body: op.body, prefer: op.prefer, at: Date.now(), state: 'pending', label: op.label || '', tries: 0, lastError: '',
+      owner: stateOwner
     };
     state.queue.push(item);
     save(); paintBanner();
@@ -126,6 +222,7 @@
     save(); paintBanner();
   }
   function flush() {
+    syncOwner();
     if (flushing || !online() || !global.SUPA || !SUPA.rest) return Promise.resolve({ done: 0, left: pending().length });
     flushing = true;
     var done = 0;
@@ -177,8 +274,10 @@
       el.setAttribute('role', 'status');
       global.document.body.insertBefore(el, global.document.body.firstChild);
     }
+    syncOwner();
     var wait = pending().length, conf = conflicts().length;
     var parts = [];
+    if (state.wipeWarn && !state.wipeDismissed) parts.push('⚠ ' + state.wipeWarn.n + ' عملية كانت على الجهاز ومش موجودة');
     if (!online()) parts.push('بدون نت');
     else if (staleAt) parts.push('النت ضعيف — بيانات آخر تحديث ' + fmtTime(staleAt));
     if (wait) parts.push(wait + ' في انتظار المزامنة');
@@ -188,7 +287,8 @@
     el.innerHTML = '<span class="of-dot"></span><span>' + parts.join(' · ') + '</span>' +
       (conf ? '<button class="of-btn" data-action="of.review">راجع</button>' : '') +
       (wait && online() ? '<button class="of-btn" data-action="of.sync">زامن</button>' : '') +
-      ((wait || conf) ? '<button class="of-btn" data-action="of.queue">كل العمليات</button>' : '');
+      ((wait || conf) ? '<button class="of-btn" data-action="of.queue">كل العمليات</button>' : '') +
+      ((state.wipeWarn && !state.wipeDismissed) ? '<button class="of-btn" data-action="of.wipe">اعرف</button>' : '');
   }
 
   function style() {
@@ -314,10 +414,22 @@
         });
         App.openSheet('العمليات على الجهاز',
           (rows.length ? rows.join('') : '<p class="hint">مفيش حاجة على الجهاز — كله متزامن.</p>') +
-          '<p class="hint">«مستني النت» بيتزامن لوحده أول ما النت يرجع. «محتاج مراجعة» محتاج قرار منك.</p>');
+          '<p class="hint">«مستني النت» بيتزامن لوحده أول ما النت يرجع. «محتاج مراجعة» محتاج قرار منك.</p>' +
+          (rows.length ? '<p class="hint" style="color:#B45309"><b>متسحش بيانات المتصفح ولا تعمل «مسح كاش» للتطبيق قبل ما العمليات دي تتزامن.</b> لو اتمسحت هتضيع ومش هترجع.</p>' : ''));
       });
     };
 
+    App.actions['of.wipe'] = function () {
+      var w = state.wipeWarn || {};
+      App.openSheet('عمليات ضاعت من الجهاز',
+        '<p class="hint">الجهاز كان فيه <b>' + esc(w.n || 0) + '</b> عملية مستنية النت، وبيانات المتصفح اتمسحت فمبقوش موجودين.</p>' +
+        '<p class="hint">يعني مش هيتزامنوا لوحدهم. راجع المواعيد/الدفعات/الروشتات اللي اتسجلت في الوقت ده وقول للمسؤول يراجعها.</p>' +
+        '<p class="hint"><b>عشان ميحصلش تاني:</b> متعملش «مسح بيانات الموقع» ولا «مسح كاش» في المتصفح والتطبيق فيه عمليات لسه ما اتزامنتش — اللافتة البرتقالية فوق بتقولك العدد.</p>',
+        { footer: '<button class="btn btn-primary btn-block" data-action="of.wipeOk">فهمت</button>' });
+    };
+    App.actions['of.wipeOk'] = function () {
+      state.wipeDismissed = true; save(); App.closeSheet(); paintBanner();
+    };
     global.addEventListener('online', function () { paintBanner(); flush(); });
     global.addEventListener('offline', function () { paintBanner(); });
     paintBanner();
@@ -328,6 +440,7 @@
     init: init, snapshot: snapshot, restore: restore, enqueue: enqueue, flush: flush,
     pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,
     queueApptStatus: queueApptStatus, statusPendingFor: statusPendingFor,
-    online: online, markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
+    online: online, owner: owner, syncOwner: syncOwner, findCachedAppt: findCachedAppt,
+    markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
   };
 })(window);

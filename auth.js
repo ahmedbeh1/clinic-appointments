@@ -356,7 +356,13 @@
       '<span class="who-role">' + E.escapeHtml(roleLabel(session.role)) + '</span></span>' +
       '<button class="lock-out" type="button" aria-label="خروج" title="خروج">' + LOGOUT_SVG + '</button>';
     box.querySelector('.lock-out').addEventListener('click', function () {
-      if (global.confirm('تخرج من الحساب؟')) logout();
+      var n = 0;
+      try { n = (global.OF && OF.pending) ? OF.pending().length : 0; } catch (e) {}
+      var msg = n
+        ? ('فيه ' + n + ' عملية لسه ما اتزامنتش على السيرفر.\n' +
+           'هتفضل محفوظة على الجهاز ومش هتظهر لحساب تاني — بترجع لما تدخل بنفس الحساب (' + session.name + ') في نفس المتصفح.\n\nتخرج؟')
+        : 'تخرج من الحساب؟';
+      if (global.confirm(msg)) logout();
     });
   }
 
