@@ -136,7 +136,7 @@
           '<div class="rem-sum">' +
             '<div class="rem-who">' + App.h(p ? p.name : 'مريض') + '</div>' +
             '<div class="rem-when">' + App.h(when) + (doc ? ' · ' + App.h(doc.name) : '') + '</div>' +
-            '<div class="rem-phone">' + App.h(p && p.phone ? p.phone : 'مفيش رقم مسجل') + '</div>' +
+            '<div class="rem-phone">' + (p && p.phone ? ('<a class="tel" dir="ltr" href="tel:' + App.h(E.phoneKey(p.phone)) + '">' + App.h(p.phone) + '</a>') : 'مفيش رقم مسجل') + '</div>' +
           '</div>';
 
         App.openSheet('تذكير المريض',

@@ -244,7 +244,7 @@ App.actions['appt.open']=function(el){
   App.openSheet('تفاصيل الموعد',
    '<div class="detail">'+
     '<div class="detail-row"><span>المريض</span><b>'+h(p.name||'—')+'</b></div>'+
-    '<div class="detail-row"><span>التليفون</span><b dir="ltr">'+h(p.phone||'—')+'</b></div>'+
+    '<div class="detail-row"><span>التليفون</span><b dir="ltr">'+(p.phone?('<a class="tel" href="tel:'+h(E.phoneKey(p.phone))+'">'+h(p.phone)+'</a>'):'—')+'</b></div>'+
     '<div class="detail-row"><span>الدكتور</span><b>'+h(d.name||'—')+'</b></div>'+
     '<div class="detail-row"><span>الميعاد</span><b>'+h(E.formatDateAr(a.date,{withYear:true}))+' · '+h(E.formatTimeAr(a.time))+'</b></div>'+
     '<div class="detail-row"><span>الزيارة</span><b>'+h(vt.name)+' · '+a.durationMin+'د · '+a.price+' ج</b></div>'+

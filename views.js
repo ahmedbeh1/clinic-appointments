@@ -68,7 +68,7 @@
       var first = members[0];
       return '<article class="card patient-card">' +
         '<div class="patient-head">' +
-          '<div><div class="appt-name">' + h(first.phone || 'بدون رقم') + '</div>' +
+          '<div><div class="appt-name">' + (first.phone ? ('<a class="tel" dir="ltr" href="tel:' + h(E.phoneKey(first.phone)) + '">' + h(first.phone) + '</a>') : 'بدون رقم') + '</div>' +
           '<div class="appt-meta">' + members.length + ' فرد' + (members.length > 1 ? ' (عيلة)' : '') + '</div></div>' +
           '<a class="mini" href="tel:' + h(E.phoneKey(first.phone)) + '">اتصال</a>' +
         '</div>' +
@@ -119,7 +119,7 @@
       box.innerHTML = '' +
         '<div class="page-head">' +
           '<div class="page-title"><h1>' + h(p.name) + '</h1>' +
-            '<div class="patient-contact"><p class="sub" dir="ltr">' + h(p.phone || 'بدون رقم') + '</p>' + App.patientWhatsApp(p, nextSlot) + '</div></div>' +
+            '<div class="patient-contact"><p class="sub" dir="ltr">' + (p.phone ? ('<a class="tel" href="tel:' + h(E.phoneKey(p.phone)) + '">' + h(p.phone) + '</a>') : 'بدون رقم') + '</p>' + App.patientWhatsApp(p, nextSlot) + '</div></div>' +
           '<button class="icon-btn" data-action="back" aria-label="رجوع">‹</button>' +
         '</div>' +
         '<div class="quick-row">' +
@@ -274,7 +274,7 @@
       App.openSheet('تفاصيل الموعد',
         '<div class="detail">' +
           '<div class="detail-row"><span>المريض</span><b>' + h(p.name || '—') + '</b></div>' +
-          '<div class="detail-row"><span>التليفون</span><b dir="ltr">' + h(p.phone || '—') + '</b></div>' +
+          '<div class="detail-row"><span>التليفون</span><b dir="ltr">' + (p.phone ? ('<a class="tel" href="tel:' + h(E.phoneKey(p.phone)) + '">' + h(p.phone) + '</a>') : '—') + '</b></div>' +
           '<div class="detail-row"><span>الدكتور</span><b>' + h(d.name || '—') + '</b></div>' +
           '<div class="detail-row"><span>الميعاد</span><b>' + h(E.formatDateAr(a.date, { withYear: true })) + ' · ' + h(E.formatTimeAr(a.time)) + '</b></div>' +
           '<div class="detail-row"><span>الزيارة</span><b>' + h(vt.name) + ' · ' + a.durationMin + 'د · ' + a.price + ' ج</b></div>' +
