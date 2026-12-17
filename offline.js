@@ -187,7 +187,8 @@
     el.classList.remove('hidden');
     el.innerHTML = '<span class="of-dot"></span><span>' + parts.join(' · ') + '</span>' +
       (conf ? '<button class="of-btn" data-action="of.review">راجع</button>' : '') +
-      (wait && online() ? '<button class="of-btn" data-action="of.sync">زامن</button>' : '');
+      (wait && online() ? '<button class="of-btn" data-action="of.sync">زامن</button>' : '') +
+      ((wait || conf) ? '<button class="of-btn" data-action="of.queue">كل العمليات</button>' : '');
   }
 
   function style() {
@@ -273,6 +274,50 @@
         if (el) el.disabled = false;
       });
     };
+    /* ---------- شاشة واحدة لكل العمليات اللي على الجهاز ---------- */
+    function bookingQueue() {
+      try {
+        if (!global.ClinicOutbox) return null;
+        var t = '';
+        try {
+          var part = String(SUPA.token()).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+          t = JSON.parse(atob(part)).sub || '';
+        } catch (e) { t = ''; }
+        if (!/^[0-9a-f-]{36}$/i.test(t)) return null;
+        return global.ClinicOutbox.queue('clinic-booking', t);
+      } catch (e) { return null; }
+    }
+    var STATE_AR = { pending: 'مستني النت', conflict: 'محتاج مراجعة', review: 'محتاج مراجعة' };
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    App.actions['of.queue'] = function () {
+      var rows = [];
+      var list = pending().concat(conflicts());
+      list.forEach(function (it) {
+        rows.push('<div class="pay-row"><span>' + esc(it.label || it.kind) + '</span>' +
+          '<small>' + esc(STATE_AR[it.state] || it.state) + (it.lastError ? ' · ' + esc(it.lastError) : '') + '</small>' +
+          (it.state === 'pending' ? '' : '<button class="mini" data-action="of.fix" data-id="' + esc(it.id) + '">صحّح</button>') +
+          '<button class="mini" data-action="of.keep" data-id="' + esc(it.id) + '">استبعد</button></div>');
+      });
+      var q = bookingQueue();
+      var p2 = q ? q.personal().catch(function () { return []; }) : Promise.resolve([]);
+      p2.then(function (b) {
+        (b || []).forEach(function (it) {
+          var lab = 'حجز · ' + (it.payload.date || '') + ' ' + (it.payload.time || '');
+          rows.push('<div class="pay-row"><span>' + esc(lab) + '</span>' +
+            '<small>' + esc(STATE_AR[it.state] || it.state) + '</small>' +
+            '<button class="mini" data-action="book.retryOp" data-op="' + esc(it.op) + '">جرّب تاني</button>' +
+            '<button class="mini" data-action="book.dropOp" data-op="' + esc(it.op) + '">استبعد</button></div>');
+        });
+        App.openSheet('العمليات على الجهاز',
+          (rows.length ? rows.join('') : '<p class="hint">مفيش حاجة على الجهاز — كله متزامن.</p>') +
+          '<p class="hint">«مستني النت» بيتزامن لوحده أول ما النت يرجع. «محتاج مراجعة» محتاج قرار منك.</p>');
+      });
+    };
+
     global.addEventListener('online', function () { paintBanner(); flush(); });
     global.addEventListener('offline', function () { paintBanner(); });
     paintBanner();
