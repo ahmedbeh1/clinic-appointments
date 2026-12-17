@@ -1,9 +1,13 @@
-/* Test-project-only feature. Do not enable against production during review. */
+/* الأقساط ونسبة الأطباء — نسخة الإنتاج. متفعّلة على مشروعين بس: الاختبار والإنتاج. */
 (function (root) {
 'use strict';
 const E=root.Eyada, App=root.App, S=root.SUPA;
 const testOrigin='https://gyifkdpizefbsxkvazyh.supabase.co';
-if (!App||!E||!S||String(S.url).replace(/\/$/,'')!==testOrigin) return;
+const prodOrigin='https://kjvivuhbkzqyrqrntxng.supabase.co';
+const origins=[testOrigin,prodOrigin];
+const here=String(S&&S.url||'').replace(/\/$/,'');
+if (!App||!E||!S||origins.indexOf(here)<0) return;
+const scope=here===prodOrigin?'stars-dental-prod':'stars-dental-test';
 const h=E.escapeHtml;
 const rpc=(name,body)=>S.rest('rpc/'+name,{method:'POST',body});
 const fmt=(n)=>new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(Number(n)/100)+' ج';
@@ -18,9 +22,9 @@ const label={deposit:'مقدم التقويم',monthly:'قسط شهري',before_
 const status=(root, msg)=>{if(root?.isConnected)root.textContent=msg;};
 function subject(){try{const part=S.token().split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); const sub=JSON.parse(atob(part)).sub; return /^[0-9a-f-]{36}$/i.test(sub)?sub:'';}catch(_){return '';}}
 const boxes=new Map();
-function outbox(){const who=subject();if(!who||!root.ClinicOutbox)throw Error('سجّل دخول قبل تسجيل دفعة');if(!boxes.has(who)) boxes.set(who,root.ClinicOutbox.queue('stars-dental-test',who));return boxes.get(who);}
+function outbox(){const who=subject();if(!who||!root.ClinicOutbox)throw Error('سجّل دخول قبل تسجيل دفعة');if(!boxes.has(who)) boxes.set(who,root.ClinicOutbox.queue(scope,who));return boxes.get(who);}
 function minor(v){const s=E.toLatinDigits(v).trim().replace('٫','.');if(!/^\d{1,8}(?:\.\d{1,2})?$/.test(s))throw Error('اكتب مبلغ صحيح بالجنيه');const [p,d='']=s.split('.');const n=Number(p)*100+Number(d.padEnd(2,'0'));if(n<1)throw Error('المبلغ لازم يكون أكبر من صفر');return n;}
-async function pendingMark(target){try{const q=await outbox().personal();if(!target.isConnected||!q.length)return;target.textContent='عمليات على الجهاز: '+q.filter(x=>x.state==='pending').length+' معلّقة / '+q.filter(x=>x.state==='review').length+' للمراجعة. مش داخلة في الرصيد.';const btn=document.createElement('button');btn.type='button';btn.className='btn btn-ghost';btn.dataset.action='plan.outbox';btn.textContent='اعرض العمليات';target.appendChild(btn);}catch(_){}}
+async function pendingMark(target){try{const q=await outbox().personal();if(!target.isConnected||!q.length)return;target.textContent='عمليات على الجهاز: '+q.filter(x=>x.state==='pending').length+' معلّقة / '+q.filter(x=>x.state==='review').length+' للمراجعة. مش داخلة في الرصيد. ';const btn=document.createElement('button');btn.type='button';btn.className='btn btn-ghost';btn.style.marginInlineStart='8px';btn.dataset.action='plan.outbox';btn.textContent='اعرض العمليات';target.appendChild(btn);}catch(_){}}
 const reviewLabels={'duplicate-payment':'مبلغ زي ده متسجل قبل كده — أكّد لو دي دفعة تانية','booking-conflict':'الوقت اتحجز أو الحجز محتاج مراجعة','invoice-changed':'الفاتورة أو مبلغ الدفعة محتاج مراجعة','invalid-date':'ميعاد الحجز أو بياناته اتغيّرت','not-authorized':'الحساب مش مخوّل بتأكيد العملية'};
 App.actions['plan.outbox']=async ()=>{if(!canBilling())return;try{const q=await outbox().personal();
   const rows=q.map(x=>'<div class="detail-row"><span>'+h(x.kind==='payment'?'دفعة · '+fmt(x.payload.amountMinor):'حجز · '+day(x.payload.date)+' · '+x.payload.time)+'</span><b>'+h(reviewLabels[x.reason]||'في انتظار السيرفر')+'</b></div>'+(x.state==='review'?((x.reason==='duplicate-payment'?'<button class="btn btn-ghost btn-block" data-action="plan.confirmDuplicate" data-op="'+h(x.op)+'">أيوه، دي دفعة تانية</button>':'')+'<button class="btn btn-ghost btn-block" data-action="plan.fixOp" data-op="'+h(x.op)+'" data-kind="'+h(x.kind)+'" data-inv="'+h(x.payload.invoiceId||'')+'">صحّح (افتح الشاشة وأعد العملية)</button><button class="btn btn-ghost btn-block" data-action="plan.dropOp" data-op="'+h(x.op)+'">استبعد العملية</button>'):'')).join('');
@@ -66,15 +70,19 @@ function ledgerCard(p){const r=next(p);return '<div class="card"><div class="pag
   '<button class="btn btn-ghost btn-block" data-action="plan.open" data-invoice="'+h(p.invoice_id)+'">جدول الدفعات</button>'+
   (canManager()?'<button class="btn btn-ghost btn-block" data-action="plan.confirmActor" data-invoice="'+h(p.invoice_id)+'">تأكيد الطبيب المنفّذ (٤٠٪)</button>':'')+'</div>';}
 function renderCurrent(){const page=document.getElementById('clinic-plans'), p=document.getElementById('clinic-plan-patient');if(page)paintDashboard(page);if(p)paintPatient(p,p.dataset.patient);}
+function stamp(ts){try{return new Intl.DateTimeFormat('ar-EG-u-nu-latn',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Cairo'}).format(new Date(ts));}catch(_){return '';}}
+const BAL_KEY='eyada_plan_bal_v1::';
+function balCache(){try{return JSON.parse(localStorage.getItem(BAL_KEY+String(S&&S.url||''))||'{}')||{};}catch(_){return {};}}
+function saveBalCache(m){try{localStorage.setItem(BAL_KEY+String(S&&S.url||''),JSON.stringify(m||balCache()));}catch(_){}}
 async function paintPatient(box, patient){if(!canBilling())return;box.innerHTML='<h2 class="sec">خطط الدفعات</h2><div data-queue class="hint"></div><div data-balance class="skeleton sk-line"></div>'+(canManager()?'<button class="btn btn-ghost" data-action="plan.new" data-patient="'+h(patient)+'">خطة دفعات جديدة</button>':'');
   pendingMark(box.querySelector('[data-queue]')); const panel=box.querySelector('[data-balance]');
-  try{const rows=await rpc('clinic_plan_balances',{p_patient:patient});if(!panel.isConnected)return;rows.forEach(p=>knownPlans.set(p.invoice_id,p));panel.className='';panel.innerHTML=rows.length?rows.map(ledgerCard).join(''):'<p class="hint">مفيش خطط دفعات للمريض ده.</p>';}catch(_){panel.className='';status(panel,'الرصيد المؤكد مش متاح حاليًا.');}}
+  try{const rows=await rpc('clinic_plan_balances',{p_patient:patient});if(!panel.isConnected)return;rows.forEach(p=>knownPlans.set(p.invoice_id,p));const cm=balCache();cm[patient]={ts:Date.now(),rows:rows};saveBalCache(cm);panel.className='';panel.innerHTML=rows.length?rows.map(ledgerCard).join(''):'<p class="hint">مفيش خطط دفعات للمريض ده.</p>';}catch(_){const c=balCache()[patient];panel.className='';if(c&&Array.isArray(c.rows)){panel.innerHTML='<p class="hint">آخر قراءة مؤكدة · '+h(stamp(c.ts))+'. أي دفعة جديدة تفضل معلقة لحد ما النت يرجع.</p>'+(c.rows.length?c.rows.map(ledgerCard).join(''):'<p class="hint">مفيش خطط دفعات للمريض ده.</p>');}else status(panel,'الرصيد المؤكد مش متاح حاليًا.');}}
 async function paintDashboard(box){if(!canBilling())return;box.innerHTML='<h2 class="sec">الأقساط والرصيد</h2><div data-queue class="hint"></div><div data-balance class="skeleton sk-line"></div>'+(canManager()?'<div class="quick-row"><button class="btn btn-ghost" data-action="plan.report">تقرير نسبة الأطباء</button><button class="btn btn-ghost" data-action="plan.shareSetup">تحديد الطبيب الأساسي</button></div>':'');pendingMark(box.querySelector('[data-queue]'));
   const panel=box.querySelector('[data-balance]');try{const rows=await rpc('clinic_plan_balances',{});if(!panel.isConnected)return;const t=E.todayKey(), future=E.addDaysKey(t,7);let total=0,over=0,soon=0;rows.forEach(p=>{total+=Number(p.remaining_minor);for(const d of p.due||[]){if(d.due_on&&d.due_on<t)over+=Number(d.left_minor);else if(d.due_on&&d.due_on<=future)soon+=Number(d.left_minor);}});panel.className='money-sum';panel.innerHTML=[['رصيد الخطط',total],['متأخر',over],['خلال ٧ أيام',soon]].map(x=>'<div class="money-cell"><span>'+h(fmt(x[1]))+'</span><small>'+x[0]+'</small></div>').join('');}catch(_){panel.className='';status(panel,'الأرقام المؤكدة مش متاحة حاليًا.');}}
 App.actions['plan.new']=async el=>{if(!canManager())return;const patient=attr(el,'patient');
   try{const invoices=await S.rest('invoices?select=id,number,total,paid,status&patient_id=eq.'+encodeURIComponent(patient)+'&status=eq.unpaid&order=created_at.desc&limit=50');
-  const opts=invoices.filter(x=>Number(x.paid)===0&&Number(x.total)>=1).map(x=>'<option value="'+h(x.id)+'">'+h((x.number?'#'+x.number+' · ':'')+fmt(Number(x.total)*100))+'</option>').join('');
-  if(!opts)return App.toast('اعمل فاتورة للمريض الأول قبل إضافة خطة','bad');
+  const opts=invoices.filter(x=>Number(x.paid)===0&&Number(x.total)>=1&&!knownPlans.get(x.id)).map(x=>'<option value="'+h(x.id)+'">'+h((x.number?'#'+x.number+' · ':'')+fmt(Number(x.total)*100))+'</option>').join('');
+  if(!opts)return App.toast(invoices.length?'الخطة بتتعمل على فاتورة من غير أي دفعة — الفواتير اللي عليها دفعات أو عليها خطة مش بتنفع':'اعمل فاتورة للمريض الأول قبل إضافة خطة','bad');
   App.openSheet('خطة دفعات على فاتورة', '<label class="field"><span>الفاتورة وإجماليها</span><select id="plan-inv">'+opts+'</select></label><label class="field"><span>نوع الخطة</span><select id="plan-kind"><option value="ortho">تقويم · ٣٠٪ مقدم</option><option value="prosthetic">تركيبات · نصف قبل ونصف بعد</option></select></label><div id="plan-monthly"><label class="field"><span>عدد الأقساط الشهرية</span><input id="plan-count" type="number" min="1" max="60" inputmode="numeric"></label><label class="field"><span>تاريخ أول قسط</span><div class="plan-date-field"><output id="plan-date-ar">اختار التاريخ</output><input id="plan-first" type="date" aria-label="تاريخ أول قسط"></div></label></div><div id="plan-schedule" class="sub" aria-live="polite"></div><p class="hint">دي خطة على الفاتورة؛ مفيش دفعة بتتسجل هنا.</p>',{footer:'<button class="btn btn-primary btn-block" data-action="plan.save">أنشئ جدول الدفعات</button>'});
   const kind=document.querySelector('#plan-kind'),first=document.querySelector('#plan-first'),count=document.querySelector('#plan-count'),invoice=document.querySelector('#plan-inv');
   /* أول قسط بعد شهر من يوم الخطة — مش نفس اليوم */
