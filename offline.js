@@ -449,7 +449,11 @@
       if (el) el.disabled = true;
       var fresh = Promise.resolve(null);
       if (it.method === 'PATCH' && it.path) {
-        fresh = SUPA.rest(it.path).catch(function () { return null; });
+        /* القراءة لازم تكون من غير شرط updated_at القديم، وإلا الصف مش هيرجع أبدًا
+           والتصحيح هيفضل يفشل بنفس الشرط القديم */
+        var getPath = it.path.replace(/[&?]updated_at=eq\.[^&]*/, '');
+        if (/[?&]$/.test(getPath)) getPath = getPath.slice(0, -1);
+        fresh = SUPA.rest(getPath).catch(function () { return null; });
       }
       fresh.then(function (rows) {
         var row = Array.isArray(rows) && rows[0] ? rows[0] : null;

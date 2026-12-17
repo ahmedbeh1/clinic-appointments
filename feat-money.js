@@ -16,7 +16,7 @@
     if (document.getElementById('money-css')) return;
     var st = document.createElement('style');
     st.id = 'money-css';
-    st.textContent = "/* =========================================================================\n   d15.css \u2014 \u0627\u0644\u0641\u0644\u0648\u0633: \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629\u060c \u0627\u0644\u062f\u0641\u0639\u0627\u062a\u060c \u0627\u0644\u0631\u0635\u064a\u062f\u060c \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641\u060c \u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631\n   ========================================================================= */\n.inv { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }\n.inv-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }\n.inv-line input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font: inherit; }\n.inv-line .inv-line-label { flex: 2; }\n.inv-line .inv-line-amount { flex: 1; text-align: center; }\n.inv-line-label-ro { flex: 2; }\n.inv-line-amount-ro { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }\n.inv-disc { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink-soft); }\n.inv-total { display: flex; justify-content: space-between; padding: 3px 0; font-size: .95rem; }\n.inv-total b { font-variant-numeric: tabular-nums; }\n.inv-due b { color: var(--warn); }\n\n.pay-add { display: flex; gap: 8px; margin-top: 8px; }\n.pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }\n.pay-add .btn { white-space: nowrap; }\n.pay-add select { flex: 0 0 34%; min-width: 92px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; font: inherit; background: var(--card); color: inherit; }\n.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }\n.pay-row:last-child { border-bottom: 0; }\n.pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }\n.pay-row small { color: var(--ink-soft); flex: 1; font-size: .82rem; }\n\n.badge.money-unpaid, .money-badge.money-unpaid { background: var(--bad-soft); color: var(--bad); }\n.badge.money-partial, .money-badge.money-partial { background: var(--warn-soft); color: var(--warn); }\n.badge.money-paid, .money-badge.money-paid { background: var(--ok-soft); color: var(--ok); }\n.money-badge {\n  display: inline-block; font-size: .72rem; padding: 3px 8px; border-radius: 999px;\n  margin-bottom: 6px; white-space: nowrap; font-weight: 600;\n}\n\n.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.money-cell { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }\n.money-cell span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }\n.money-cell small { color: var(--ink-soft); font-size: .74rem; }\n.money-cell.money-due span { color: var(--warn); }\n\n.money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 6px; }\n.money-big { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; }\n.money-big span { display: block; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }\n.money-big small { color: var(--ink-soft); font-size: .74rem; }\n.money-big.money-warn span { color: var(--warn); }\n.money-big.money-bad span { color: var(--bad); }\n.money-big.money-ok span { color: var(--ok); }\n\n.exp-form { display: grid; gap: 8px; margin: 10px 0; }\n.exp-form input, .exp-form select { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fbfcfd; }\n";
+    st.textContent = "/* =========================================================================\n   d15.css \u2014 \u0627\u0644\u0641\u0644\u0648\u0633: \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629\u060c \u0627\u0644\u062f\u0641\u0639\u0627\u062a\u060c \u0627\u0644\u0631\u0635\u064a\u062f\u060c \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641\u060c \u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631\n   ========================================================================= */\n.inv { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }\n.inv-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }\n.inv-line input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font: inherit; }\n.inv-line .inv-line-label { flex: 2; }\n.inv-line .inv-line-amount { flex: 1; text-align: center; }\n.inv-line-label-ro { flex: 2; }\n.inv-line-amount-ro { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }\n.inv-disc { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink-soft); }\n.inv-total { display: flex; justify-content: space-between; padding: 3px 0; font-size: .95rem; }\n.inv-total b { font-variant-numeric: tabular-nums; }\n.inv-due b { color: var(--warn); }\n\n.pay-add { display: flex; gap: 8px; margin-top: 8px; }\n.pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }\n.pay-add .btn { white-space: nowrap; }\n.pay-add select { flex: 0 0 34%; min-width: 92px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; font: inherit; background: var(--card); color: inherit; }\n.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }\n.pay-row:last-child { border-bottom: 0; }\n.pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }\n.pay-row small { color: var(--ink-soft); flex: 1; font-size: .82rem; }\n\n.badge.money-unpaid, .money-badge.money-unpaid { background: var(--bad-soft); color: var(--bad); }\n.badge.money-partial, .money-badge.money-partial { background: var(--warn-soft); color: var(--warn); }\n.badge.money-paid, .money-badge.money-paid { background: var(--ok-soft); color: var(--ok); }\n.money-badge {\n  display: inline-block; font-size: .72rem; padding: 3px 8px; border-radius: 999px;\n  margin-bottom: 6px; white-space: nowrap; font-weight: 600;\n}\n\n.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.money-cell { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }\n.money-cell span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }\n.money-cell small { color: var(--ink-soft); font-size: .74rem; }\n.money-cell.money-due span { color: var(--warn); }\n\n.money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 6px; }\n.money-big { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; }\n.money-big span { display: block; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }\n.money-big small { color: var(--ink-soft); font-size: .74rem; }\n.money-big.money-warn span { color: var(--warn); }\n.money-big.money-bad span { color: var(--bad); }\n.money-big.money-ok span { color: var(--ok); }\n\n.exp-form { display: grid; gap: 8px; margin: 10px 0; }\n.exp-form input, .exp-form select { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fbfcfd; }\n.pay-box { margin-top: 10px; }\n.pay-label { display: block; font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin: 0 0 6px; }\n.pay-add input { background: #fff; border: 1.5px solid var(--line); font-size: 1.05rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }\n.pay-add input:focus { outline: 2px solid var(--brand, #1d4ed8); outline-offset: 1px; }\n.pay-left { font-size: .82rem; color: var(--ink-soft); margin: 6px 2px 0; font-variant-numeric: tabular-nums; }\n.pay-left-bad { color: var(--bad, #b00020); font-weight: 700; }\n.cash-closed-banner { background: var(--warn-soft, #fdf1dc); color: var(--warn, #8a5a00); border: 1px solid var(--warn, #8a5a00); border-radius: 12px; padding: 9px 12px; font-size: .84rem; font-weight: 600; margin: 0 0 10px; }\n";
     document.head.appendChild(st);
   }
 
@@ -47,6 +47,22 @@
     return r === 'manager' ? 'مدير العيادة' : (r === 'doctor' ? 'دكتور' : 'موظف استقبال');
   }
   function rest(path, opts) { return sup().rest(path, opts || {}); }
+  /* يومية النهاردة مقفولة؟ — عشان الشاشة تقولها قبل ما الموظف يحاول ويفشل */
+  var CLOSED_CACHE = { day: '', at: 0, row: null };
+  function cashClosedToday() {
+    var d = today();
+    if (CLOSED_CACHE.day === d && (Date.now() - CLOSED_CACHE.at) < 30000) return Promise.resolve(CLOSED_CACHE.row);
+    return rest('cash_closes?select=*&day=eq.' + d).then(function (rows) {
+      CLOSED_CACHE = { day: d, at: Date.now(), row: (rows || [])[0] || null };
+      return CLOSED_CACHE.row;
+    }).catch(function () { return null; });
+  }
+  function closedBanner(row) {
+    if (!row) return '';
+    return '<div class="cash-closed-banner">يومية النهاردة مقفولة' + (row.closed_by_name ? ' (' + h(row.closed_by_name) + ')' : '') +
+      ' — الدفعات مقفولة لحد ما المدير يفتحها</div>';
+  }
+
   /* الحذف لازم يتأكد إن الصف اتشال فعلًا: السيرفر بيرجّع نجاح حتى لو صلاحياته منعت الحذف */
   function del(path, msg) {
     return rest(path, { method: 'DELETE', prefer: 'return=representation' }).then(function (rows) {
@@ -270,10 +286,12 @@
       '<h3 class="sec">الدفعات</h3>' + paysHtml +
       '<button class="btn btn-ghost btn-block" data-action="money.receipt" data-id="' + inv.id + '" data-appt="' + appt.id + '">إيصال للطبع أو المشاركة</button>' +
       (canTakeMoney() && Number(inv.paid) < Number(inv.total)
-        ? '<div class="pay-add"><input id="pay-amount" type="number" inputmode="decimal" min="1" step="1" max="' + left + '" placeholder="الباقي ' + money(left) + ' ج">' +
+        ? '<div class="pay-box"><label class="pay-label" for="pay-amount">المبلغ</label>' +
+          '<div class="pay-add"><input id="pay-amount" type="number" inputmode="decimal" min="1" step="1" max="' + left + '" data-left="' + left + '" value="' + left + '" aria-label="المبلغ">' +
           '<select id="pay-method" class="pay-method"><option value="cash">نقدي</option><option value="vodafone_cash">فودافون كاش</option><option value="instapay">إنستاباي</option><option value="card">كارت / فيزا</option></select>' +
           '<button class="btn btn-primary" data-action="money.pay" data-id="' + inv.id + '" data-appt="' + appt.id + '">سجّل دفعة</button></div>' +
-          '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p>'
+          '<p class="pay-left" id="pay-left">الباقي بعد الدفعة: ' + money(0) + ' ج</p>' +
+          '<p class="hint">دفعة ناقصة مسموحة — الباقي بيفضل على المريض.</p></div>'
         : '') +
       (isManager() ? '<p class="foot-note"><button class="link danger" data-action="money.delinv" data-id="' + inv.id + '" data-appt="' + appt.id + '">حذف الفاتورة</button></p>' : '');
   }
@@ -457,14 +475,14 @@
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
     var amount = num((document.getElementById('pay-amount') || {}).value);
     var payMethod = ((document.getElementById('pay-method') || {}).value) || 'cash';
-    if (!(amount > 0)) { if (el) el.disabled = false; App.toast('اكتب مبلغ الدفعة', 'bad'); return; }
+    if (!(amount > 0)) { if (el) el.disabled = false; App.toast('اكتب المبلغ', 'bad'); return; }
     (apptId ? listInvoices({ appointmentId: apptId }) : listInvoices({ id: id })).catch(function () {
       return cachedRows('invoices').filter(function (x) { return apptId ? x.appointment_id === apptId : x.id === id; });
     }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) { if (el) el.disabled = false; App.toast('مفيش فاتورة على الزيارة دي', 'bad'); return; }
       var left = Math.max(0, Number(inv.total) - Number(inv.paid));
-      if (amount > left) { if (el) el.disabled = false; App.toast('الباقي على الفاتورة ' + money(left) + ' ج بس', 'bad'); return; }
+      if (amount > left) { if (el) el.disabled = false; App.toast('أكبر من الباقي (' + money(left) + ' ج)', 'bad'); return; }
       el.disabled = true;
       /* نفس المفتاح لو اتعادت المحاولة — عشان الدفعة ماتتحسبش مرتين لو الرد ضاع */
       var payId = el.getAttribute('data-pay-id');
@@ -726,7 +744,8 @@
       listInvoices({ open: true }).catch(function () { return []; }),
       isManager() ? listExpenses({ from: from, to: to || undefined }) : Promise.resolve([]),
       App.store.listAppointments({ from: from, to: to || undefined }).catch(function () { return []; }),
-      staffMap()
+      staffMap(),
+      cashClosedToday()
     ]).then(function (res) {
       if (seq !== moneySeq) return;   /* رد قديم — التاب اتغير، متغطيش على الجديد */
       clearTimeout(slow);
@@ -739,6 +758,7 @@
       var due = openInvs.filter(function (i) { return (Number(i.total) || 0) - (Number(i.paid) || 0) > 0.5; });
       var outstanding = due.reduce(function (s, i) { return s + Math.max(0, (Number(i.total) || 0) - (Number(i.paid) || 0)); }, 0);
       box.innerHTML =
+        closedBanner(res[5]) +
         '<div class="money-cards">' +
           '<div class="money-big" role="button" tabindex="0" data-action="money.collected" style="cursor:pointer"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
           '<div class="money-big money-warn"><span>' + money(outstanding) + ' ج</span><small>المستحق</small></div>' +
@@ -882,8 +902,42 @@
     App.actions['appt.open'] = wrapped;
   }
 
+  function watchClosedSheet() {
+    var sheet = document.getElementById('sheet');
+    if (!sheet || sheet._closedWatch) return;
+    sheet._closedWatch = true;
+    new MutationObserver(function () {
+      if (sheet.classList.contains('hidden')) return;
+      cashClosedToday().then(function (row) {
+        if (!row) return;
+        var b = sheet.querySelector('.sheet-body');
+        if (b && !b.querySelector('.cash-closed-banner')) {
+          b.insertAdjacentHTML('afterbegin', closedBanner(row));
+        }
+      });
+    }).observe(sheet, { childList: true });
+  }
+
+  function watchPayAmount() {
+    if (document._payWatch) return;
+    document._payWatch = true;
+    document.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || (t.id !== 'pay-amount' && t.id !== 'pinv-amount')) return;
+      var left = num(t.getAttribute('data-left'));
+      var amt = num(t.value);
+      var out = document.getElementById(t.id === 'pay-amount' ? 'pay-left' : 'pinv-left');
+      if (!out) return;
+      var rest = left - amt;
+      out.textContent = rest < 0 ? 'أكبر من الباقي (' + money(left) + ' ج)' : 'الباقي بعد الدفعة: ' + money(rest) + ' ج';
+      out.className = 'pay-left' + (rest < 0 ? ' pay-left-bad' : '');
+    }, true);
+  }
+
   function hook() {
     injectCss();
+    watchClosedSheet();
+    watchPayAmount();
     wrapOpen();
     setTimeout(wrapOpen, 800);
     hookPatientInvoices();
@@ -1048,8 +1102,10 @@
       if (left <= 0) return App.toast('الفاتورة مدفوعة بالكامل');
       App.openSheet('تحصيل فاتورة' + (inv.number ? ' #' + inv.number : ''),
         '<p class="hint">الباقي على الفاتورة ' + money(left) + ' ج</p>' +
-        '<div class="pay-add"><input id="pinv-amount" type="number" inputmode="decimal" min="1" step="1" placeholder="المبلغ">' +
-        '<select id="pinv-method" class="pay-method"><option value="cash">نقدي</option><option value="vodafone_cash">فودافون كاش</option><option value="instapay">إنستاباي</option><option value="card">كارت / فيزا</option></select></div>',
+        '<div class="pay-box"><label class="pay-label" for="pinv-amount">المبلغ</label>' +
+        '<div class="pay-add"><input id="pinv-amount" type="number" inputmode="decimal" min="1" step="1" max="' + left + '" data-left="' + left + '" value="' + left + '" aria-label="المبلغ">' +
+        '<select id="pinv-method" class="pay-method"><option value="cash">نقدي</option><option value="vodafone_cash">فودافون كاش</option><option value="instapay">إنستاباي</option><option value="card">كارت / فيزا</option></select></div>' +
+        '<p class="pay-left" id="pinv-left">الباقي بعد الدفعة: ' + money(0) + ' ج</p></div>',
         { footer: '<button class="btn btn-primary btn-block" data-action="pinv.payDo" data-id="' + h(inv.id) + '">سجّل دفعة</button>' });
     }).catch(function () { App.toast('مش عارف أفتح الفاتورة', 'bad'); });
   };
@@ -1058,7 +1114,7 @@
     var id = el.getAttribute('data-id');
     var amount = num((document.getElementById('pinv-amount') || {}).value);
     var method = (document.getElementById('pinv-method') || {}).value || 'cash';
-    if (!(amount > 0)) return App.toast('اكتب مبلغ الدفعة', 'bad');
+    if (!(amount > 0)) return App.toast('اكتب المبلغ', 'bad');
     el.disabled = true;
     var payId = el.getAttribute('data-pay-id');
     if (!payId) { payId = uid('pay'); el.setAttribute('data-pay-id', payId); }
@@ -1066,7 +1122,7 @@
       var inv = (rows || [])[0];
       if (!inv) throw new Error('الفاتورة مش موجودة');
       var left = Math.max(0, Number(inv.total) - Number(inv.paid));
-      if (amount > left) throw new Error('الباقي على الفاتورة ' + money(left) + ' ج بس');
+      if (amount > left) throw new Error('أكبر من الباقي (' + money(left) + ' ج)');
       var payload = { id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: method, taken_by: who(), taken_by_name: staffLabel() };
       return rest('payments', { method: 'POST', body: [payload], prefer: 'resolution=ignore-duplicates,return=minimal' }).then(function () {
         App.closeSheet();

@@ -419,7 +419,7 @@ App.actions['appt.cancel']=function(el){var id=el.getAttribute('data-id');
 /* فشل تغيير الحالة: طابور على الجهاز لو النت مقطوع، وإلا رسالة واضحة — مفيش فشل صامت */
 function statusFail(id,status,reason,e){
  var network=(!navigator||!navigator.onLine||!e||!e.status);
- if(network&&global.OF&&OF.queueApptStatus){
+ if(network&&g.OF&&OF.queueApptStatus){
   var a=null;try{a=OF.findCachedAppt?OF.findCachedAppt(id):null;}catch(x){}
   var it=OF.queueApptStatus(a||{id:id},status,reason);
   if(it){App.closeSheet();App.toast('النت مقطوع — الحالة اتسجلت على الجهاز وهتتزامن لوحدها');App.render();return;}

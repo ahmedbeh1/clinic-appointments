@@ -114,6 +114,26 @@
       '<div class="foot">الكشف ده صادر من التطبيق بعد قراءة الفواتير والدفعات المسجلة على السيرفر.</div>';
   }
 
+  /* حركة الحساب: فواتير (مدين) ودفعات (دائن) بالترتيب الزمني ورصيد جاري */
+  function ledgerRows(invs, pays) {
+    var evs = [];
+    (invs || []).forEach(function (i) {
+      evs.push({ ts: i.created_at, day: cairoDay(i.created_at), desc: 'فاتورة' + (i.number ? ' #' + i.number : '') + (Number(i.discount) ? ' (خصم ' + money(i.discount) + ')' : ''), d: Number(i.total) || 0, c: 0 });
+    });
+    (pays || []).forEach(function (p) {
+      evs.push({ ts: p.paid_at, day: cairoDay(p.paid_at), desc: 'دفعة ' + (METHOD_AR[p.method] || p.method || '') + (p.taken_by_name ? ' · ' + p.taken_by_name : ''), d: 0, c: Number(p.amount) || 0 });
+    });
+    evs.sort(function (a, b) { return String(a.ts || '').localeCompare(String(b.ts || '')); });
+    var bal = 0;
+    return evs.map(function (e) {
+      bal += (e.d - e.c);
+      return '<tr><td>' + h(E.formatDateAr(e.day)) + '</td><td>' + h(e.desc) + '</td>' +
+        '<td class="num">' + (e.d ? money(e.d) : '') + '</td>' +
+        '<td class="num">' + (e.c ? money(e.c) : '') + '</td>' +
+        '<td class="num"><b>' + money(bal) + '</b></td></tr>';
+    }).join('');
+  }
+
   function openStatement(patientId) {
     var patient = patientsList().filter(function (p) { return p.id === patientId; })[0] || { id: patientId, name: 'مريض' };
     Promise.all([
@@ -123,12 +143,15 @@
       var invs = r[0] || [], pays = r[1] || [];
       var billed = invs.reduce(function (s, i) { return s + (Number(i.total) || 0); }, 0);
       var paid = pays.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
-      var events = invs.length + pays.length;
+      var events = ledgerRows(invs, pays);
       App.openSheet('كشف حساب · ' + (patient.name || ''),
         '<div class="detail-row"><span>إجمالي الفواتير</span><b>' + money(billed) + ' ج</b></div>' +
         '<div class="detail-row"><span>المدفوع</span><b>' + money(paid) + ' ج</b></div>' +
         '<div class="detail-row"><span>الباقي</span><b>' + money(Math.max(0, billed - paid)) + ' ج</b></div>' +
-        '<p class="hint">' + (events ? events + ' حركة (فواتير ودفعات) — التفاصيل في الطباعة.' : 'مفيش حركات مالية على المريض ده.') + '</p>',
+        (events
+          ? '<h3 class="sec">الحركة (' + (invs.length + pays.length) + ')</h3>' +
+            '<div class="ledger-wrap"><table class="ledger"><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>' + events + '</table></div>'
+          : '<p class="hint">مفيش حركات مالية على المريض ده.</p>'),
         { footer: events ? '<button class="btn btn-primary btn-block" data-action="cash.stmtprint" data-patient="' + h(patientId) + '">اطبع / شارك الكشف</button>' : '' });
     }).catch(function (e) { App.toast(errText(e, 'مش عارف أطلع كشف الحساب دلوقتي'), 'bad'); });
   }
@@ -218,6 +241,8 @@
       ? '<div class="closed-banner">مقفولة · ' + h(closed.closed_by_name || closed.closed_by || '') +
         ' · ' + h(clockAr(closed.closed_at)) + (closed.note ? ' · ' + h(closed.note) : '') + '</div>'
       : '<p class="hint">اليومية مفتوحة. أقفلها في آخر اليوم عشان أرقام اليوم تتجمّد ومحدش يقدر يعدّل دفعاته.</p>';
+    var drawer = Number(sum.byMethod.cash || 0);
+    var transfers = sum.collected - drawer;
     return '<div class="cash-day-head">' +
         '<label class="field"><span>اليوم</span><input type="date" id="cash-day" value="' + h(day) + '"></label>' +
       '</div>' +
@@ -227,6 +252,8 @@
           '<div class="money-big"><span>' + money(sum.net) + ' ج</span><small>الصافي</small></div>' : '') +
         '<div class="money-big"><span>' + sum.count + '</span><small>عدد الدفعات</small></div>' +
       '</div>' + closedBox +
+      '<div class="drawer-line"><span>الدرج النقدي</span><b>' + money(drawer) + ' ج</b>' +
+        '<span class="drawer-sep">·</span><span>تحويلات وكارت</span><b>' + money(transfers) + ' ج</b></div>' +
       '<h3 class="sec">حسب طريقة الدفع</h3>' + methodRows +
       '<h3 class="sec">مين حصّل كام</h3>' + staffRows +
       '<h3 class="sec">الدفعات (' + data.pays.length + ')</h3>' + payRows +
@@ -253,6 +280,12 @@
   App.actions['cash.close'] = function (el) {
     var day = el.getAttribute('data-day') || today();
     if (el.disabled) return;
+    if (!el.getAttribute('data-ok')) {
+      App.askDelete('إقفال يومية ' + E.formatDateAr(day),
+        'بعد الإقفال مفيش حد يقدر يسجل أو يعدّل أو يمسح دفعة في اليوم ده، إلا لو المدير فتحه تاني. اتأكد إن الدرج اتجرد.',
+        'أيوه، اقفل اليومية', function () { el.setAttribute('data-ok', '1'); App.actions['cash.close'](el); });
+      return;
+    }
     el.disabled = true;
     rest('rpc/clinic_cash_close', { method: 'POST', body: { p_day: day, p_note: '' } })
       .then(function () { App.toast('اليومية اتقفلت'); openCashDay(day); })
@@ -306,7 +339,15 @@
   var CSS = '.cash-day-head{margin:6px 0 10px}.closed-banner{background:var(--ok-soft,#e7f6ec);color:var(--ok,#1a7f45);' +
     'border-radius:12px;padding:9px 12px;font-size:.85rem;margin:6px 0;font-weight:600}' +
     '.money-quick{display:flex;gap:8px;margin:6px 0 10px}.money-quick .btn{flex:1}' +
-    '.pinv-tools{display:flex;gap:8px;margin:6px 0}.pinv-tools .btn{flex:1}';
+    '.pinv-tools{display:flex;gap:8px;margin:6px 0}.pinv-tools .btn{flex:1}' +
+    '.ledger-wrap{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:12px}' +
+    '.ledger{width:100%;border-collapse:collapse;font-size:.82rem}.ledger th{position:sticky;top:0;background:var(--card);' +
+    'border-bottom:1px solid var(--line);padding:6px;text-align:right;font-weight:600;color:var(--ink-soft)}' +
+    '.ledger td{border-bottom:1px solid var(--line);padding:6px;text-align:right;vertical-align:top}' +
+    '.ledger .num{font-variant-numeric:tabular-nums;white-space:nowrap}' +
+    '.drawer-line{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;' +
+    'background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0;font-size:.86rem}' +
+    '.drawer-line b{font-variant-numeric:tabular-nums}.drawer-sep{color:var(--ink-soft)}';
   function injectCss() {
     if (document.getElementById('cash-css')) return;
     var st = document.createElement('style');
