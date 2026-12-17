@@ -49,8 +49,10 @@ function queue(scope, owner){
       return {done,pending:(await personal()).length>0};
     });
   }
+  async function dismiss(op){await tx('readwrite',s=>s.delete(op));return true;}
+  async function retry(op){const job=(await personal()).find(x=>x.op===op);if(!job)throw Error('العملية مش موجودة');await tx('readwrite',s=>s.put(Object.assign({},job,{state:'pending',reason:null})));return true;}
   async function markPending(op,confirmDuplicate){const job=(await personal()).find(x=>x.op===op);if(!job)throw Error('العملية مش موجودة');await tx('readwrite',s=>s.put(Object.assign({},job,{state:'pending',reason:null,confirmDuplicate:!!confirmDuplicate})));}
-  return {put,personal,flush,markPending};
+  return {put,personal,flush,markPending,dismiss,retry};
 }
 root.ClinicOutbox={queue};
 })(window);
