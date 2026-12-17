@@ -767,7 +767,7 @@
       var due = openInvs.filter(function (i) { return (Number(i.total) || 0) - (Number(i.paid) || 0) > 0.5; });
       var outstanding = due.reduce(function (s, i) { return s + Math.max(0, (Number(i.total) || 0) - (Number(i.paid) || 0)); }, 0);
       box.innerHTML =
-        closedBanner(res[5]) +
+        closedBanner(res[6]) +
         '<div class="money-cards">' +
           '<div class="money-big" role="button" tabindex="0" data-action="money.collected" style="cursor:pointer"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
           '<div class="money-big money-warn"><span>' + money(outstanding) + ' ج</span><small>المستحق</small></div>' +
