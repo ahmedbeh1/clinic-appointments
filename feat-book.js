@@ -102,6 +102,13 @@ function flushBookings() {
       p_type: v.typeId, p_duration: vt.minutes || 30, p_price: vt.price || 0
     } }).then(function (saved) {
       return saved === 'queued_' + op.op ? { op: op.op, status: 'confirmed' } : null;
+    }).catch(function (e) {
+      /* تعارض حقيقي بيتعرض للموظف بدل ما يفضل معلّق للأبد */
+      var msg = String((e && e.message) || '');
+      if (/محجوز|بحجز تاني/.test(msg)) throw { review: 'booking-conflict' };
+      if (/غير صالح|فات|مش متاح|مش في ميعاد/.test(msg)) throw { review: 'invalid-date' };
+      if (e && e.status === 403) throw { review: 'not-authorized' };
+      throw e;
     });
   }, function () { return tokenSubject(); }).then(function (r) {
     if (r && r.done) { App.toast('حجز كان مستني النت اتسجل على السيرفر'); if (App.render) App.render(); }
@@ -151,11 +158,12 @@ App.views.book=function(s,params){
     '<button type="button" class="chip chip-sm" data-action="book.walkin">بدون موعد</button></div>'+
    '<label class="field"><span>الوقت</span><input type="time" id="f-time" value="'+h(b.time||'')+'" required style="margin-top:8px"><small class="hint ar-when" id="f-time-ar"></small></label><div id="slot-grid" class="slot-grid"></div></div>'+
   '<label class="field"><span>ملاحظة على الموعد</span><input id="f-note" type="text" placeholder="اختياري" value="'+h(b.note||'')+'"></label>'+
+  '<div id="book-queue-note"></div>'+
   '<div class="form-foot"><div class="sum" id="book-sum"></div><button class="btn btn-primary btn-block" type="submit">حفظ الموعد</button></div>'+
  '</form>';
 };
 App.afterRender=(function(orig){return function(){if(orig)orig();
- if((location.hash||'').indexOf('#/book')===0){paintGrid();paintFamily();paintSummary();}
+ if((location.hash||'').indexOf('#/book')===0){paintGrid();paintFamily();paintSummary();try{paintQueueNote();}catch(e){}}
  try{paintArWhen();}catch(e){}
  setTimeout(function(){try{paintArWhen();}catch(e){}},200);};})(App.afterRender);
 /* التاريخ والوقت بصيغة عربية مقروءة جنب الحقول الأصلية */
@@ -236,6 +244,47 @@ App.actions['book.nextfree']=function(){var s=App.state,v=vals(),vt=E.visitTypeB
   if(t)setTime(t);else App.toast('مفيش مواعيد فاضية في اليوم ده','bad');});};
 App.actions['book.walkin']=function(){var p=E.cairoParts(new Date()),t=E.timeKeyFromParts(p);bs().walkin=true;setTime(t);
  var n=document.getElementById('f-note');if(n&&!n.value)n.value='بدون موعد — واك إن';};
+/* الحجوزات اللي في الطابور: عدّاد + مراجعة (جرّب تاني / استبعد) */
+function paintQueueNote(){
+  var box=document.getElementById('book-queue-note');
+  if(!box) return;
+  var q=bookQueue();
+  if(!q){ box.innerHTML=''; return; }
+  q.personal().then(function(list){
+    if(!box.isConnected) return;
+    var pend=list.filter(function(x){return x.state==='pending';}).length;
+    var rev=list.filter(function(x){return x.state==='review';}).length;
+    if(!pend&&!rev){ box.innerHTML=''; return; }
+    box.innerHTML='<p class="hint">'+(pend?('في '+pend+' حجز على الجهاز مستني النت. '):'')+(rev?('و'+rev+' محتاج مراجعة (الوقت اتاخد أو البيانات اتغيرت).'):'')+
+      ' <button class="link" data-action="book.review">راجع</button></p>';
+  }).catch(function(){});
+}
+App.actions['book.review']=function(){
+  var q=bookQueue();
+  if(!q) return App.toast('الطابور مش متاح','bad');
+  q.personal().then(function(list){
+    if(!list.length) return App.toast('مفيش حجوزات على الجهاز');
+    var rows=list.map(function(x){
+      var p=(App.state.patients||[]).filter(function(y){return y.id===x.payload.patientId;})[0]||{};
+      var st=x.state==='review'?'محتاج مراجعة':(x.state==='pending'?'مستني النت':'اتأكد');
+      return '<div class="pay-row"><span>'+h(p.name||'مريض')+' · '+h(x.payload.date)+' '+h(x.payload.time)+'</span><small>'+h(st)+'</small>'+
+        '<button class="link" data-action="book.retryOp" data-op="'+h(x.op)+'">جرّب تاني</button>'+
+        '<button class="link danger" data-action="book.dropOp" data-op="'+h(x.op)+'">استبعد</button></div>';
+    }).join('');
+    App.openSheet('حجوزات على الجهاز', rows + '<p class="hint">«جرّب تاني» بيحاول التسجيل تاني. «استبعد» بيلغي الحجز من الجهاز.</p>');
+  });
+};
+App.actions['book.retryOp']=function(el){
+  var q=bookQueue(); if(!q) return;
+  var op=el.getAttribute('data-op');
+  q.retry(op).then(function(){ App.closeSheet(); return flushBookings(); }).then(function(){ paintQueueNote(); App.toast('اتحاول تاني'); }).catch(function(){ App.toast('مش قادر','bad'); });
+};
+App.actions['book.dropOp']=function(el){
+  var q=bookQueue(); if(!q) return;
+  var op=el.getAttribute('data-op');
+  q.dismiss(op).then(function(){ App.closeSheet(); paintQueueNote(); App.toast('الحجز اتشال من الجهاز'); });
+};
+
 App.actions['book.pickPatient']=function(el){var id=el.getAttribute('data-id'),
  p=App.state.patients.filter(function(x){return x.id===id;})[0];if(!p)return;
  bs().patientId=id;document.getElementById('f-name').value=p.name;
