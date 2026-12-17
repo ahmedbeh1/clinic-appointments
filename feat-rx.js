@@ -30,14 +30,49 @@
     if (!window.SUPA || !SUPA.rest) return Promise.reject(new Error('offline'));
     return SUPA.rest(path, opts || {});
   }
+  /* المسودة على الجهاز — مش في الذاكرة بس */
+  var DRAFT_KEY = 'eyada_rx_draft_v1';
+  function loadLocalDraft() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return o && typeof o === 'object' ? o : null;
+    } catch (e) { return null; }
+  }
+  function persistDraft() {
+    try {
+      var d = App.pending.rxDraft;
+      if (!d || (!d.patientId && !(d.items || []).length)) { localStorage.removeItem(DRAFT_KEY); return; }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    } catch (e) {}
+  }
+  function clearLocalDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
   function draft() {
-    if (!App.pending.rxDraft) App.pending.rxDraft = { id: '', patientId: '', appointmentId: '', diagnosis: '', notes: '', items: [] };
+    if (!App.pending.rxDraft) App.pending.rxDraft = loadLocalDraft() || { id: '', patientId: '', appointmentId: '', diagnosis: '', notes: '', items: [] };
     return App.pending.rxDraft;
   }
   function resetDraft(patientId, apptId) {
     App.pending.rxDraft = { id: '', patientId: patientId || '', appointmentId: apptId || '', diagnosis: '', notes: '', items: [] };
+    persistDraft();
     return App.pending.rxDraft;
   }
+  /* أي كتابة في شاشة الروشتة بتتحفظ على الجهاز فورًا */
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    var d = draft();
+    if (t.id === 'rx-dx') d.diagnosis = t.value;
+    else if (t.id === 'rx-notes') d.notes = t.value;
+    else if (t.getAttribute && t.getAttribute('data-rx-dose')) {
+      var i = t.getAttribute('data-rx-dose');
+      if (d.items[i]) { d.items[i].dose = t.value; }
+    } else if (t.getAttribute && t.getAttribute('data-rx-dur')) {
+      var j = t.getAttribute('data-rx-dur');
+      if (d.items[j]) { d.items[j].duration = t.value; }
+    } else return;
+    persistDraft();
+  });
   function patientById(id) {
     var list = App.state.patients || [];
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -163,6 +198,41 @@
         return [];
       });
   }
+  /* روشتة على الجهاز: نفس id ومفتاح العملية، merge-duplicates على السيرفر */
+  function queueRx(p) {
+    try {
+      if (!window.OF || !OF.enqueue) return null;
+      var row = {
+        id: p.id || uid('rx'),
+        patient_id: p.patientId,
+        appointment_id: p.appointmentId || null,
+        doctor_name: p.doctorName || doctorName(),
+        diagnosis: p.diagnosis || '',
+        notes: p.notes || '',
+        items: p.items || [],
+        created_by: (window.SUPA && SUPA.email && SUPA.email()) || '',
+        created_at: p.createdAt || new Date().toISOString()
+      };
+      var patient = patientById(p.patientId);
+      var it = OF.enqueue({
+        kind: 'prescription',
+        path: 'prescriptions?on_conflict=id',
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=representation',
+        body: [row],
+        label: 'روشتة · ' + ((patient && patient.name) || p.patientId || '')
+      });
+      return it || null;
+    } catch (e) { return null; }
+  }
+  /* ممنوع طباعة روشتة لسه ما اتأكدتش على السيرفر */
+  function queuedRxPending() {
+    try {
+      if (!window.OF || !OF.pending) return 0;
+      return OF.pending().filter(function (x) { return x.kind === 'prescription'; }).length;
+    } catch (e) { return 0; }
+  }
+
   function savePrescription(p) {
     var row = {
       id: p.id || uid('rx'),
@@ -599,6 +669,10 @@
   App.actions['rx.print'] = function (el) {
     if (!canRx()) return App.toast('الروشتات للدكتور بس', 'bad');
     if (!requireDoctor()) return;
+    /* الطباعة بعد تأكيد السيرفر بس */
+    if (!(el && el.getAttribute && el.getAttribute('data-id')) && queuedRxPending()) {
+      return App.toast('الروشتة دي على الجهاز ولسه ما اتأكدتش على السيرفر — الطباعة بعد المزامنة', 'bad');
+    }
     var savedId = (el && el.getAttribute) ? el.getAttribute('data-id') : '';
     if (!savedId) {
       var overNow = overMaxItems(draft().items);
@@ -752,10 +826,18 @@
       if (saveBtn) saveBtn.disabled = false;
       var msg = String((e && e.message) || '');
       TABLE_MISSING = false;
+      var network = (!window.navigator || !navigator.onLine || !e || !e.status);
       if (/42P01|PGRST205|PGRST204/.test(msg)) {
         App.toast('جدول الروشتات مش متفعّل على السيرفر لسه', 'bad');
-      } else if (!e || !e.status) {
-        App.toast('النت قطع — الروشتة لسه في الشاشة، اضغط حفظ تاني لما النت يرجع', 'bad');
+      } else if (network && queueRx(d)) {
+        /* محفوظة على الجهاز وهتتزامن — مش هتضيع، ومش هتتطبع قبل تأكيد السيرفر */
+        clearLocalDraft();
+        App.pending.rxDraft = { id: '', patientId: '', appointmentId: '', diagnosis: '', notes: '', items: [] };
+        App.toast('النت مقطوع — الروشتة اتسجلت على الجهاز وهتتزامن لوحدها');
+        App.pending.rxTab = 'mine';
+        App.go('/rx');
+      } else if (network) {
+        App.toast('النت قطع — الروشتة محفوظة كمسودة على الجهاز، اضغط حفظ تاني لما النت يرجع', 'bad');
       } else {
         App.toast('الروشتة متحفظتش: ' + msg.slice(0, 90), 'bad');
       }
