@@ -164,7 +164,7 @@
     ctx.strokeStyle = LINE; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(MARGIN, y); ctx.lineTo(xRight, y); ctx.stroke();
     y += px(7);
-    var qrSize = Math.round(18 * PX_PER_MM);
+    var qrSize = Math.round(25 * PX_PER_MM);
     if (o.qr) {
       try { ctx.drawImage(o.qr, xRight - qrSize, y, qrSize, qrSize); } catch (e) {}
     }
@@ -280,7 +280,7 @@
 
       var probe = document.createElement('canvas').getContext('2d');
       var rows = items.map(function (it) { return rowLayout(probe, it, cols); });
-      var qrPx = Math.round(18 * PX_PER_MM);
+      var qrPx = Math.round(25 * PX_PER_MM);
       var tailH = qrPx + px(10 + 10 + 16 + 7 + 4 + 9);
 
       function render(capRows) {

@@ -52,6 +52,7 @@ App.views.settings=function(s){
   '<label class="field"><span>اسم الطبيب (بيظهر في توقيع الروشتة)</span><input id="set-doctor" type="text" value="'+h(s.settings.doctorName||'')+'"'+ro+'></label>'+
   '<label class="field"><span>رقم واتساب العيادة</span><input id="set-phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="'+h(s.settings.clinicPhone||'')+'"'+ro+'></label>'+
   '<label class="field"><span>العنوان</span><input id="set-address" type="text" placeholder="الشارع، المنطقة" value="'+h(s.settings.clinicAddress||'')+'"'+ro+'></label>'+
+  '<label class="field"><span>لينك التقييم على جوجل</span><input id="set-review" type="url" dir="ltr" placeholder="https://search.google.com/local/writereview?placeid=..." value="'+h(s.settings.googleReviewUrl||'')+'"'+ro+'></label>'+
   '<div class="field-row"><label class="field"><span>بداية العمل</span><input id="set-start" type="time" value="'+h(s.settings.workStart||'16:00')+'"'+ro+'></label>'+
    '<label class="field"><span>نهاية العمل</span><input id="set-end" type="time" value="'+h(s.settings.workEnd||'22:00')+'"'+ro+'></label></div>'+
   '<label class="field"><span>الفاصل بين المواعيد (دقيقة)</span><input id="set-step" type="number" min="5" step="5" value="'+(s.settings.slotStep||30)+'"'+ro+'></label>'+
@@ -116,16 +117,17 @@ document.addEventListener('input',function(e){
 App.afterRender=(function(orig){return function(){if(orig)orig.apply(this,arguments);
  if((location.hash||'').indexOf('/settings')>=0)loadServerTemplates();};})(App.afterRender);
 
-var PLACEHOLDER_NAMES=['العيادة','ستارز دنتال','عيادة تجريبية'];
+var PLACEHOLDER_NAMES=['العيادة','عيادة تجريبية'];
 App.actions['settings.save2']=function(){
  var nm=((document.getElementById('set-clinic')||{}).value||'').trim();
  if(!hasRealName(App.state)){App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ','bad');return;}
  if(!nm){App.toast('اكتب اسم العيادة الأول','bad');return;}
  var loaded=String(((App.state.settings||{}).clinicName)||'').trim();
- if(PLACEHOLDER_NAMES.indexOf(nm)>=0 && nm===loaded){App.toast('الاسم ده مش اسم عيادة — اكتب الاسم الصح','bad');return;}
+ if(PLACEHOLDER_NAMES.indexOf(nm)>=0 && nm===loaded){App.toast('اسم العيادة «'+nm+'» مش اسم حقيقي — اكتب اسم العيادة الصح في خانة «اسم العيادة»','bad');return;}
  var ph=(document.getElementById('set-phone')||{}).value||'',n=E.normalizePhone(ph);
  saveSettingsGuarded({clinicName:nm,
   clinicPhone:n.ok?n.display:ph,clinicAddress:(document.getElementById('set-address')||{}).value||'',
+  googleReviewUrl:((document.getElementById('set-review')||{}).value||'').trim(),
   doctorName:((document.getElementById('set-doctor')||{}).value||'').trim(),
   workStart:(document.getElementById('set-start')||{}).value||'16:00',
   workEnd:(document.getElementById('set-end')||{}).value||'22:00',

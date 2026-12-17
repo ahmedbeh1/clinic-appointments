@@ -331,9 +331,22 @@
           return App.store.getAppointment(apptId);
         });
       }).then(function (a) {
-        if (a) global.paintInvoice(a);
+        /* الورقة بتترسم من قراءة جديدة للسيرفر — وبنعيدها كمان بعد لحظة عشان الـtrigger
+           اللي بيحدّث المدفوع على الفاتورة يبقى خلص */
+        var apptForPaint = a || { id: apptId };
+        global.paintInvoice(apptForPaint);
         decorateCards();
         if (global.paintBalance) global.paintBalance(inv.patient_id);
+        setTimeout(function () {
+          if (App.store && App.store.getAppointment) {
+            App.store.getAppointment(apptId).then(function (a2) {
+              global.paintInvoice(a2 || apptForPaint);
+              decorateCards();
+            }).catch(function () {});
+          } else {
+            global.paintInvoice(apptForPaint);
+          }
+        }, 700);
       }).catch(function (e) {
         el.disabled = false;
         App.toast(errText(e, 'مش عارف أسجل الدفعة'), 'bad');
