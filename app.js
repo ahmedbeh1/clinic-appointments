@@ -172,7 +172,8 @@
   }
 
   function go(hash) {
-    if (location.hash === '#' + hash) render();
+    /* نفس الصفحة: لازم نعيد الرسم *و* نحمّل بياناتها، وإلا الشاشة تفضل على السكيليتون */
+    if (location.hash === '#' + hash) { render(); if (App.afterRender) App.afterRender(); }
     else location.hash = hash;
   }
 
@@ -279,6 +280,7 @@
     return App.store.saveSettings({ role: role }).then(function () {
       toast('الدور بقى: ' + (E.ROLES[role] ? E.ROLES[role].label : role));
       render();
+      if (App.afterRender) App.afterRender();
     });
   };
 
@@ -552,10 +554,13 @@
   App.actions['day.shift'] = function (el) {
     App.state.date = E.addDaysKey(App.state.date, Number(el.getAttribute('data-days')) || 0);
     render();
+    /* من غير السطر ده جدول أي يوم غير النهاردة يفضل فاضي على السكيليتون */
+    if (App.afterRender) App.afterRender();
   };
   App.actions['day.today'] = function () {
     App.state.date = E.todayKey();
     render();
+    if (App.afterRender) App.afterRender();
   };
   App.actions['book.new'] = function () { go('/book'); };
 

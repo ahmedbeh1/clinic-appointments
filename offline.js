@@ -129,7 +129,7 @@
   function conflicts() { syncOwner(); return state.queue.filter(function (x) { return x.state === 'conflict'; }); }
 
   /* ---------- تغيير حالة موعد أوفلاين ---------- */
-  var STATUS_AR = { arrived: 'وصل', done: 'خلص', no_show: 'مجاش', booked: 'محجوز', confirmed: 'مؤكد' };
+  var STATUS_AR = { arrived: 'وصل', done: 'خلص', no_show: 'مجاش', booked: 'محجوز', confirmed: 'مؤكد', cancelled: 'ملغي' };
   function patientNameOf(appt) {
     if (appt.patientName) return appt.patientName;
     try {
@@ -427,8 +427,10 @@
       var html = '<h3 class="sec">عناصر محتاجة مراجعة</h3>' +
         '<p class="hint">السجل اتغيّر على السيرفر قبل ما تعديلك يتزامن. «صحّح» بيعيد تعديلك على النسخة الجديدة اللي على السيرفر، و«استبعد» بيسيب السيرفر زي ما هو ويلغي تعديلك.</p>' +
         list.map(function (it) {
-          return '<div class="pay-row"><span>' + (it.label || it.kind) + '</span>' +
-            '<small>' + (it.lastError || '') + '</small>' +
+          /* العنوان وسطر الخطأ ياخدوا العرض كله فوق، والزراير تحتهم — عشان النص مايتزنقش في عمود ضيق */
+          return '<div class="pay-row" style="flex-wrap:wrap;row-gap:6px">' +
+            '<div style="flex:1 1 100%;min-width:0"><span>' + (it.label || it.kind) + '</span>' +
+            '<small style="display:block;margin-top:2px">' + (it.lastError || '') + '</small></div>' +
             '<button class="mini" data-action="of.fix" data-id="' + it.id + '">صحّح</button>' +
             '<button class="mini" data-action="of.keep" data-id="' + it.id + '">استبعد</button></div>';
         }).join('');
