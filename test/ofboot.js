@@ -42,7 +42,13 @@
     return derive(pass, r.salt).then(function (v) { return v === r.ver ? r : null; }).catch(function () { return null; });
   }
   function sessionRec() { try { return JSON.parse(lsGet('eyada_session_v1') || 'null'); } catch (e) { return null; } }
-  function offlineActive() { var s = sessionRec(); return !!(s && s.off && s.exp && s.exp > Date.now()); }
+  /* الجلسة المحلية شغالة لو فيه جلسة صالحة + علامة إنها اتفتحت من غير نت.
+     العلامة في مفتاح لوحده عشان auth.js بيكتب الجلسة من جديد بعد الدخول وبيمسح أي حقل زيادة. */
+  function offlineActive() {
+    var s = sessionRec();
+    if (!s || !s.exp || s.exp < Date.now()) return false;
+    return lsGet('eyada_offline_login') === '1' || !!s.off;
+  }
   function currentUser() {
     var s = sessionRec();
     if (s && s.id) return String(s.id).toLowerCase();
@@ -90,7 +96,7 @@
 
     S.token = function () {
       var t = origToken();
-      if (t) return t;
+      if (t) { if (lsGet('eyada_offline_login') === '1') lsSet('eyada_offline_login', null); return t; }
       return offlineActive() ? 'offline-local' : '';
     };
     S.ensureToken = function () {
