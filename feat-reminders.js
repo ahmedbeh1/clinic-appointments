@@ -108,12 +108,12 @@
     return fallback;
   }
 
-  function patientName(id, map) { return (map && map[id]) || 'مريض'; }
+  function patientName(id, map) { return (map && map[id]) || 'مريض محذوف'; }
 
   /* ------------------------------ الشاشة ------------------------------ */
   App.views.reminders = function () {
     return '<div class="page-head"><div class="page-title"><h1>التذكيرات</h1>' +
-        '<p class="sub">رسايل مستنية تتبعت — افتح واتساب بالنص جاهز، وبعدها أكّد الإرسال</p></div></div>' +
+        '<p class="sub">' + (App.pending.remTab === 'sent' ? 'سجل الرسايل اللي اتبعتت — تقدر تفتح أي رسالة تاني' : 'رسايل مستنية تتبعت — افتح واتساب بالنص جاهز، وبعدها أكّد الإرسال') + '</p></div></div>' +
       '<div class="segmented" id="rem-tabs">' +
         '<button class="seg seg-active" data-action="rem.tab" data-tab="waiting">مستنية</button>' +
         '<button class="seg" data-action="rem.tab" data-tab="sent">اتبعتت</button>' +
