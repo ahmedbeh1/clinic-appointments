@@ -22,6 +22,17 @@
   function owner() {
     var sub = tokenSub();
     if (sub) return sub;
+    /* جلسة أوفلاين: مفيش توكن سيرفر، فبناخد نفس معرّف الحساب المحفوظ مع بصمة الرمز
+       عشان البيانات والطابور يفضلوا تحت نفس الحساب مش تحت مفتاح تاني فاضي */
+    try {
+      var all = JSON.parse(global.localStorage.getItem('eyada_offver_v1') || '{}') || {};
+      var mail = '';
+      try { mail = String((global.SUPA && SUPA.email && SUPA.email()) || '').trim().toLowerCase(); } catch (x2) {}
+      var sid = '';
+      try { sid = String((JSON.parse(global.localStorage.getItem('eyada_session_v1') || 'null') || {}).id || '').trim().toLowerCase(); } catch (x3) {}
+      var rec = (mail && all[mail]) || (sid && all[sid]) || null;
+      if (rec && /^[0-9a-f-]{36}$/i.test(rec.sub || '')) return rec.sub;
+    } catch (x) {}
     try {
       var e = (global.SUPA && SUPA.email && SUPA.email()) || '';
       if (e) return String(e).trim().toLowerCase();

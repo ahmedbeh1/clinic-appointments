@@ -30,7 +30,13 @@
     var all = recs();
     var salt = b64(crypto.getRandomValues(new Uint8Array(16)));
     return derive(pass, salt).then(function (ver) {
-      all[u] = { salt: salt, ver: ver, role: (all[u] && all[u].role) || 'reception', name: (all[u] && all[u].name) || '', at: Date.now() };
+      var sub = '';
+      try {
+        var t = String(global.SUPA && SUPA.token ? SUPA.token() : '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        sub = JSON.parse(atob(t)).sub || '';
+      } catch (e) {}
+      all[u] = { salt: salt, ver: ver, sub: sub || (all[u] && all[u].sub) || '',
+        role: (all[u] && all[u].role) || 'reception', name: (all[u] && all[u].name) || '', at: Date.now() };
       writeRecs(all);
       return true;
     }).catch(function () { return false; });
