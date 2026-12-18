@@ -1,6 +1,6 @@
 /* sw.js — نسخة /test/: كل ملفات التطبيق والخطوط تتخزن على الجهاز، والتطبيق يفتح من غير نت.
    الملفات بتيجي من الكاش الأول، والتحديث في الخلفية. لما علامة الاختبار تتحط، الشبكة تتقفل خالص. */
-var VERSION = 'stars-offline-v3';
+var VERSION = 'stars-offline-v4';
 var FLAG_CACHE = 'of-flags';
 
 function abs(p) { return new URL(p, self.location.href).href; }
