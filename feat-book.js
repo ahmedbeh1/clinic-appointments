@@ -267,7 +267,7 @@ App.actions['book.nextfree']=function(){var s=App.state,v=vals(),vt=E.visitTypeB
   var t=E.nextFree({settings:s.settings,doctor:docById(v.doctorId),date:v.date,durationMin:vt.minutes,stepMin:s.settings.slotStep,appointments:ap});
   if(t)setTime(t);else App.toast('مفيش مواعيد فاضية في اليوم ده','bad');});};
 App.actions['book.walkin']=function(){var p=E.cairoParts(new Date()),t=E.timeKeyFromParts(p);bs().walkin=true;setTime(t);
- var n=document.getElementById('f-note');if(n&&!n.value)n.value='بدون موعد — واك إن';};
+ var n=document.getElementById('f-note');if(n&&!n.value)n.value='بدون موعد — زيارة بدون حجز';};
 /* الحجوزات اللي في الطابور: عدّاد + مراجعة (جرّب تاني / استبعد) */
 function paintQueueNote(){
   var box=document.getElementById('book-queue-note');
@@ -312,7 +312,7 @@ App.actions['book.dropOp']=function(el){
 App.actions['book.pickPatient']=function(el){var id=el.getAttribute('data-id'),
  p=App.state.patients.filter(function(x){return x.id===id;})[0];if(!p)return;
  bs().patientId=id;document.getElementById('f-name').value=p.name;
- document.getElementById('f-alert').value=p.medicalAlert||'';paintSummary();App.toast('اتختار: '+p.name);};
+ document.getElementById('f-alert').value=p.medicalAlert||'';bs().alertTouched=false;paintSummary();App.toast('اتختار: '+p.name);};
 App.actions['book.submit']=function(el,ev){
  if(ev)ev.preventDefault();
  var s=App.state,v=vals(),b=bs(),n=E.normalizePhone(v.phone);
@@ -342,17 +342,17 @@ App.actions['book.submit']=function(el,ev){
    App.pending.book = {}; clearDraft();
    App.toast('الموعد اتحفظ على الجهاز — هيتسجل أول ما النت يرجع');
    App.go('/today');
-  }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحفظ الموعد على الجهاز', 'bad'); });
+  }).catch(function (e) { App.toast(App.friendlyErr?App.friendlyErr(e,'مش عارف أحفظ الموعد على الجهاز'):(e&&e.message)||'مش عارف أحفظ الموعد على الجهاز', 'bad'); });
   return;
  }
  /* المريض المختار من الشاشة بيتاخد بس لو الفورم لسه على نفس الرقم والاسم */
  var chosen=b.patientId?App.store.getPatient(b.patientId):Promise.resolve(null);
  chosen.then(function(p){
   if(p&&(E.phoneKey(p.phone)!==key||(p.name||'').trim()!==v.name.trim()))p=null;
-  if(p)return keepAlert(p,alert);
+  if(p)return keepAlert(p,alert,!!b.alertTouched);
   return App.store.patientsByPhone(key).then(function(rows){
    var m=rows.filter(function(x){return (x.name||'').trim()===v.name.trim();})[0];
-   if(m)return keepAlert(m,alert);
+   if(m)return keepAlert(m,alert,!!b.alertTouched);
    return App.store.savePatient({name:v.name.trim(),phone:n.display,phoneKey:key,medicalAlert:alert,notes:''});});
  }).then(function(patient){
   return App.store.listAppointments({date:v.date,doctorId:v.doctorId}).then(function(ap){
@@ -364,7 +364,7 @@ App.actions['book.submit']=function(el,ev){
     durationMin:vt.minutes,price:vt.price,status:'booked',note:v.note,walkin:!!b.walkin,paid:false,createdBy:s.role});
   }).then(function(appt){App.pending.book={};clearDraft();App.state.date=v.date;
    return refresh().then(function(){App.go('/today');setTimeout(function(){showSaved(appt,patient);},120);});});
- }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أحفظ','bad');});
+ }).catch(function(e){App.toast(App.friendlyErr?App.friendlyErr(e,'مش عارف أحفظ'):(e&&e.message)||'مش عارف أحفظ','bad');});
 };
 function showSaved(appt,patient){
  var s=App.state,vt=E.visitTypeById(s.settings.visitTypes,appt.typeId),doc=docById(appt.doctorId)||{};
@@ -458,7 +458,7 @@ App.actions['appt.reschedule']=function(el){
     {footer:foot});
    if(!text)App.toast('اتأجل — بس مفيش قالب لتغيير الموعد، فمفيش زرار واتساب. تقدر تكتبه من الإعدادات › القوالب');
   });
- }).catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أأجل','bad');});
+ }).catch(function(e){App.toast(App.friendlyErr?App.friendlyErr(e,'مش عارف أأجل'):(e&&e.message)||'مش عارف أأجل','bad');});
 };
 document.addEventListener('input',function(e){
  if(e.target&&e.target.closest&&e.target.closest('#book-form')){
@@ -466,7 +466,7 @@ document.addEventListener('input',function(e){
   if(e.target.id==='f-name'){b.name=e.target.value;if(!navigator.onLine)paintFamily();}
   else if(e.target.id==='f-time')b.time=e.target.value;
   else if(e.target.id==='f-date')b.date=e.target.value;
-  else if(e.target.id==='f-alert')b.alert=e.target.value;
+  else if(e.target.id==='f-alert'){b.alert=e.target.value;b.alertTouched=true;}
   else if(e.target.id==='f-note')b.note=e.target.value;
   saveDraft();
  }
@@ -476,8 +476,10 @@ document.addEventListener('change',function(e){if(!e.target)return;
  if(e.target.id==='f-doctor')paintGrid();
  if(e.target.id==='f-date'){bs().date=e.target.value;paintGrid();}});
 /* تنبيه طبي متكتبش فاضية فوق تنبيه موجود */
-function keepAlert(p,alert){
- if(alert||!p.medicalAlert){p.medicalAlert=alert;}
+function keepAlert(p,alert,touched){
+ /* الخانة بتتملى تلقائيًا بتنبيه المريض، فلو المستخدم مسحها بنفسه يبقى قاصد يمسحه.
+    لو ما لمسهاش، التنبيه القديم بيفضل زي ما هو */
+ if(touched||!p.medicalAlert){p.medicalAlert=alert;}
  return App.store.savePatient(p);
 }
 /* أي خروج من شاشة الحجز بيمسح الحالة المعلقة (المريض/الوقت/الواك إن) */
