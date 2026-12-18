@@ -330,5 +330,18 @@
       if (s && s.parentNode) s.parentNode.removeChild(s);
     }, 2600);
   </script>
+<script>
+  /* تسجيل الـService Worker: التطبيق يفتح من غير نت بعد أول زيارة.
+     بنسجله بعد التحميل + محاولة تانية بعد ٣ ثواني لو الأولى ما نفعش. */
+  (function () {
+    if (!('serviceWorker' in navigator)) return;
+    var reg = function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    };
+    if (document.readyState === 'complete') setTimeout(reg, 0);
+    else window.addEventListener('load', function () { setTimeout(reg, 0); });
+    setTimeout(reg, 3000);
+  })();
+</script>
 </body>
 </html>
