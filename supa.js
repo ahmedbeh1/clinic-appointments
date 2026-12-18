@@ -112,19 +112,23 @@
         headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
         body: JSON.stringify({ refresh_token: r })
       }).then(function (res) {
-        return res.json().then(function (j) {
-          if (!res.ok || !j.access_token) throw httpErr('refresh_failed', 401);
-          SUPA.setTokens(j);
-          if (j.user && j.user.email) set('eyada_supa_email', j.user.email);
-          return j.access_token;
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (res.ok && j && j.access_token) {
+            SUPA.setTokens(j);
+            if (j.user && j.user.email) set('eyada_supa_email', j.user.email);
+            return j.access_token;
+          }
+          /* 400/401/403 = السيرفر رفض الـrefresh token نفسه.
+             أي رد تاني (5xx، رد مش مفهوم) مش معناه إن الجلسة خلصت */
+          var st = Number(res.status) || 0;
+          throw httpErr('refresh_failed', (st === 400 || st === 401 || st === 403) ? st : 0);
         });
       }).then(function (t) { SUPA._refreshing = null; SUPA._rfail = 0; set(RF_LOCK, '0'); return t; }, function (e) {
         SUPA._refreshing = null;
         set(RF_LOCK, '0');
         SUPA._rfail = (SUPA._rfail || 0) + 1;
-        /* 400/401 من مسار التجديد = التوكن نفسه مرفوض، مفيش فايدة من محاولة تانية */
-        if (e && (e.status === 400 || e.status === 401)) SUPA.sessionExpired();
-        else if (SUPA._rfail >= 2) SUPA.sessionExpired();
+        /* الجلسة تنتهي بس لما السيرفر يرفض صريح. فشل شبكة = نكمل من الكاش ونحاول تاني */
+        if (e && (e.status === 400 || e.status === 401 || e.status === 403)) SUPA.sessionExpired();
         throw e;
       });
       return SUPA._refreshing;
@@ -293,7 +297,11 @@
             return retrySame.then(function (hit) {
               if (hit) return hit.v;
               return SUPA.refreshNow().then(function (tok2) { return attempt(tok2); })
-                .catch(function () { SUPA.sessionExpired(); throw e; });
+                .catch(function (re) {
+                  /* بنطرد بس لو السيرفر قال إن الجلسة خلصت — مش لو النت قطع */
+                  if (re && (re.status === 401 || re.status === 403)) SUPA.sessionExpired();
+                  throw re;
+                });
             });
           }
           throw e;
