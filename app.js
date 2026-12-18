@@ -335,14 +335,18 @@
     var toISO = cairoDayISO(E.addDaysKey(today, 1));
     var pays = SUPA.rest('payments?select=amount,paid_at&paid_at=gte.' + encodeURIComponent(fromISO) +
       '&paid_at=lt.' + encodeURIComponent(toISO)).catch(function () { return []; });
-    var invs = SUPA.rest('invoices?select=total,paid&status=neq.paid')
-      .catch(function () { return SUPA.rest('invoices?select=total,paid&limit=800').catch(function () { return []; }); });
+    /* المستحق = مجموع الباقي على كل الفواتير المفتوحة (غير المدفوعة وغير الملغية)
+       من نفس جدول الفواتير اللي شاشة الفلوس بتقرأ منه — مش مقيد باليوم المعروض */
+    var invs = SUPA.rest('invoices?select=total,paid,status&status=neq.paid')
+      .catch(function () { return SUPA.rest('invoices?select=total,paid,status&limit=800').catch(function () { return []; }); });
     return Promise.all([pays, invs]).then(function (r) {
       var rows = r[0] || [], open = r[1] || [];
       var collected = 0;
       rows.forEach(function (p) { collected += Number(p.amount) || 0; });
       var arrears = 0, arrearsCount = 0;
       open.forEach(function (i) {
+        var st = String((i && i.status) || '');
+        if (st === 'cancelled' || st === 'void') return;
         var left = (Number(i.total) || 0) - (Number(i.paid) || 0);
         if (left > 0.5) { arrears += left; arrearsCount++; }
       });
@@ -396,7 +400,7 @@
       '<div class="money-card" id="mc-collect"><div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3.2"/><circle cx="12" cy="12" r="2.6"/></svg></div>' +
         '<div class="val">—<small>ج</small></div><div class="lab">محصّل ' + (isToday ? 'النهاردة' : 'اليوم') + '</div></div>' +
       '<div class="money-card due" id="mc-arrears"><div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.5"/><path d="M10.3 3.9 2.6 17.4A1.9 1.9 0 0 0 4.3 20.3h15.4a1.9 1.9 0 0 0 1.7-2.9L13.7 3.9a1.9 1.9 0 0 0-3.4 0z"/></svg></div>' +
-        '<div class="val">—<small>ج</small></div><div class="lab">متأخر على المرضى</div></div>' +
+        '<div class="val">—<small>ج</small></div><div class="lab">إجمالي المستحق</div></div>' +
     '</div>' +
     '<div class="mini3">' +
       '<div class="mini-cell"><span class="n">' + newPatientsOn(s.date) + '</span><span class="l">مرضى جدد</span></div>' +
@@ -409,7 +413,7 @@
       if (c) c.querySelector('.val').innerHTML = money(m.collected) + '<small>ج</small>';
       if (a) a.querySelector('.val').innerHTML = money(m.arrears) + '<small>ج</small>';
       if (c) { var cOld = c.querySelector('.s'); if (cOld) cOld.remove(); c.insertAdjacentHTML('beforeend', '<div class="s">' + (m.collectedCount ? m.collectedCount + ' دفعة' : 'مفيش دفعات لسه') + '</div>'); }
-      if (a) { var aOld = a.querySelector('.s'); if (aOld) aOld.remove(); a.insertAdjacentHTML('beforeend', '<div class="s">' + (m.arrearsCount ? m.arrearsCount + ' فاتورة فيها باقي' : 'مفيش متأخرات') + '</div>'); }
+      if (a) { var aOld = a.querySelector('.s'); if (aOld) aOld.remove(); a.insertAdjacentHTML('beforeend', '<div class="s">' + (m.arrearsCount ? m.arrearsCount + ' فاتورة مفتوحة — إجمالي مش ليوم واحد' : 'مفيش فواتير عليها باقي') + '</div>'); }
     });
     loadFollowups().then(function (n) {
       var el = $('#mc-followup');
@@ -799,7 +803,7 @@
         });
       });
     }).catch(function (err) {
-      toast(err && err.message ? err.message : 'مش عارف أحفظ', 'bad');
+      toast(App.friendlyErr ? App.friendlyErr(err, 'مش عارف أحفظ') : (err && err.message) || 'مش عارف أحفظ', 'bad');
     });
   };
 
