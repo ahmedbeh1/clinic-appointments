@@ -130,15 +130,45 @@
     qs.push('order=spent_on.desc');
     return rest('expenses?' + qs.join('&'));
   }
+  /* ---------- الفاتورة على الجهاز لما النت يقطع ---------- */
+  function isNetwork(e) { return (!global.navigator || !navigator.onLine || !e || !e.status); }
+  function cachedInvoice(id) {
+    try {
+      var rows = cachedRows('invoices');
+      for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].id === id) return rows[i];
+    } catch (e) {}
+    return null;
+  }
+  function invoiceTotal(row) {
+    var sum = (row.lines || []).reduce(function (a, l) { return a + (Number(l && l.amount) || 0); }, 0);
+    return sum - (Number(row.discount) || 0);
+  }
+  function queueInvoice(row, isNew) {
+    if (!global.OF || !OF.queueRow) return null;
+    return OF.queueRow('invoice', 'invoices', row,
+      (isNew ? 'فاتورة جديدة ' : 'تعديل فاتورة ') + money(row.total || 0) + ' ج' + (row.patient_id ? '' : ''));
+  }
   function writeInvoice(row) {
     return rest('invoices?on_conflict=id', {
       method: 'POST', body: [row], prefer: 'resolution=merge-duplicates,return=representation'
-    }).then(function (rows) { return rows && rows[0]; });
+    }).then(function (rows) { return rows && rows[0]; }).catch(function (e) {
+      if (!isNetwork(e)) throw e;
+      var full = Object.assign({ paid: 0, discount: 0, status: 'unpaid' }, row);
+      full.total = invoiceTotal(full);
+      if (queueInvoice(full, true)) return full;
+      throw e;
+    });
   }
   function patchInvoice(id, patch) {
     return rest('invoices?id=eq.' + encodeURIComponent(id), {
       method: 'PATCH', body: patch, prefer: 'return=representation'
-    }).then(function (rows) { return rows && rows[0]; });
+    }).then(function (rows) { return rows && rows[0]; }).catch(function (e) {
+      if (!isNetwork(e)) throw e;
+      var full = Object.assign({}, cachedInvoice(id) || { id: id }, patch);
+      full.total = invoiceTotal(full);
+      if (queueInvoice(full, false)) return full;
+      throw e;
+    });
   }
 
   var STAFF = null;

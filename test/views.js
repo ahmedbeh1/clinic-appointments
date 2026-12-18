@@ -204,6 +204,29 @@
       '<span class="badge ' + st.cls + '">' + h(st.label) + '</span></button>';
   }
 
+  /* مريض بيتسجل على الجهاز والنت مقطوع: بيتحفظ في الطابور وبيتضاف للكاش في نفس اللحظة،
+     فبيظهر على طول وبيتزامن لوحده أول ما النت يرجع. */
+  function queuePatientSave(p, isNew) {
+    if (!global.OF || !OF.queueRow) return null;
+    var row = {
+      id: p.id || ('pat_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
+      name: p.name || '', phone: p.phone || '', phone_key: p.phoneKey || '',
+      medical_alert: p.medicalAlert || '', notes: p.notes || ''
+    };
+    var it = OF.queueRow('patient', 'patients', row, (isNew ? 'مريض جديد: ' : 'تعديل مريض: ') + (row.name || row.id));
+    if (!it) return null;
+    p.id = row.id;
+    var list = App.state.patients || (App.state.patients = []);
+    var found = false;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].id === p.id) { list[i] = Object.assign({}, list[i], p); found = true; break; }
+    }
+    if (!found) list.push(p);
+    try { OF.patchCacheRow('listPatients', Object.assign({}, p), 'put'); } catch (e) {}
+    try { if (OF.snapshot) OF.snapshot(App.state); } catch (e) {}
+    return it;
+  }
+
   App.actions['back'] = function () { history.back(); };
   App.actions['patient.open'] = function (el) { App.go('/patient/' + el.getAttribute('data-id')); };
   App.actions['book.patient'] = function (el) { App.go('/book/' + el.getAttribute('data-id')); };
@@ -223,14 +246,20 @@
     var norm = E.normalizePhone(phone);
     if (!name.trim()) { App.toast('اكتب الاسم', 'bad'); return; }
     if (!norm.ok) { App.toast(String(phone).trim() ? 'رقم التليفون مش مظبوط' : 'اكتب رقم التليفون', 'bad'); return; }
-    App.store.savePatient({
+    var p = {
       name: name.trim(), phone: norm.display, phoneKey: norm.e164,
       medicalAlert: (document.getElementById('np-alert') || {}).value || '',
       notes: (document.getElementById('np-notes') || {}).value || ''
-    }).then(function (p) {
+    };
+    App.store.savePatient(p).then(function (p) {
       return loadAndGo('/patient/' + p.id);
     }).catch(function (e) {
       var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+      if (network && queuePatientSave(p, true)) {
+        App.closeSheet();
+        App.toast('مفيش نت — المريض اتسجل على الجهاز وهيتزامن لوحده');
+        return loadAndGo('/patient/' + p.id);
+      }
       App.toast(network ? 'مفيش نت — المريض ماتسجلش. جرّب لما النت يرجع' : 'مش عارف أسجّل المريض — جرّب تاني', 'bad');
     });
   };
@@ -262,8 +291,14 @@
       App.closeSheet();
       return loadAndGo('/patient/' + id, 'اتحفظ');
     }).catch(function (e) {
-      /* التعديل ميتضيعش: الورقة تفضل مفتوحة والرسالة تقول إيه اللي حصل */
+      /* النت قطع: التعديل بيتسجل على الجهاز وبيتزامن لوحده — مش رسالة فشل */
       var network = (!global.navigator || !navigator.onLine || !e || !e.status);
+      if (network && queuePatientSave(p, false)) {
+        App.closeSheet();
+        App.toast('مفيش نت — التعديل اتسجل على الجهاز وهيتزامن لوحده');
+        return loadAndGo('/patient/' + id, 'اتحفظ');
+      }
+      /* غير كده: الورقة تفضل مفتوحة والرسالة تقول إيه اللي حصل */
       App.toast(network ? 'مفيش نت — التعديل ماتحفظش. الورقة مفتوحة، جرّب تاني لما النت يرجع' : 'مش عارف أحفظ تعديل المريض — جرّب تاني', 'bad');
     });
   };

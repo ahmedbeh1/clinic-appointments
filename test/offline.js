@@ -225,6 +225,43 @@
     return hit && hit.data !== undefined ? hit : null;
   }
 
+  /* بعد أي كتابة على الجهاز بنلمس الكاش بنفس الصف، عشان الشاشة تشوف اللي اتسجل
+     قبل المزامنة — مش بعدها بس. من غير كده العملية تبقى محفوظة ومش ظاهرة. */
+  function patchCacheRow(table, row, mode) {
+    syncOwner();
+    var id = row && row.id;
+    if (!id) return;
+    Object.keys(state.cache).forEach(function (k) {
+      if (k.indexOf('rest:' + table) !== 0) return;
+      var c = state.cache[k];
+      if (!c || !Array.isArray(c.data)) return;
+      var idx = -1;
+      for (var i = 0; i < c.data.length; i++) { if (c.data[i] && c.data[i].id === id) { idx = i; break; } }
+      if (mode === 'remove') { if (idx >= 0) c.data.splice(idx, 1); return; }
+      if (idx >= 0) c.data[idx] = Object.assign({}, c.data[idx], row);
+      else c.data.push(row);
+      c.ts = Date.now();
+    });
+    save();
+  }
+
+  /* صف بيتسجل على الجهاز: بيتحفظ في الطابور وبيتضاف للكاش في نفس اللحظة.
+     الـPOST على on_conflict=id بيمرر (merge) فإعادة إرساله آمنة ومش بتعمل تكرار. */
+  function queueRow(kind, table, row, label) {
+    syncOwner();
+    if (!row || !row.id) return null;
+    var item = enqueue({
+      kind: kind,
+      path: table + '?on_conflict=id',
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: [row],
+      label: label || (table + ' ' + row.id)
+    });
+    patchCacheRow(table, row, 'put');
+    return item;
+  }
+
   /* بيلف قراءات SUPA.rest نفسها: أي شاشة اتفتحت والنت شغال بتفضل شغالة والنت مقطوع */
   function wrapRest() {
     if (!global.SUPA || !SUPA.rest || SUPA.__ofWrapped) return;
@@ -329,7 +366,7 @@
     var done = 0;
     var list = pending().slice();
     function step(i) {
-      if (i >= list.length) { flushing = false; paintBanner(); return Promise.resolve({ done: done, left: pending().length }); }
+      if (i >= list.length) { flushing = false; if (done) { state.lastSync = Date.now(); save(); } paintBanner(); return Promise.resolve({ done: done, left: pending().length }); }
       var it = list[i];
       if (!online()) { flushing = false; return Promise.resolve({ done: done, left: pending().length }); }
       /* محاولة فشلت قبل كده: بنستنى الـbackoff بدل ما نضرب السيرفر كل مرة */
@@ -561,6 +598,7 @@
         App.openSheet('العمليات على الجهاز',
           (rows.length ? rows.join('') : '<p class="hint">مفيش حاجة على الجهاز — كله متزامن.</p>') +
           '<p class="hint">«مستني النت» بيتزامن لوحده أول ما النت يرجع. «محتاج مراجعة» محتاج قرار منك.</p>' +
+          (state.lastSync ? '<p class="hint">آخر مزامنة كاملة: ' + esc(fmtTime(state.lastSync)) + '</p>' : '') +
           (rows.length ? '<p class="hint" style="color:#B45309"><b>متسحش بيانات المتصفح ولا تعمل «مسح كاش» للتطبيق قبل ما العمليات دي تتزامن.</b> لو اتمسحت هتضيع ومش هترجع.</p>' : ''));
       });
     };
@@ -587,6 +625,8 @@
     pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,
     queueApptStatus: queueApptStatus, statusPendingFor: statusPendingFor,
     online: online, owner: owner, syncOwner: syncOwner, findCachedAppt: findCachedAppt, cachedTable: cachedTable,
+    patchCacheRow: patchCacheRow, queueRow: queueRow,
+    lastSync: function () { syncOwner(); return state.lastSync || 0; },
     markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
   };
 })(window);
