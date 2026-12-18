@@ -295,7 +295,7 @@
   function statusFailed(id, status, reason, e) {
     var network = (!global.navigator || !navigator.onLine || !e || !e.status);
     if (network && offlineStatus(id, status, reason)) return;
-    App.toast((e && e.message) || 'مش عارف أغيّر الحالة', 'bad');
+    App.toast(friendlyErr(e, 'مش عارف أغيّر الحالة'), 'bad');
   }
   App.actions['status.set'] = function (el) {
     var id = el.getAttribute('data-id');
@@ -404,7 +404,7 @@
     }).then(function () {
       App.render();
       if (App.afterRender) App.afterRender();
-    }).catch(function (e) { if (el) el.disabled = false; App.toast((e && e.message) || 'مش عارف أحذف', 'bad'); });
+    }).catch(function (e) { if (el) el.disabled = false; App.toast(friendlyErr(e, 'مش عارف أحذف'), 'bad'); });
   };
 
   /* تأكيد الحذف جوه التطبيق بالعربي — مش نافذة المتصفح */
@@ -497,7 +497,7 @@
           if (App.afterRender) App.afterRender();
         });
       });
-    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحذف المريض', 'bad'); });
+    }).catch(function (e) { App.toast(friendlyErr(e, 'مش عارف أحذف المريض'), 'bad'); });
   };
 
   /* ------------------------------ الرسايل ------------------------------ */
@@ -841,7 +841,7 @@
       return loadAndGo('/settings', msg);
     }).catch(function (e) {
       App.pending.restore = null;
-      App.toast(e && e.message ? e.message : 'فشل الاسترجاع — مفيش حاجة اتغيرت', 'bad');
+      App.toast(friendlyErr(e, 'فشل الاسترجاع — مفيش حاجة اتغيرت'), 'bad');
     });
   };
 
@@ -924,7 +924,7 @@
       App.closeSheet();
       App.toast('كلمة السر اتغيرت');
     }).catch(function (e) {
-      App.toast(e && e.message ? e.message : 'مش عارف أغير كلمة السر', 'bad');
+      App.toast(friendlyErr(e, 'مش عارف أغير كلمة السر'), 'bad');
     });
   };
 
@@ -968,11 +968,25 @@
       if (/not allowed/i.test(m)) m = 'الحساب ده مش من حقه يضيف موظفين';
       else if (/already exists/i.test(m)) m = 'فيه حساب بنفس اسم المستخدم';
       else if (/too short/i.test(m)) m = 'كلمة السر قصيرة';
-      App.toast(m || 'مش عارف أعمل الحساب', 'bad');
+      else if (!/[\u0600-\u06FF]/.test(m)) m = '';
+      App.toast(m || friendlyErr(e, 'مش عارف أعمل الحساب'), 'bad');
     });
   };
 
   /* ------------------------------ أدوات ------------------------------ */
+
+  /* رسالة خطأ مفهومة للموظف: العربي بيعدّي زي ما هو، والإنجليزي التقني بيتحوّل لعربي */
+  function friendlyErr(e, fallback) {
+    var m = String((e && e.message) || '');
+    if (/[\u0600-\u06FF]/.test(m)) return m;
+    if (/row-level security|permission denied|not allowed|42501|insufficient_privilege/i.test(m)) return 'مش من حقك تعمل العملية دي';
+    if (/duplicate key|23505|already exists|already registered/i.test(m)) return 'مسجّل قبل كده — مش هيتكرر';
+    if (/jwt|token|401|no_session|session|refresh/i.test(m)) return 'الجلسة خلصت — سجّل دخول تاني';
+    if (/failed to fetch|networkerror|network request failed|load failed|offline/i.test(m)) return 'مفيش نت — جرّب تاني لما الشبكة ترجع';
+    if (/timeout|timed out|50[234]|rate limit|too many/i.test(m)) return 'السيرفر مش مستجيب دلوقتي — جرّب تاني بعد شوية';
+    return fallback;
+  }
+  App.friendlyErr = friendlyErr;
   function loadAndGo(hash, msg) {
     return loadAll().then(function () {
       App.go(hash);
