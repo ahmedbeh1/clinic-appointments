@@ -515,7 +515,7 @@
         else App.toast('اتظبط — التعديل اتحفظ على السيرفر');
         if (App.render) App.render();
       }).catch(function (e) {
-        App.toast((e && e.message) || 'مش قادر أظبط العنصر ده', 'bad');
+        App.toast(App.friendlyErr ? App.friendlyErr(e, 'مش قادر أظبط العنصر ده') : (e && e.message) || 'مش قادر أظبط العنصر ده', 'bad');
         if (el) el.disabled = false;
       });
     };
