@@ -269,6 +269,6 @@ App.actions['tpl.save']=function(){
  p.then(function(){return saveSettingsGuarded({templates:out});})
   .then(refresh)
   .then(function(){App.toast('القوالب اتحفظت');App.render();})
-  .catch(function(e){App.toast(e&&e.message?e.message:'مش عارف أحفظ القوالب','bad');});
+  .catch(function(e){App.toast(App.friendlyErr?App.friendlyErr(e,'مش عارف أحفظ القوالب'):(e&&e.message)||'مش عارف أحفظ القوالب','bad');});
 };
 })(window);
