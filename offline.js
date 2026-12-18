@@ -146,14 +146,22 @@
     var guard = appt.updatedAt || appt.updated_at || '';
     var path = 'appointments?id=eq.' + encodeURIComponent(appt.id) +
       (guard ? '&updated_at=eq.' + encodeURIComponent(guard) : '');
+    var stamp = new Date().toISOString();
     var item = enqueue({
       kind: 'appt_status',
       path: path,
       method: 'PATCH',
       prefer: 'return=representation',
-      body: { status: status, status_log: log, updated_at: new Date().toISOString() },
+      body: { status: status, status_log: log, updated_at: stamp },
       label: 'حالة موعد: ' + (patientNameOf(appt) || appt.patientId || '') + ' → ' + (STATUS_AR[status] || status)
     });
+    /* بنحدّث النسخة المحلية كمان: الحالة والسجل وupdated_at اللي السيرفر هيحطه،
+       عشان تغيير تاني على نفس الموعد أوفلاين ياخد الشرط الصح بدل ما يتعارض مع نفسه */
+    try {
+      appt.status = status; appt.statusLog = log; appt.updatedAt = stamp;
+      var cached = findCachedAppt(appt.id);
+      if (cached) { cached.status = status; cached.statusLog = log; cached.updatedAt = stamp; }
+    } catch (e) {}
     state.statusPending = state.statusPending || {};
     state.statusPending[appt.id] = status;
     save(); paintBanner();
@@ -293,7 +301,7 @@
     syncOwner();
     var item = {
       id: op.id || uid('op_'), kind: op.kind || 'write', path: op.path, method: op.method || 'POST',
-      body: op.body, prefer: op.prefer, at: Date.now(), state: 'pending', label: op.label || '', tries: 0, lastError: '',
+      body: op.body, prefer: op.prefer, at: Date.now(), state: 'pending', label: op.label || '', tries: 0, nextAt: 0, lastError: '',
       owner: stateOwner
     };
     state.queue.push(item);
@@ -304,7 +312,17 @@
     state.queue = state.queue.filter(function (x) { return x.id !== id; });
     save(); paintBanner();
   }
+  var MAX_TRIES = 5;
+  /* تاب واحد بس يزامن في نفس الوقت — من غير كده تابات مفتوحة بتعمل نفس العملية مرتين */
   function flush() {
+    var locks = global.navigator && navigator.locks;
+    if (!locks || !locks.request) return flushInner();
+    return locks.request('eyada-of-flush', { ifAvailable: true }, function (lock) {
+      if (!lock) return { done: 0, left: pending().length, busy: true };
+      return flushInner();
+    });
+  }
+  function flushInner() {
     syncOwner();
     if (flushing || !online() || !global.SUPA || !SUPA.rest) return Promise.resolve({ done: 0, left: pending().length });
     flushing = true;
@@ -314,6 +332,8 @@
       if (i >= list.length) { flushing = false; paintBanner(); return Promise.resolve({ done: done, left: pending().length }); }
       var it = list[i];
       if (!online()) { flushing = false; return Promise.resolve({ done: done, left: pending().length }); }
+      /* محاولة فشلت قبل كده: بنستنى الـbackoff بدل ما نضرب السيرفر كل مرة */
+      if (it.nextAt && it.nextAt > Date.now()) { return step(i + 1); }
       return SUPA.rest(it.path, { method: it.method, body: it.body, prefer: it.prefer }).then(function (res) {
         /* PATCH بيرجع [] لو مفيش صف اتغير — يعني حاجة اتعدلت على السيرفر */
         var emptyPatch = it.method === 'PATCH' && Array.isArray(res) && res.length === 0;
@@ -331,10 +351,20 @@
         return step(i + 1);
       }).catch(function (e) {
         var msg = String((e && e.message) || '');
-        it.tries++;
+        it.tries = (it.tries || 0) + 1;
         it.lastError = msg;
         if (e && e.status === 409) { it.state = 'conflict'; }
         else if (e && e.status && e.status < 500 && e.status !== 429) { it.state = 'conflict'; }
+        else {
+          /* مشكلة سيرفر/نت: بنستنى أطول في كل محاولة، وبعد سقف المحاولات بنوقف
+             ونعرضها للمراجعة بدل ما تفضل تحاول للأبد */
+          it.nextAt = Date.now() + Math.min(30 * 60 * 1000, 20000 * Math.pow(2, it.tries - 1));
+          if (it.tries >= MAX_TRIES) {
+            it.state = 'conflict';
+            it.lastError = 'السيرفر مش مستجيب بعد ' + it.tries + ' محاولات — راجع العنصر';
+            it.nextAt = 0;
+          }
+        }
         save();
         return step(i + 1);
       });
@@ -459,6 +489,12 @@
       }
       fresh.then(function (rows) {
         var row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+        /* السجل اللي على السيرفر بيفضل، وبنضيف عليه تعديلنا بس — مش بنستبدله */
+        if (row && it.body && Array.isArray(it.body.status_log)) {
+          var srvLog = Array.isArray(row.status_log) ? row.status_log : [];
+          var mine = it.body.status_log[it.body.status_log.length - 1];
+          it.body.status_log = srvLog.concat(mine ? [mine] : []);
+        }
         if (row && it.body && it.body.updated_at && row.updated_at) {
           it.body.updated_at = row.updated_at;
           /* بنحدّث شرط updated_at في المسار كمان، وإلا التصحيح هيفضل يرجع فاضي */
@@ -468,6 +504,7 @@
         }
         it.state = 'pending';
         it.tries = 0;
+        it.nextAt = 0;
         it.lastError = '';
         save(); paintBanner();
         return flush();
@@ -478,7 +515,7 @@
         else App.toast('اتظبط — التعديل اتحفظ على السيرفر');
         if (App.render) App.render();
       }).catch(function (e) {
-        App.toast((e && e.message) || 'مش قادر أظبط العنصر ده', 'bad');
+        App.toast(App.friendlyErr ? App.friendlyErr(e, 'مش قادر أظبط العنصر ده') : (e && e.message) || 'مش قادر أظبط العنصر ده', 'bad');
         if (el) el.disabled = false;
       });
     };
