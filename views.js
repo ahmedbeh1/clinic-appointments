@@ -21,6 +21,7 @@
   function seqBadge(p) {
     return '<span class="pat-seq" style="' + SEQ_STYLE + '">' + h(seqTag(p)) + '</span>';
   }
+  function isManager() { return App.state.role === 'manager'; }
   function patById(id) {
     return App.state.patients.filter(function (p) { return p.id === id; })[0];
   }
@@ -112,8 +113,7 @@
     Promise.all([
       App.store.getPatient(id),
       App.store.listAppointments({ patientId: id }),
-      App.store.listMessages({ patientId: id }),
-      App.store.patientsByPhone('')
+      App.store.listMessages({ patientId: id })
     ]).then(function (res) {
       var p = res[0];
       if (!p) { box.innerHTML = '<div class="empty">المريض مش موجود.</div>'; return; }
@@ -173,7 +173,20 @@
       if (global.paintClinical) global.paintClinical(id);
       if (global.paintPatientRx) global.paintPatientRx(id);
       if (global.paintBalance) global.paintBalance(id);
+    }).catch(function (e) {
+      /* أي فشل في التحميل لازم يبان — مش صفحة واقفة على «لحظة…» */
+      var msg = (e && e.message) || '';
+      box.innerHTML = '<div class="empty"><b>' + (/401|403|no_session/.test(msg) ? 'الجلسة خلصت — سجّل دخول تاني.' : 'مش عارف أحمّل ملف المريض دلوقتي.') + '</b><br>' +
+        '<small>اتأكد من النت وجرّب تاني.</small><br>' +
+        '<button class="btn btn-ghost" data-action="patient.retry" data-id="' + h(id) + '">جرّب تاني</button></div>';
     });
+  };
+
+  App.actions['patient.retry'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var box = document.getElementById('patient-page');
+    if (box) box.innerHTML = '<div class="empty">بنجهّز ملف المريض…</div>';
+    if (global.paintPatient) global.paintPatient(id);
   };
 
   function kindLabel(kind) {
@@ -282,7 +295,7 @@
   function statusFailed(id, status, reason, e) {
     var network = (!global.navigator || !navigator.onLine || !e || !e.status);
     if (network && offlineStatus(id, status, reason)) return;
-    App.toast((e && e.message) || 'مش عارف أغيّر الحالة', 'bad');
+    App.toast(friendlyErr(e, 'مش عارف أغيّر الحالة'), 'bad');
   }
   App.actions['status.set'] = function (el) {
     var id = el.getAttribute('data-id');
@@ -391,7 +404,7 @@
     }).then(function () {
       App.render();
       if (App.afterRender) App.afterRender();
-    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحذف', 'bad'); });
+    }).catch(function (e) { if (el) el.disabled = false; App.toast(friendlyErr(e, 'مش عارف أحذف'), 'bad'); });
   };
 
   /* تأكيد الحذف جوه التطبيق بالعربي — مش نافذة المتصفح */
@@ -409,6 +422,30 @@
     if (typeof fn === 'function') fn();
   };
 
+  /* ملفات الصور: بتتمسح بعد نجاح حذف المريض، وأي ملف بيفشل بيتسجل ويتجرّب تاني بعدين */
+  var ORPHAN_KEY = 'eyada_orphan_media';
+  function readOrphans() { try { return JSON.parse(global.localStorage.getItem(ORPHAN_KEY) || '[]') || []; } catch (e) { return []; } }
+  function writeOrphans(list) { try { global.localStorage.setItem(ORPHAN_KEY, JSON.stringify((list || []).slice(-200))); } catch (e) {} }
+  function wipeMediaFiles(files) {
+    if (!files || !files.length) return Promise.resolve();
+    var failed = [];
+    return Promise.all(files.map(function (m) {
+      var jobs = [SUPA.deleteObject('clinic-media', m.path).catch(function () { failed.push(m.path); })];
+      if (m.thumbPath) jobs.push(SUPA.deleteObject('clinic-media', m.thumbPath).catch(function () { failed.push(m.thumbPath); }));
+      return Promise.all(jobs);
+    })).then(function () { if (failed.length) writeOrphans(readOrphans().concat(failed)); });
+  }
+  function flushOrphans() {
+    var list = readOrphans();
+    if (!list.length || !global.SUPA || !SUPA.deleteObject) return;
+    var still = [];
+    list.forEach(function (path) {
+      SUPA.deleteObject('clinic-media', path).catch(function () { still.push(path); });
+    });
+    writeOrphans(still);
+  }
+  try { if (global.addEventListener) global.addEventListener('online', flushOrphans); } catch (e) {}
+
   App.actions['patient.delete'] = function (el) {
     var id = el.getAttribute('data-id');
     if (!E.roleCan(App.state.role, 'deletePatient')) { App.toast('حذف المريض للمدير بس', 'bad'); return; }
@@ -422,19 +459,15 @@
           return;
         }
         /* على السيرفر الحذف بيتم في دالة بتتأكد إن اللي بيحذف مدير.
-           صور المريض بتتشال من التخزين الأول — الصفوف بتتشال مع المريض تلقائيًا. */
+           الترتيب الصح: نقرأ قايمة الصور الأول (بعد الحذف الصفوف بتتشال)، نحذف المريض
+           على السيرفر، وبعد ما ينجح بس نمسح الملفات — عشان لو الحذف اترفض الصور تفضل. */
         if (App.store.mode === 'supa' && window.SUPA) {
-          var wipeFiles = (App.store.listMedia && E.roleCan(App.state.role, 'clinicalNotes'))
-            ? App.store.listMedia({ patientId: id }).then(function (files) {
-                return Promise.all((files || []).map(function (m) {
-                  var jobs = [SUPA.deleteObject('clinic-media', m.path).catch(function () {})];
-                  if (m.thumbPath) jobs.push(SUPA.deleteObject('clinic-media', m.thumbPath).catch(function () {}));
-                  return Promise.all(jobs);
-                }));
-              }).catch(function () {})
-            : Promise.resolve();
-          return wipeFiles.then(function () {
-            return SUPA.rest('rpc/delete_patient', { method: 'POST', body: { p_id: id } });
+          var mediaP = (App.store.listMedia && E.roleCan(App.state.role, 'clinicalNotes'))
+            ? App.store.listMedia({ patientId: id }).then(function (files) { return files || []; }).catch(function () { return []; })
+            : Promise.resolve([]);
+          return mediaP.then(function (files) {
+            return SUPA.rest('rpc/delete_patient', { method: 'POST', body: { p_id: id } })
+              .then(function () { return wipeMediaFiles(files); });
           }).then(function () {
             App.toast('المريض اتحذف');
             return loadAll();
@@ -464,7 +497,7 @@
           if (App.afterRender) App.afterRender();
         });
       });
-    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أحذف المريض', 'bad'); });
+    }).catch(function (e) { App.toast(friendlyErr(e, 'مش عارف أحذف المريض'), 'bad'); });
   };
 
   /* ------------------------------ الرسايل ------------------------------ */
@@ -628,25 +661,28 @@
         '</div>' +
         '<label class="field"><span>مدة الفاصل بين المواعيد (دقيقة)</span>' +
           '<input id="set-step" type="number" min="5" step="5" value="' + (s.settings.slotStep || 30) + '"></label>' +
-        '<button class="btn btn-primary btn-block" data-action="settings.save">حفظ الإعدادات</button>' +
+        (isManager()
+          ? '<button class="btn btn-primary btn-block" data-action="settings.save">حفظ الإعدادات</button>'
+          : '<p class="hint">الحقول دي للمدير بس — ظاهرة للمراجعة ومش بتتعدل من حساب الاستقبال.</p>') +
       '</section>' +
       '<section class="card">' +
         '<h2 class="sec">الدكاترة</h2>' +
         '<div id="doctor-list"></div>' +
-        '<div class="field-row">' +
+        (isManager() ? ('<div class="field-row">' +
           '<input id="doc-name" type="text" placeholder="اسم الدكتور">' +
           '<button class="btn btn-ghost" data-action="doctor.add">إضافة</button>' +
-        '</div>' +
+        '</div>') : '<p class="hint">إضافة وتعديل الدكاترة للمدير بس.</p>') +
       '</section>' +
       '<section class="card">' +
         '<h2 class="sec">أنواع الزيارات (المدة والسعر)</h2>' +
         '<div id="type-list"></div>' +
-        '<div class="field-row three">' +
+        (isManager() ? ('<div class="field-row three">' +
           '<input id="type-name" type="text" placeholder="نوع الزيارة">' +
           '<input id="type-min" type="number" placeholder="دقيقة">' +
           '<input id="type-price" type="number" placeholder="جنيه">' +
         '</div>' +
-        '<button class="btn btn-ghost btn-block" data-action="type.add">إضافة نوع</button>' +
+        '<button class="btn btn-ghost btn-block" data-action="type.add">إضافة نوع</button>')
+          : '<p class="hint">الأسعار وأنواع الزيارات للمدير بس.</p>') +
       '</section>' +
       '<section class="card">' +
         '<h2 class="sec">نسخة احتياطية</h2>' +
@@ -676,6 +712,7 @@
   };
 
   App.actions['settings.save'] = function () {
+    if (App.state.role !== 'manager') { App.toast('التعديل ده للمدير بس', 'bad'); return; }
     if (!App.state.settingsOk) { App.toast('مش قادر أقرأ إعدادات العيادة — مش هحفظ', 'bad'); return; }
     var name = ((document.getElementById('set-clinic') || {}).value || '').trim();
     if (!name) { App.toast('اكتب اسم العيادة الأول', 'bad'); return; }
@@ -691,6 +728,7 @@
   };
 
   App.actions['doctor.add'] = function () {
+    if (App.state.role !== 'manager') { App.toast('التعديل ده للمدير بس', 'bad'); return; }
     var name = (document.getElementById('doc-name') || {}).value || '';
     if (!name.trim()) { App.toast('اكتب اسم الدكتور', 'bad'); return; }
     App.store.saveDoctor({ name: name.trim(), title: '', active: true, color: '#0e7490' })
@@ -698,6 +736,7 @@
   };
 
   App.actions['doctor.save'] = function (el) {
+    if (App.state.role !== 'manager') { App.toast('التعديل ده للمدير بس', 'bad'); return; }
     var id = el.getAttribute('data-id');
     var d = docById(id);
     if (!d) return;
@@ -707,6 +746,7 @@
   };
 
   App.actions['type.save'] = function (el) {
+    if (App.state.role !== 'manager') { App.toast('التعديل ده للمدير بس', 'bad'); return; }
     var id = el.getAttribute('data-id');
     var types = (App.state.settings.visitTypes || E.DEFAULT_VISIT_TYPES).slice();
     var t = types.filter(function (x) { return x.id === id; })[0];
@@ -718,6 +758,7 @@
   };
 
   App.actions['type.add'] = function () {
+    if (App.state.role !== 'manager') { App.toast('التعديل ده للمدير بس', 'bad'); return; }
     var name = (document.getElementById('type-name') || {}).value || '';
     if (!name.trim()) { App.toast('اكتب اسم النوع', 'bad'); return; }
     var types = (App.state.settings.visitTypes || E.DEFAULT_VISIT_TYPES).slice();
@@ -800,7 +841,7 @@
       return loadAndGo('/settings', msg);
     }).catch(function (e) {
       App.pending.restore = null;
-      App.toast(e && e.message ? e.message : 'فشل الاسترجاع — مفيش حاجة اتغيرت', 'bad');
+      App.toast(friendlyErr(e, 'فشل الاسترجاع — مفيش حاجة اتغيرت'), 'bad');
     });
   };
 
@@ -883,7 +924,7 @@
       App.closeSheet();
       App.toast('كلمة السر اتغيرت');
     }).catch(function (e) {
-      App.toast(e && e.message ? e.message : 'مش عارف أغير كلمة السر', 'bad');
+      App.toast(friendlyErr(e, 'مش عارف أغير كلمة السر'), 'bad');
     });
   };
 
@@ -909,6 +950,7 @@
   };
 
   App.actions['staff.save'] = function () {
+    if (App.state.role !== 'manager') { App.toast('التعديل ده للمدير بس', 'bad'); return; }
     var u = ((document.getElementById('st-user') || {}).value || '').trim().toLowerCase();
     var n = ((document.getElementById('st-name') || {}).value || '').trim();
     var p = (document.getElementById('st-pass') || {}).value || '';
@@ -926,11 +968,25 @@
       if (/not allowed/i.test(m)) m = 'الحساب ده مش من حقه يضيف موظفين';
       else if (/already exists/i.test(m)) m = 'فيه حساب بنفس اسم المستخدم';
       else if (/too short/i.test(m)) m = 'كلمة السر قصيرة';
-      App.toast(m || 'مش عارف أعمل الحساب', 'bad');
+      else if (!/[\u0600-\u06FF]/.test(m)) m = '';
+      App.toast(m || friendlyErr(e, 'مش عارف أعمل الحساب'), 'bad');
     });
   };
 
   /* ------------------------------ أدوات ------------------------------ */
+
+  /* رسالة خطأ مفهومة للموظف: العربي بيعدّي زي ما هو، والإنجليزي التقني بيتحوّل لعربي */
+  function friendlyErr(e, fallback) {
+    var m = String((e && e.message) || '');
+    if (/[\u0600-\u06FF]/.test(m)) return m;
+    if (/row-level security|permission denied|not allowed|42501|insufficient_privilege/i.test(m)) return 'مش من حقك تعمل العملية دي';
+    if (/duplicate key|23505|already exists|already registered/i.test(m)) return 'مسجّل قبل كده — مش هيتكرر';
+    if (/jwt|token|401|no_session|session|refresh/i.test(m)) return 'الجلسة خلصت — سجّل دخول تاني';
+    if (/failed to fetch|networkerror|network request failed|load failed|offline/i.test(m)) return 'مفيش نت — جرّب تاني لما الشبكة ترجع';
+    if (/timeout|timed out|50[234]|rate limit|too many/i.test(m)) return 'السيرفر مش مستجيب دلوقتي — جرّب تاني بعد شوية';
+    return fallback;
+  }
+  App.friendlyErr = friendlyErr;
   function loadAndGo(hash, msg) {
     return loadAll().then(function () {
       App.go(hash);
