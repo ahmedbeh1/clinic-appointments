@@ -16,13 +16,24 @@
     if (document.getElementById('money-css')) return;
     var st = document.createElement('style');
     st.id = 'money-css';
-    st.textContent = "/* =========================================================================\n   d15.css \u2014 \u0627\u0644\u0641\u0644\u0648\u0633: \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629\u060c \u0627\u0644\u062f\u0641\u0639\u0627\u062a\u060c \u0627\u0644\u0631\u0635\u064a\u062f\u060c \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641\u060c \u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631\n   ========================================================================= */\n.inv { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }\n.inv-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }\n.inv-line input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font: inherit; }\n.inv-line .inv-line-label { flex: 2; }\n.inv-line .inv-line-amount { flex: 1; text-align: center; }\n.inv-line-label-ro { flex: 2; }\n.inv-line-amount-ro { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }\n.inv-disc { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink-soft); }\n.inv-total { display: flex; justify-content: space-between; padding: 3px 0; font-size: .95rem; }\n.inv-total b { font-variant-numeric: tabular-nums; }\n.inv-due b { color: var(--warn); }\n\n.pay-add { display: flex; gap: 8px; margin-top: 8px; }\n.pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }\n.pay-add .btn { white-space: nowrap; }\n.pay-add select { flex: 0 0 34%; min-width: 92px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; font: inherit; background: var(--card); color: inherit; }\n.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }\n.pay-row:last-child { border-bottom: 0; }\n.pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }\n.pay-row small { color: var(--ink-soft); flex: 1; font-size: .82rem; }\n\n.badge.money-unpaid, .money-badge.money-unpaid { background: var(--bad-soft); color: var(--bad); }\n.badge.money-partial, .money-badge.money-partial { background: var(--warn-soft); color: var(--warn); }\n.badge.money-paid, .money-badge.money-paid { background: var(--ok-soft); color: var(--ok); }\n.money-badge {\n  display: inline-block; font-size: .72rem; padding: 3px 8px; border-radius: 999px;\n  margin-bottom: 6px; white-space: nowrap; font-weight: 600;\n}\n\n.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.money-cell { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }\n.money-cell span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }\n.money-cell small { color: var(--ink-soft); font-size: .74rem; }\n.money-cell.money-due span { color: var(--warn); }\n\n.money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 6px; }\n.money-big { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; }\n.money-big span { display: block; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }\n.money-big small { color: var(--ink-soft); font-size: .74rem; }\n.money-big.money-warn span { color: var(--warn); }\n.money-big.money-bad span { color: var(--bad); }\n.money-big.money-ok span { color: var(--ok); }\n\n.exp-form { display: grid; gap: 8px; margin: 10px 0; }\n.exp-form input, .exp-form select { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fbfcfd; }\n.pay-row-btn { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: inherit; text-align: right; cursor: pointer; padding: 8px 2px; display: flex; align-items: center; gap: 10px; }\n.pay-row-btn:active { background: var(--line); }\n.pay-row-btn .row-side { color: var(--ink-soft); }\n.pt-seq { display: inline-block; background: #f7f0dc; border: 1px solid #e8d9ac; color: #7a5c14; border-radius: 999px; padding: 2px 9px; font-size: .76rem; font-weight: 700; direction: ltr; margin: 0 0 8px; }\n.pay-box { margin-top: 10px; }\n.pay-label { display: block; font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin: 0 0 6px; }\n.pay-add input { background: #fff; border: 1.5px solid var(--line); font-size: 1.05rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }\n.pay-add input:focus { outline: 2px solid var(--brand, #1d4ed8); outline-offset: 1px; }\n.pay-left { font-size: .82rem; color: var(--ink-soft); margin: 6px 2px 0; font-variant-numeric: tabular-nums; }\n.pay-left-bad { color: var(--bad, #b00020); font-weight: 700; }\n.cash-closed-banner { background: var(--warn-soft, #fdf1dc); color: var(--warn, #8a5a00); border: 1px solid var(--warn, #8a5a00); border-radius: 12px; padding: 9px 12px; font-size: .84rem; font-weight: 600; margin: 0 0 10px; }\n";
+    st.textContent = "/* =========================================================================\n   d15.css \u2014 \u0627\u0644\u0641\u0644\u0648\u0633: \u0627\u0644\u0641\u0627\u062a\u0648\u0631\u0629\u060c \u0627\u0644\u062f\u0641\u0639\u0627\u062a\u060c \u0627\u0644\u0631\u0635\u064a\u062f\u060c \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641\u060c \u0627\u0644\u062a\u0642\u0627\u0631\u064a\u0631\n   ========================================================================= */\n.inv { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }\n.inv-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; }\n.inv-line input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font: inherit; }\n.inv-line .inv-line-label { flex: 2; }\n.inv-line .inv-line-amount { flex: 1; text-align: center; }\n.inv-line-label-ro { flex: 2; }\n.inv-line-amount-ro { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }\n.inv-disc { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--ink-soft); }\n.inv-total { display: flex; justify-content: space-between; padding: 3px 0; font-size: .95rem; }\n.inv-total b { font-variant-numeric: tabular-nums; }\n.inv-due b { color: var(--warn); }\n\n.pay-add { display: flex; gap: 8px; margin-top: 8px; }\n.pay-add input { flex: 1; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; }\n.pay-add .btn { white-space: nowrap; }\n.pay-add select { flex: 0 0 34%; min-width: 92px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 8px; font: inherit; background: var(--card); color: inherit; }\n.pay-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }\n.pay-row:last-child { border-bottom: 0; }\n.pay-row span { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 74px; }\n.pay-row small { color: var(--ink-soft); flex: 1; font-size: .82rem; }\n\n.badge.money-unpaid, .money-badge.money-unpaid { background: var(--bad-soft); color: var(--bad); }\n.badge.money-partial, .money-badge.money-partial { background: var(--warn-soft); color: var(--warn); }\n.badge.money-paid, .money-badge.money-paid { background: var(--ok-soft); color: var(--ok); }\n.money-badge {\n  display: inline-block; font-size: .72rem; padding: 3px 8px; border-radius: 999px;\n  margin-bottom: 6px; white-space: nowrap; font-weight: 600;\n}\n\n.money-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }\n.money-cell { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }\n.money-cell span { display: block; font-weight: 700; font-variant-numeric: tabular-nums; }\n.money-cell small { color: var(--ink-soft); font-size: .74rem; }\n.money-cell.money-due span { color: var(--warn); }\n\n.money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin-bottom: 6px; }\n.money-big { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; text-align: center; }\n.money-big span { display: block; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }\n.money-big small { color: var(--ink-soft); font-size: .74rem; }\n.money-big.money-warn span { color: var(--warn); }\n.money-big.money-bad span { color: var(--bad); }\n.money-big.money-ok span { color: var(--ok); }\n.money-big .money-sub { display: block; margin-top: 4px; font-size: .66rem; color: var(--ink-soft); line-height: 1.3; }\n\n.exp-form { display: grid; gap: 8px; margin: 10px 0; }\n.exp-form input, .exp-form select { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font: inherit; background: #fbfcfd; }\n.receipt { font-size: .95rem; }\n.rc-head { border-bottom: 2px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }\n.rc-head b { font-size: 1.05rem; }\n.rc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px dashed var(--line); padding: 6px 0; }\n.rc-row > span { color: var(--ink-soft); }\n.rc-row > b { font-variant-numeric: tabular-nums; text-align: left; }\n.rc-table { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: .85rem; }\n.rc-table th, .rc-table td { border-bottom: 1px solid var(--line); padding: 6px; text-align: right; }\n.rc-table th { color: var(--ink-soft); font-weight: 600; }\n.pay-row-btn { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: inherit; text-align: right; cursor: pointer; padding: 8px 2px; display: flex; align-items: center; gap: 10px; }\n.pay-row-btn:active { background: var(--line); }\n.pay-row-btn .row-side { color: var(--ink-soft); }\n.pt-seq { display: inline-block; background: #f7f0dc; border: 1px solid #e8d9ac; color: #7a5c14; border-radius: 999px; padding: 2px 9px; font-size: .76rem; font-weight: 700; direction: ltr; margin: 0 0 8px; }\n.pay-box { margin-top: 10px; }\n.pay-label { display: block; font-size: .82rem; font-weight: 700; color: var(--ink-soft); margin: 0 0 6px; }\n.pay-add input { background: #fff; border: 1.5px solid var(--line); font-size: 1.05rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }\n.pay-add input:focus { outline: 2px solid var(--brand, #1d4ed8); outline-offset: 1px; }\n.pay-left { font-size: .82rem; color: var(--ink-soft); margin: 6px 2px 0; font-variant-numeric: tabular-nums; }\n.pay-left-bad { color: var(--bad, #b00020); font-weight: 700; }\n.cash-closed-banner { background: var(--warn-soft, #fdf1dc); color: var(--warn, #8a5a00); border: 1px solid var(--warn, #8a5a00); border-radius: 12px; padding: 9px 12px; font-size: .84rem; font-weight: 600; margin: 0 0 10px; }\n";
     document.head.appendChild(st);
   }
 
   function sup() { return global.SUPA; }
   function money(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
-  function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isNaN(n) ? 0 : n; }
+  function num(v) {
+    var t = String(v == null ? '' : v).trim();
+    if (!t) return 0;
+    t = t.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+         .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+         .replace(/٫/g, '.').replace(/٬/g, '')
+         .replace(/[^\d.-]/g, '');
+    if (t.indexOf('-') >= 0) return 0;              /* السالب مش مبلغ */
+    var n = parseFloat(t);
+    if (isNaN(n)) return 0;
+    return Math.round(n * 10) / 10;                 /* خانة عشرية واحدة */
+  }
   function isManager() { return App.state.role === 'manager'; }
   function canTakeMoney() { return App.state.role === 'manager' || App.state.role === 'reception'; }
   function today() { return E.todayKey(); }
@@ -78,6 +89,7 @@
   }
   function listInvoices(q) {
     q = q || {};
+    if (q.appointmentId === '') return Promise.resolve([]);
     var qs = ['select=*'];
     if (q.id) qs.push('id=eq.' + encodeURIComponent(q.id));
     if (q.appointmentId) qs.push('appointment_id=eq.' + encodeURIComponent(q.appointmentId));
@@ -192,6 +204,12 @@
       }).map(function (x) { return x.body[0]; });
     } catch (e) { return []; }
   }
+  var PAY_KEYS = {};
+  function payKey(invId) {
+    if (!PAY_KEYS[invId]) PAY_KEYS[invId] = uid('pay');
+    return PAY_KEYS[invId];
+  }
+
   function patientSeqOf(id) {
     var p = (App.state.patients || []).filter(function (x) { return x.id === id; })[0];
     var n = p && p.seq;
@@ -223,8 +241,11 @@
     var box = document.getElementById('visit-money');
     if (!box || !appt) return;
     if (!sup() || !sup().rest) { box.innerHTML = '<p class="hint">الفلوس محتاجة السيرفر.</p>'; return; }
-    listInvoices({ appointmentId: appt.id }).catch(function () {
-      return cachedRows('invoices').filter(function (x) { return x.appointment_id === appt.id; });
+    (appt.id ? listInvoices({ appointmentId: appt.id })
+             : (appt.invoiceId ? listInvoices({ id: appt.invoiceId }) : Promise.resolve([]))).catch(function () {
+      return cachedRows('invoices').filter(function (x) {
+        return appt.id ? x.appointment_id === appt.id : x.id === appt.invoiceId;
+      });
     }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) {
@@ -254,7 +275,6 @@
     /* الحالة الحقيقية = المدفوع مقابل الإجمالي، مش قيمة مخزّنة */
     var paidN = Number(inv.paid) || 0, totalN = Number(inv.total) || 0;
     var shown = (totalN > 0 && paidN >= totalN) ? 'paid' : (paidN > 0 ? 'partial' : 'unpaid');
-    var locked = shown === 'paid';
     /* تعديل بنود الفاتورة للمدير بس — السيرفر بيرفضه للاستقبال */
     var canEdit = isManager();
     var lines = (inv.lines || []).map(function (l, i) {
@@ -266,8 +286,9 @@
         '</div>';
     }).join('');
 
-    var left = Math.max(0, Number(inv.total) - Number(inv.paid));
     var queuedPays = queuedPayments(inv.id);
+    var queuedSum = queuedPays.reduce(function (s2, q2) { return s2 + (Number(q2.amount) || 0); }, 0);
+    var left = Math.max(0, Number(inv.total) - Number(inv.paid) - queuedSum);
     var queuedHtml = queuedPays.map(function (p) {
       return '<div class="pay-row"><span>' + money(p.amount) + ' ج</span>' +
         '<small><span class="badge money-partial">مستني النت</span> ' + h(METHOD_AR[p.method] || p.method) + '</small></div>';
@@ -334,8 +355,8 @@
       if (!list || !list.isConnected) return;
       var appts = (r[0] || []).filter(function (a) { return a.status !== 'cancelled'; });
       var byAppt = r[1] || {};
-      if (!appts.length && !loose.length) { list.innerHTML = '<p class="hint">مفيش زيارات مفتوحة. اعمل زيارة الأول من «حجز».</p>'; return; }
       var loose = (r[2] || []).filter(function (i) { return Number(i.paid) < Number(i.total); });
+      if (!appts.length && !loose.length) { list.innerHTML = '<p class="hint">مفيش زيارات مفتوحة. اعمل زيارة الأول من «حجز».</p>'; return; }
       var rows = loose.map(function (i) {
         var p = (App.state.patients || []).filter(function (x) { return x.id === i.patient_id; })[0] || {};
         return '<button class="row-link" data-action="money.collectOpenInv" data-inv="' + h(i.id) + '">' +
@@ -352,7 +373,7 @@
       }).join('');
       list.innerHTML = rows;
     }).catch(function (e) {
-      if (list && list.isConnected) list.innerHTML = '<p class="hint">' + h((e && e.message) || 'مش عارف أحمّل الزيارات') + '</p>';
+      if (list && list.isConnected) list.innerHTML = '<p class="hint">' + h(errText(e, 'مش عارف أحمّل الزيارات دلوقتي')) + '</p>';
     });
   };
   App.actions['money.collectOpen'] = function (el) {
@@ -363,7 +384,7 @@
       var p = (App.state.patients || []).filter(function (x) { return x.id === a.patientId; })[0] || {};
       App.openSheet('تحصيل · ' + (p.name || ''), '<div id="visit-money"></div>');
       global.paintInvoice(a);
-    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أفتح الزيارة', 'bad'); });
+    }).catch(function (e) { App.toast(errText(e, 'مش عارف أفتح الزيارة'), 'bad'); });
   };
 
   App.actions['money.collectOpenInv'] = function (el) {
@@ -376,7 +397,7 @@
       App.openSheet('تحصيل · ' + (p.name || ''), '<div id="visit-money"></div>');
       var box = document.getElementById('visit-money');
       if (box) renderInvoice(box, { id: '', patientId: inv.patient_id, price: 0 }, inv, r[1] || []);
-    }).catch(function (e) { App.toast((e && e.message) || 'مش عارف أفتح الفاتورة', 'bad'); });
+    }).catch(function (e) { App.toast(errText(e, 'مش عارف أفتح الفاتورة'), 'bad'); });
   };
 
   App.actions['money.create'] = function (el) {
@@ -384,8 +405,9 @@
     if (el) el.disabled = true;
     var _id = el.getAttribute('data-appt');
     App.store.getAppointment(_id).then(function (a) {
-      if (!a) return;
+      if (!a) { if (el) el.disabled = false; return; }
       if (!visitTypeOf(a)) {
+        if (el) el.disabled = false;
         App.openSheet('نوع الزيارة مش موجود',
           '<p class="hint">نوع الزيارة اللي اتسجلت على الموعد ده مش موجود في الإعدادات. اكتب السعر بنفسك — مش هخمّن.</p>' +
           '<label class="field"><span>سعر الزيارة (ج)</span><input id="inv-price" type="number" inputmode="decimal" min="0" step="1" value="' + (Number(a.price) || 0) + '"></label>',
@@ -406,6 +428,7 @@
   App.actions['money.create-price'] = function (el) {
     var id = el.getAttribute('data-appt');
     var price = num((document.getElementById('inv-price') || {}).value);
+    if (!(price > 0)) { App.toast('اكتب سعر أكبر من صفر', 'bad'); return; }
     App.store.getAppointment(id).then(function (a) {
       if (!a) return;
       return createInvoiceFor(a, price).then(function () {
@@ -490,12 +513,12 @@
     }).then(function (rows) {
       var inv = rows && rows[0];
       if (!inv) { if (el) el.disabled = false; App.toast('مفيش فاتورة على الزيارة دي', 'bad'); return; }
-      var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+      var queuedLeft = queuedPayments(inv.id).reduce(function (s2, q2) { return s2 + (Number(q2.amount) || 0); }, 0);
+      var left = Math.max(0, Number(inv.total) - Number(inv.paid) - queuedLeft);
       if (amount > left) { if (el) el.disabled = false; App.toast('أكبر من الباقي (' + money(left) + ' ج)', 'bad'); return; }
       el.disabled = true;
       /* نفس المفتاح لو اتعادت المحاولة — عشان الدفعة ماتتحسبش مرتين لو الرد ضاع */
-      var payId = el.getAttribute('data-pay-id');
-      if (!payId) { payId = uid('pay'); el.setAttribute('data-pay-id', payId); }
+      var payId = payKey(inv.id);
       return rest('payments', {
         method: 'POST',
         body: [{ id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: payMethod, taken_by: who(), taken_by_name: staffLabel() }],
@@ -507,7 +530,7 @@
           var recorded = pays.filter(function (x) { return x.id === payId; })[0];
           var left = fresh ? Math.max(0, Number(fresh.total) - Number(fresh.paid)) : null;
           if (recorded) {
-            el.removeAttribute('data-pay-id');
+            delete PAY_KEYS[inv.id];
             App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج' + (left === null ? '' : ' · الباقي ' + money(left) + ' ج'));
           } else {
             App.toast('الدفعة دي متسجلة بالفعل — الباقي ' + (left === null ? 'متغير' : money(left) + ' ج'), 'bad');
@@ -517,7 +540,7 @@
       }).then(function (a) {
         /* الورقة بتترسم من قراءة جديدة للسيرفر — وبنعيدها كمان بعد لحظة عشان الـtrigger
            اللي بيحدّث المدفوع على الفاتورة يبقى خلص */
-        var apptForPaint = a || { id: apptId };
+        var apptForPaint = a || { id: apptId, invoiceId: inv.id };
         global.paintInvoice(apptForPaint);
         decorateCards();
         if (global.paintBalance) global.paintBalance(inv.patient_id);
@@ -557,7 +580,11 @@
 
   App.actions['money.receipt'] = function (el) {
     var id = el.getAttribute('data-id'), apptId = el.getAttribute('data-appt');
-    Promise.all([listInvoices({ appointmentId: apptId }), App.store.getAppointment(apptId), staffMap()]).then(function (r) {
+    Promise.all([
+      listInvoices(apptId ? { appointmentId: apptId } : { id: id }),
+      apptId ? App.store.getAppointment(apptId) : Promise.resolve(null),
+      staffMap()
+    ]).then(function (r) {
       var inv = (r[0] || [])[0], a = r[1];
       if (!inv) return;
       return listPayments({ invoiceId: inv.id }).then(function (pays) {
@@ -592,7 +619,13 @@
     var w = global.open('', '_blank');
     if (!w) { App.toast('المتصفح منع فتح نافذة الطبع', 'bad'); return; }
     w.document.write('<html dir="rtl"><head><meta charset="utf-8"><title>إيصال</title>' +
-      '<style>body{font-family:Tahoma,sans-serif;padding:24px;line-height:1.7}.rc-row{display:flex;justify-content:space-between;border-bottom:1px dashed #ccc;padding:6px 0}table{width:100%;margin-top:10px;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:6px;text-align:right}</style>' +
+      '<style>body{font-family:Tahoma,sans-serif;padding:24px;line-height:1.7}' +
+        '.rc-head{border-bottom:2px solid #333;padding-bottom:8px;margin-bottom:8px}.rc-head b{font-size:1.05rem}' +
+        '.rc-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px dashed #ccc;padding:6px 0}' +
+        '.rc-row>span{color:#555}.rc-row>b{font-variant-numeric:tabular-nums;text-align:left}' +
+        '.rc-table{width:100%;margin-top:10px;border-collapse:collapse;font-size:.9rem}' +
+        'table{width:100%;margin-top:10px;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:6px;text-align:right}' +
+        '.rc-table th{color:#555;font-weight:600}</style>' +
       '</head><body>' + node.innerHTML + '</body></html>');
     w.document.close();
     w.focus();
@@ -703,6 +736,7 @@
 
   function nextMonth() {
     var d = new Date(today() + 'T00:00:00');
+    d.setDate(1);                 /* يوم ٣١ كان بيقفز شهرين */
     d.setMonth(d.getMonth() + 1);
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-01';
   }
@@ -770,7 +804,8 @@
         closedBanner(res[6]) +
         '<div class="money-cards">' +
           '<div class="money-big" role="button" tabindex="0" data-action="money.collected" style="cursor:pointer"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
-          '<div class="money-big money-warn"><span>' + money(outstanding) + ' ج</span><small>المستحق</small></div>' +
+          '<div class="money-big money-warn"><span>' + money(outstanding) + ' ج</span><small>إجمالي المستحق</small>' +
+            '<div class="money-sub">' + due.length + ' فاتورة مفتوحة — إجمالي مش ليوم واحد</div></div>' +
           (isManager() ? '<div class="money-big money-bad"><span>' + money(spent) + ' ج</span><small>المصاريف</small></div>' +
             '<div class="money-big money-ok"><span>' + money(collected - spent) + ' ج</span><small>الصافي</small></div>' : '') +
           '<div class="money-big"><span>' + visits + '</span><small>زيارات خلصت</small></div>' +
@@ -841,6 +876,7 @@
   }
 
   App.actions['money.addexp'] = function (el) {
+    if (!isManager()) { App.toast('المصاريف للمدير بس', 'bad'); return; }
     var amount = num((document.getElementById('exp-amount') || {}).value);
     if (!(amount > 0)) { App.toast('اكتب مبلغ المصروف', 'bad'); return; }
     el.disabled = true;
@@ -1089,6 +1125,8 @@
     var disc = document.getElementById('pinv-disc');
     var dval = disc ? num(disc.value) : 0;
     var sub = lines.reduce(function (s2, l) { return s2 + (Number(l.amount) || 0); }, 0);
+    if (lines.some(function (l) { return Number(l.amount) < 0; })) { App.toast('بند الفاتورة مينفعش يكون سالب', 'bad'); return; }
+    if (dval < 0) { App.toast('الخصم مينفعش يكون سالب', 'bad'); return; }
     el.disabled = true;
     listInvoices({ id: id }).then(function (rows) {
       var inv = (rows || [])[0];
@@ -1103,7 +1141,7 @@
         if (String(location.hash).indexOf('#/money') === 0) paintMoney();
       });
     }).catch(function (e) {
-      App.toast((e && e.message) || 'مش عارف أحفظ الفاتورة', 'bad');
+      App.toast(errText(e, 'مش عارف أحفظ الفاتورة'), 'bad');
     }).then(function () { el.disabled = false; });
   };
   App.actions['pinv.pay'] = function (el) {
@@ -1130,15 +1168,16 @@
     var method = (document.getElementById('pinv-method') || {}).value || 'cash';
     if (!(amount > 0)) return App.toast('اكتب المبلغ', 'bad');
     el.disabled = true;
-    var payId = el.getAttribute('data-pay-id');
-    if (!payId) { payId = uid('pay'); el.setAttribute('data-pay-id', payId); }
+    var payId = payKey(id);
     listInvoices({ id: id }).then(function (rows) {
       var inv = (rows || [])[0];
       if (!inv) throw new Error('الفاتورة مش موجودة');
-      var left = Math.max(0, Number(inv.total) - Number(inv.paid));
+      var queuedLeft2 = queuedPayments(inv.id).reduce(function (s2, q2) { return s2 + (Number(q2.amount) || 0); }, 0);
+      var left = Math.max(0, Number(inv.total) - Number(inv.paid) - queuedLeft2);
       if (amount > left) throw new Error('أكبر من الباقي (' + money(left) + ' ج)');
       var payload = { id: payId, invoice_id: inv.id, patient_id: inv.patient_id, amount: amount, method: method, taken_by: who(), taken_by_name: staffLabel() };
       return rest('payments', { method: 'POST', body: [payload], prefer: 'resolution=ignore-duplicates,return=minimal' }).then(function () {
+        delete PAY_KEYS[id];
         App.closeSheet();
         App.toast('الدفعة اتسجلت: ' + money(amount) + ' ج');
         var box = document.getElementById('clinic-invoices');
@@ -1154,7 +1193,7 @@
         throw e;
       });
     }).catch(function (e) {
-      App.toast(errText(e, (e && e.message) || 'مش عارف أسجل الدفعة'), 'bad');
+      App.toast(errText(e, 'مش عارف أسجل الدفعة'), 'bad');
     }).then(function () { el.disabled = false; });
   };
   App.actions['pinv.new'] = function (el) {
