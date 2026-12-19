@@ -13,9 +13,9 @@
   var TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
 
   var doctors = [
-    { id: 'd1', name: 'د. كريم فؤاد', spec: 'علاج جذور وتجميل', color: '#123C74' },
-    { id: 'd2', name: 'د. مريم حسن', spec: 'تقويم أسنان', color: '#6B4FBB' },
-    { id: 'd3', name: 'د. أحمد سامي', spec: 'جراحة وزراعة', color: '#0E8C8C' }
+    { id: 'd1', name: 'د. كريم فؤاد', spec: 'علاج جذور وتجميل', color: '#123C74', share: 0 },
+    { id: 'd2', name: 'د. مريم حسن', spec: 'تقويم أسنان', color: '#6B4FBB', share: 40 },
+    { id: 'd3', name: 'د. أحمد سامي', spec: 'جراحة وزراعة', color: '#0E8C8C', share: 40 }
   ];
 
   var visitTypes = [
@@ -352,6 +352,20 @@
     'شمع تقويم (Ortho Wax)', 'أقراص كالسيوم + فيتامين د', 'مضاد حيوي موضعي (ميترونيدازول جل)'
   ];
 
+  /* ---------- المصاريف ---------- */
+  var expenses = [
+    { id: 'ex1', date: iso(addDays(TODAY, -16)), cat: 'إيجار', title: 'إيجار العيادة — الشهر', amount: 9000 },
+    { id: 'ex2', date: iso(addDays(TODAY, -15)), cat: 'مرتبات', title: 'مرتبات الفريق (3 أفراد)', amount: 14500 },
+    { id: 'ex3', date: iso(addDays(TODAY, -12)), cat: 'مستلزمات', title: 'مستلزمات من دلتا ميديكال', amount: 4200 },
+    { id: 'ex4', date: iso(addDays(TODAY, -10)), cat: 'معمل', title: 'معمل النخبة — دفعة', amount: 3800 },
+    { id: 'ex5', date: iso(addDays(TODAY, -8)), cat: 'كهرباء ومياه', title: 'فواتير المرافق', amount: 1250 },
+    { id: 'ex6', date: iso(addDays(TODAY, -7)), cat: 'إنترنت', title: 'خط الإنترنت', amount: 380 },
+    { id: 'ex7', date: iso(addDays(TODAY, -5)), cat: 'صيانة', title: 'صيانة كرسي الأسنان', amount: 900 },
+    { id: 'ex8', date: iso(addDays(TODAY, -3)), cat: 'تسويق', title: 'إعلانات فيسبوك', amount: 1500 },
+    { id: 'ex9', date: iso(addDays(TODAY, -2)), cat: 'مستلزمات', title: 'تعقيم وأكياس', amount: 1350 },
+    { id: 'ex10', date: iso(addDays(TODAY, -1)), cat: 'متنوعة', title: 'نثريات العيادة', amount: 450 }
+  ];
+
   window.DENTO_DEMO = {
     version: 1,
     generatedAt: new Date().toISOString(),
@@ -373,6 +387,7 @@
     inventory: inventory,
     labCases: labCases,
     orthoCases: orthoCases,
-    drugLibrary: drugLibrary
+    drugLibrary: drugLibrary,
+    expenses: expenses
   };
 })();
