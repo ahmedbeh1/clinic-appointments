@@ -328,7 +328,9 @@
       var p = String(path || '');
       if (method !== 'GET' || p.indexOf('rpc/') === 0 || p.indexOf('auth/') === 0) {
         /* الكتابة: الفواتير بس بتتحفظ على الجهاز لو النت قطع — الباقي بيتعامل مع نفسه في مكانه */
-        var queuedTable = /^invoices(\?|$)/.test(p) ? 'invoice' : (/^payments(\?|$)/.test(p) ? 'payment' : '');
+        var queuedTable = /^invoices(\?|$)/.test(p) ? 'invoice'
+          : (/^payments(\?|$)/.test(p) ? 'payment'
+          : (/^patients(\?|$)/.test(p) ? 'patient' : ''));
         if (method !== 'POST' || !queuedTable) return orig.apply(SUPA, arguments);
         return orig.apply(SUPA, arguments).catch(function (e) {
           var network = (!global.navigator || navigator.onLine === false || !e || !e.status);
@@ -698,6 +700,15 @@
     syncOwner();
     var rows = (opts && opts.body) || [];
     if (!Array.isArray(rows)) rows = [rows];
+    if (kind === 'patient') {
+      enqueue({
+        kind: 'patient', path: path, method: 'POST', body: rows,
+        prefer: (opts && opts.prefer) || 'resolution=merge-duplicates,return=representation',
+        label: 'مريض جديد · ' + ((rows[0] && rows[0].name) || '')
+      });
+      try { if (global.App && App.toast) App.toast('النت مقطوع — المريض اتسجل على الجهاز وهيتزامن لوحده'); } catch (e) {}
+      return rows;
+    }
     if (kind !== 'invoice') {
       /* الدفعة معرّفها من العميل، فإعادة إرسالها مستحيل تكررها */
       enqueue({
