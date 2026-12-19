@@ -1,0 +1,26 @@
+/* treatment-plan.css — خطة العلاج جوه ملف المريض */
+.tp-wrap { background: var(--card,#fff); border: 1px solid var(--line,#e3e8ef); border-radius: 16px; padding: 10px 10px 12px; max-width: 100%; overflow: hidden; }
+.tp-sum { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-bottom: 10px; }
+.tp-cell { background: #f7f9fc; border: 1px solid var(--line,#e3e8ef); border-radius: 12px; padding: 8px 6px; text-align: center; }
+.tp-cell b { display: block; font-size: .95rem; font-variant-numeric: tabular-nums; }
+.tp-cell small { font-size: .68rem; color: #6b7787; }
+.tp-item { display: flex; align-items: flex-start; gap: 8px; border-bottom: 1px solid var(--line,#eef1f5); padding: 9px 2px; }
+.tp-item:last-child { border-bottom: 0; }
+.tp-tooth { flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: .8rem; background: #eef2f7; color: #24313f; border: 1px solid #d7dee8; }
+.tp-main { flex: 1; min-width: 0; }
+.tp-main b { font-size: .9rem; }
+.tp-main small { display: block; color: #6b7787; font-size: .74rem; margin-top: 2px; }
+.tp-tag { font-size: .7rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.tpi-s { background: #EEF1F5; color: #37474F; }
+.tpi-p { background: #FFF4E0; color: #B26A00; }
+.tpi-d { background: #E7F5EA; color: #2E7D32; }
+.tpi-c { background: #FDECEC; color: #C62828; }
+.tp-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.tp-acts .mini { font-size: .74rem; padding: 5px 10px; }
+.tp-empty { color: #7a8798; font-size: .8rem; padding: 8px 2px; }
+.tp-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tp-form input, .tp-form select, .tp-form textarea { border: 1px solid #cfd8e3; border-radius: 10px; padding: 9px; font: inherit; width: 100%; }
+.tp-form .wide { grid-column: 1 / -1; }
+.tp-check { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid #eef1f5; font-size: .86rem; }
+.tp-check input { width: 20px; height: 20px; }
+.tp-check .tp-price { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
