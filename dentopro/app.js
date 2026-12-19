@@ -204,6 +204,21 @@
 
   function render() {
     var r = route();
+    if (window.AUTH && !AUTH.ok()) {
+      document.body.classList.add('locked');
+      $('#app').innerHTML = AUTH.loginHTML();
+      return;
+    }
+    document.body.classList.remove('locked');
+    if (window.AUTH && !AUTH.can(r.name)) {
+      $('#app').innerHTML = '<div class="empty" style="padding-top:44px"><div class="bold">الدور الحالي مش مسموح له بالصفحة دي</div>' +
+        '<div class="tiny" style="margin-top:8px">تقدر تسجّل دخول بدور تاني من صفحة المزيد</div></div>';
+      return;
+    }
+    var chip = document.getElementById('role-chip');
+    if (chip && window.AUTH) chip.textContent = AUTH.label();
+    var rline = document.getElementById('role-line');
+    if (rline && window.AUTH) rline.textContent = AUTH.label() + ' — صلاحيات محدودة حسب الدور';
     var html = '';
     switch (r.name) {
       case 'calendar': html = viewCalendar(); break;
@@ -214,6 +229,7 @@
       case 'inventory': html = viewInventory(); break;
       case 'lab': html = viewLab(); break;
       case 'ortho': html = viewOrtho(); break;
+      case 'reports': html = viewReports(); break;
       case 'more': html = viewMore(); break;
       default: html = viewToday();
     }
@@ -666,6 +682,10 @@
       '<button class="btn sm ghost" style="flex:1" data-action="book" data-id="' + p.id + '">حجز موعد</button>' +
       '<button class="btn sm ghost" style="flex:1" data-action="add-payment" data-id="' + p.id + '">دفعة</button>' +
       '<button class="btn sm ghost" style="flex:1" data-action="new-rx" data-id="' + p.id + '">روشتة</button>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px">' +
+      '<button class="btn sm line" style="flex:1" data-action="wa-followup" data-id="' + p.id + '">واتساب متابعة</button>' +
+      '<button class="btn sm line" style="flex:1" data-action="print-invoice" data-id="' + p.id + '">فاتورة PDF</button>' +
       '</div></div>' +
 
       '<div class="tabs">' + tabs.map(function (t) {
@@ -879,12 +899,14 @@
   /* ==================== المزيد ==================== */
   window.viewMore = function () {
     var tiles = [
+      ['#/reports', 'التقارير', 'إيراد ومصاريف وأداء', 'chart'],
       ['#/rx', 'الروشتات', D.DB.prescriptions.length + ' روشتة', 'doc'],
       ['#/inventory', 'المخزون', D.DB.inventory.length + ' صنف', 'box'],
       ['#/lab', 'المعمل', D.labReady().length + ' جاهز للتسليم', 'flask'],
       ['#/ortho', 'تقويم الأسنان', D.DB.orthoCases.filter(function (c) { return c.status === 'active'; }).length + ' حالة نشطة', 'tooth']
     ];
     var icons = {
+      chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3" height="5" rx="1"/><rect x="12.5" y="8" width="3" height="9" rx="1"/><rect x="18" y="5" width="3" height="12" rx="1"/></svg>',
       doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 3.5h6a3 3 0 0 1 3 3V20a1 1 0 0 1-1.5.9L12 18l-4.5 2.9A1 1 0 0 1 6 20V6.5a3 3 0 0 1 3-3z"/><path d="M9.5 9h5M9.5 12.5h3"/></svg>',
       box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8.2 12 3 3 8.2v7.6L12 21l9-5.2z"/><path d="M3.4 8.4 12 13.6l8.6-5.2M12 13.6V21"/></svg>',
       flask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.2L5.4 18a2.4 2.4 0 0 0 2.1 3.5h9a2.4 2.4 0 0 0 2.1-3.5L14 9.2V3"/></svg>',
@@ -923,6 +945,8 @@
       '<div style="height:10px"></div>' +
       '<button class="btn block danger" data-action="reset-demo">إعادة تعيين البيانات التجريبية</button></div>' +
 
+      '<div style="height:12px"></div><div class="card"><div class="flex-between"><div><b>الحساب الحالي</b><div class="tiny muted" id="role-line"></div></div>' +
+      '<button class="btn sm danger" data-action="logout">خروج</button></div></div>' +
       '<div class="tiny muted" style="text-align:center;margin-top:16px">Dento Pro — نسخة تجريبية للعرض والمقارنة · بيانات وهمية بالكامل</div>';
   };
 })();
@@ -1058,7 +1082,7 @@
       (r.notes ? '<div class="hr"></div><div class="tiny muted">' + D.esc(r.notes) + '</div>' : '') +
       '</div>' +
       '<div class="sheet-actions"><button class="btn line" data-action="close-sheet">إغلاق</button>' +
-      '<button class="btn ghost" onclick="window.print()">طباعة / PDF</button></div>');
+      '<button class="btn ghost" data-action="print-rx" data-id="' + r.id + '">طباعة / PDF</button></div>');
   }
 
   /* ---------------- شيت السن ---------------- */
@@ -1092,7 +1116,10 @@
       }).join('') + '</div>' +
       '<div class="sheet-actions">' +
       '<button class="btn line" data-action="go" data-val="#/patient/' + a.patientId + '">ملف المريض</button>' +
-      '<button class="btn gold" data-action="add-payment" data-id="' + a.patientId + '">تسجيل دفعة</button></div>');
+      '<button class="btn gold" data-action="add-payment" data-id="' + a.patientId + '">تسجيل دفعة</button></div>' +
+      '<div class="sheet-actions" style="margin-top:8px">' +
+      '<button class="btn ghost" data-action="wa-remind" data-id="' + a.id + '">واتساب تذكير</button>' +
+      '<button class="btn ghost" data-action="print-invoice" data-id="' + a.patientId + '">فاتورة PDF</button></div>');
   }
 
   /* ---------------- شيت إضافة بند خطة ---------------- */
@@ -1147,6 +1174,28 @@
   window.handleAction = function (act, id, val, el) {
     var parts, pid, num, k;
     switch (act) {
+      case 'pick-role':
+        if (window.AUTH) AUTH.pickRole(id);
+        break;
+      case 'do-login': {
+        var pinEl = document.getElementById('pin-input');
+        var errMsg = AUTH.login(AUTH.pendingRole(), pinEl ? pinEl.value : '');
+        if (errMsg) { var eb = document.getElementById('pin-err'); if (eb) eb.textContent = errMsg; }
+        else { D.render(); D.toast('أهلاً ' + AUTH.label()); }
+        break;
+      }
+      case 'logout':
+        if (window.AUTH) AUTH.logout();
+        D.closeSheet(); D.render(); D.toast('تم الخروج');
+        break;
+      case 'rep-prev': D.UI.repMonth = shiftRepMonth(-1); D.render(); break;
+      case 'rep-next': D.UI.repMonth = shiftRepMonth(1); D.render(); break;
+      case 'add-expense': expenseSheet(); break;
+      case 'print-invoice': D.closeSheet(); window.printInvoice(id); break;
+      case 'print-rx': D.closeSheet(); window.printRx(id); break;
+      case 'wa-remind': window.waReminder(id); break;
+      case 'wa-followup': window.waFollowup(id); break;
+      case 'wa-balance': window.waBalance(id); break;
       case 'quick': quickSheet(); break;
       case 'close-sheet': D.closeSheet(); break;
       case 'go': nav(val || id); break;
@@ -1304,6 +1353,8 @@
       return;
     }
 
+    if (name === 'expense' && window.saveExpenseForm) { window.saveExpenseForm(form); return; }
+
     if (name === 'inv') {
       D.DB.inventory.push({
         id: 'inv' + Date.now(), name: g('name'), cat: g('cat') || 'مستهلكات',
@@ -1313,5 +1364,47 @@
       after('تمت إضافة الصنف');
       return;
     }
+  };
+})();
+
+/* ============================================================
+   Dento Pro — إضافات المرحلة 2: مصاريف + تقارير
+   ============================================================ */
+(function () {
+  'use strict';
+  var D = window.DP;
+
+  window.shiftRepMonth = function (delta) {
+    var mk = D.UI.repMonth || D.todayKey();
+    var y = +mk.slice(0, 4), m = +mk.slice(5, 7) - 1 + delta;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + D.pad(d.getMonth() + 1);
+  };
+
+  window.expenseSheet = function () {
+    var cats = ['إيجار', 'مرتبات', 'مستلزمات', 'معمل', 'كهرباء ومياه', 'إنترنت', 'صيانة', 'تسويق', 'متنوعة'];
+    D.openSheet('<div class="sheet-title">تسجيل مصروف</div><div class="sheet-sub">بيتحسب في تقرير الشهر</div>' +
+      '<form data-form="expense">' +
+      '<div class="field"><label>البيان</label><input name="title" required placeholder="مثال: إيجار العيادة"></div>' +
+      '<div class="field-row">' +
+      '<div class="field"><label>النوع</label><select name="cat">' + cats.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>المبلغ (ج.م)</label><input name="amount" type="number" min="1" value="500" required></div>' +
+      '</div>' +
+      '<div class="field"><label>التاريخ</label><input name="date" type="date" value="' + D.todayISO() + '"></div>' +
+      '<div class="sheet-actions"><button type="button" class="btn line" data-action="close-sheet">إلغاء</button>' +
+      '<button type="submit" class="btn">حفظ</button></div></form>');
+  };
+
+  window.saveExpenseForm = function (form) {
+    var fd = new FormData(form);
+    D.DB.expenses = D.DB.expenses || [];
+    D.DB.expenses.push({
+      id: 'ex' + Date.now(),
+      title: String(fd.get('title') || ''),
+      cat: String(fd.get('cat') || 'متنوعة'),
+      amount: +fd.get('amount') || 0,
+      date: String(fd.get('date') || D.todayISO())
+    });
+    D.Store.save(); D.closeSheet(); D.render(); D.toast('تم تسجيل المصروف');
   };
 })();
