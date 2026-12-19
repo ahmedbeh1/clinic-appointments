@@ -412,7 +412,7 @@ ul{margin:0;padding:0;list-style:none}
 
 /* ===================== الدخول والأدوار ===================== */
 .role-chip{font-size:.64rem;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(233,180,76,.16);color:var(--gold-2);border:1px solid rgba(233,180,76,.4)}
-body.locked .tabbar,body.locked .fab{display:none}
+body.locked .tabbar,body.locked .fab,body.locked .role-chip{display:none}
 body.locked .app{padding-bottom:20px}
 .login-wrap{min-height:calc(100vh - 150px);display:flex;align-items:center;justify-content:center;padding:10px 0}
 .login-card{width:100%;background:#fff;border-radius:24px;padding:22px 18px;box-shadow:var(--shadow-2);border:1px solid var(--line);text-align:center}
