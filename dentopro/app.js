@@ -544,7 +544,7 @@
     var doneItems = plan.filter(function (t) { return t.status === 'done'; }).length;
     var labs = D.DB.labCases.filter(function (l) { return l.patientId === p.id; });
     var rxs = D.DB.prescriptions.filter(function (r) { return r.patientId === p.id; });
-    var last = appts[0];
+    var last = appts.filter(function (a) { return a.date <= D.todayISO(); })[0];
     var next = appts.filter(function (a) { return a.date >= D.todayISO() && a.status !== 'done' && a.status !== 'cancelled'; })
       .sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; })[0];
 
