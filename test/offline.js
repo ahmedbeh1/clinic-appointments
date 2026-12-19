@@ -2,6 +2,47 @@
    قواعد: مفيش حاجة بتتعلّم «اتحفظت» غير لما السيرفر يأكد. الطابور بيفضل بعد الريستارت. */
 (function (global) {
   'use strict';
+  /* ---------- IndexedDB: التخزين الدائم على الجهاز (أكبر من localStorage وبيفضل بعد الريستارت) ---------- */
+  var IDB_NAME = 'clinic-of-v2', IDB_VER = 1, idbOpening = null;
+  function idbOpen() {
+    if (idbOpening) return idbOpening;
+    idbOpening = new Promise(function (ok, bad) {
+      var req;
+      try { req = global.indexedDB.open(IDB_NAME, IDB_VER); } catch (e) { return bad(e); }
+      req.onupgradeneeded = function () {
+        var d = req.result;
+        if (!d.objectStoreNames.contains('state')) d.createObjectStore('state', { keyPath: 'k' });
+        if (!d.objectStoreNames.contains('blocks')) d.createObjectStore('blocks', { keyPath: 'k' });
+      };
+      req.onsuccess = function () { ok(req.result); };
+      req.onerror = function () { bad(req.error || new Error('idb')); };
+      req.onblocked = function () { bad(new Error('idb-blocked')); };
+    }).catch(function (e) { idbOpening = null; throw e; });
+    return idbOpening;
+  }
+  var OFDB = {
+    available: function () { try { return !!global.indexedDB; } catch (e) { return false; } },
+    get: function (store, k) {
+      return idbOpen().then(function (d) {
+        return new Promise(function (ok, bad) {
+          var t = d.transaction(store, 'readonly');
+          var r = t.objectStore(store).get(k);
+          r.onsuccess = function () { ok(r.result || null); };
+          r.onerror = function () { bad(r.error || new Error('idb-read')); };
+        });
+      });
+    },
+    put: function (store, obj) {
+      return idbOpen().then(function (d) {
+        return new Promise(function (ok, bad) {
+          var t = d.transaction(store, 'readwrite');
+          t.objectStore(store).put(obj);
+          t.oncomplete = function () { ok(true); };
+          t.onabort = function () { bad(t.error || new Error('idb-abort')); };
+        });
+      });
+    }
+  };
   var KEY = 'eyada_offline_v1';
   var MARK = 'eyada_pending_mark';
   var stateOwner = null;
@@ -10,6 +51,15 @@
   var flushing = false;
   var bookQFn = null;       /* طابور الحجز (IndexedDB) — بيتحط من init */
   var bookingPending = 0;
+  var idbReady = false, idbDirty = false, idbTimer = 0, hydratedFor = null;
+  /* ترتيب المزامنة: مرضى ← مواعيد ← علاج ← فلوس ← مخزون ← معمل */
+  var KIND_GROUP = {
+    patient: 1, appointment: 2, booking: 2, appt_status: 2,
+    treatment: 3, treatment_plan: 3, tooth_chart: 3,
+    invoice: 4, payment: 4, expense: 4,
+    inventory: 5, lab: 6
+  };
+  function groupOf(kind) { return KIND_GROUP[kind] || 9; }
 
   /* ---------- كل حاجة على الجهاز مربوطة بالحساب اللي عملها ---------- */
   function tokenSub() {
@@ -22,17 +72,6 @@
   function owner() {
     var sub = tokenSub();
     if (sub) return sub;
-    /* جلسة أوفلاين: مفيش توكن سيرفر، فبناخد نفس معرّف الحساب المحفوظ مع بصمة الرمز
-       عشان البيانات والطابور يفضلوا تحت نفس الحساب مش تحت مفتاح تاني فاضي */
-    try {
-      var all = JSON.parse(global.localStorage.getItem('eyada_offver_v1') || '{}') || {};
-      var mail = '';
-      try { mail = String((global.SUPA && SUPA.email && SUPA.email()) || '').trim().toLowerCase(); } catch (x2) {}
-      var sid = '';
-      try { sid = String((JSON.parse(global.localStorage.getItem('eyada_session_v1') || 'null') || {}).id || '').trim().toLowerCase(); } catch (x3) {}
-      var rec = (mail && all[mail]) || (sid && all[sid]) || null;
-      if (rec && /^[0-9a-f-]{36}$/i.test(rec.sub || '')) return rec.sub;
-    } catch (x) {}
     try {
       var e = (global.SUPA && SUPA.email && SUPA.email()) || '';
       if (e) return String(e).trim().toLowerCase();
@@ -79,7 +118,10 @@
   }
   function syncOwner() {
     var o = owner();
-    if (o !== stateOwner || !state) { stateOwner = o; state = loadFor(o); checkWipe(); }
+    if (o !== stateOwner || !state) {
+      stateOwner = o; state = loadFor(o); checkWipe();
+      if (hydratedFor !== o) { hydratedFor = o; idbReady = false; hydrate(); }
+    }
     return stateOwner;
   }
   function markCount() {
@@ -131,9 +173,50 @@
     writeMarks(m);
     return state.wipeWarn;
   }
-  function save() {
+  function saveLocal() {
     try { global.localStorage.setItem(keyFor(stateOwner || owner()), JSON.stringify(state)); } catch (e) {}
+  }
+  /* كل حفظ بيتكتب كمان في IndexedDB — عشان يفضل بعد الريستارت ولو localStorage اتملى أو اتمسح */
+  function writeIdb() {
+    if (!global.OFDB || !OFDB.available() || !state) return;
+    idbDirty = false;
+    var copy;
+    try { copy = JSON.parse(JSON.stringify(state)); } catch (e) { return; }
+    copy.k = stateOwner || owner();
+    copy.savedAt = Date.now();
+    state.savedAt = copy.savedAt;
+    OFDB.put('state', copy).catch(function () { idbDirty = true; });
+  }
+  function scheduleIdb() {
+    if (!global.OFDB || !OFDB.available()) return;
+    idbDirty = true;
+    if (!idbReady) return;
+    if (idbTimer) return;
+    idbTimer = setTimeout(function () { idbTimer = 0; if (idbDirty) writeIdb(); }, 150);
+  }
+  function save() {
+    saveLocal();
+    scheduleIdb();
     markCookie();
+  }
+  /* بنقرا نسخة الجهاز الدائمة: لو أحدث من اللي في الميموري (localStorage اتمسح أو اتملى) بناخدها */
+  function hydrate() {
+    if (!global.OFDB || !OFDB.available()) { idbReady = true; return Promise.resolve(); }
+    var k = stateOwner || owner();
+    return OFDB.get('state', k).then(function (rec) {
+      if (rec && rec.k === k) {
+        var mine = (state && state.savedAt) || 0;
+        if ((rec.savedAt || 0) > mine) {
+          delete rec.k;
+          state = norm(rec);
+          saveLocal();
+          try { paintBanner(); } catch (e) {}
+          try { if (global.App && App.render) App.render(); } catch (e) {}
+        }
+      }
+      idbReady = true;
+      writeIdb();
+    }).catch(function () { idbReady = true; });
   }
   function online() { return global.navigator.onLine !== false; }
   function pending() { syncOwner(); return state.queue.filter(function (x) { return x.state === 'pending'; }); }
@@ -236,43 +319,6 @@
     return hit && hit.data !== undefined ? hit : null;
   }
 
-  /* بعد أي كتابة على الجهاز بنلمس الكاش بنفس الصف، عشان الشاشة تشوف اللي اتسجل
-     قبل المزامنة — مش بعدها بس. من غير كده العملية تبقى محفوظة ومش ظاهرة. */
-  function patchCacheRow(table, row, mode) {
-    syncOwner();
-    var id = row && row.id;
-    if (!id) return;
-    Object.keys(state.cache).forEach(function (k) {
-      if (k.indexOf('rest:' + table) !== 0) return;
-      var c = state.cache[k];
-      if (!c || !Array.isArray(c.data)) return;
-      var idx = -1;
-      for (var i = 0; i < c.data.length; i++) { if (c.data[i] && c.data[i].id === id) { idx = i; break; } }
-      if (mode === 'remove') { if (idx >= 0) c.data.splice(idx, 1); return; }
-      if (idx >= 0) c.data[idx] = Object.assign({}, c.data[idx], row);
-      else c.data.push(row);
-      c.ts = Date.now();
-    });
-    save();
-  }
-
-  /* صف بيتسجل على الجهاز: بيتحفظ في الطابور وبيتضاف للكاش في نفس اللحظة.
-     الـPOST على on_conflict=id بيمرر (merge) فإعادة إرساله آمنة ومش بتعمل تكرار. */
-  function queueRow(kind, table, row, label) {
-    syncOwner();
-    if (!row || !row.id) return null;
-    var item = enqueue({
-      kind: kind,
-      path: table + '?on_conflict=id',
-      method: 'POST',
-      prefer: 'resolution=merge-duplicates,return=representation',
-      body: [row],
-      label: label || (table + ' ' + row.id)
-    });
-    patchCacheRow(table, row, 'put');
-    return item;
-  }
-
   /* بيلف قراءات SUPA.rest نفسها: أي شاشة اتفتحت والنت شغال بتفضل شغالة والنت مقطوع */
   function wrapRest() {
     if (!global.SUPA || !SUPA.rest || SUPA.__ofWrapped) return;
@@ -280,18 +326,26 @@
     SUPA.rest = function (path, opts) {
       var method = (opts && opts.method) || 'GET';
       var p = String(path || '');
-      if (method !== 'GET' || p.indexOf('rpc/') === 0 || p.indexOf('auth/') === 0) return orig.apply(SUPA, arguments);
+      if (method !== 'GET' || p.indexOf('rpc/') === 0 || p.indexOf('auth/') === 0) {
+        /* الكتابة: الفواتير بس بتتحفظ على الجهاز لو النت قطع — الباقي بيتعامل مع نفسه في مكانه */
+        if (method !== 'POST' || !/^invoices(\?|$)/.test(p)) return orig.apply(SUPA, arguments);
+        return orig.apply(SUPA, arguments).catch(function (e) {
+          var network = (!global.navigator || navigator.onLine === false || !e || !e.status);
+          if (!network) throw e;
+          return queueInvoiceOffline(p, opts);
+        });
+      }
       var key = 'rest:' + p;
       return orig.apply(SUPA, arguments).then(function (r) {
         syncOwner();
         cachePutRaw(key, r);
         if (staleAt) { staleAt = 0; paintBanner(); }
-        return r;
+        return withEcho(p, r);
       }).catch(function (e) {
         if (e && (e.status === 401 || e.status === 403)) throw e;
         syncOwner();
         var hit = state.cache[key];
-        if (hit && hit.data !== undefined) { staleAt = hit.ts; paintBanner(); return hit.data; }
+        if (hit && hit.data !== undefined) { staleAt = hit.ts; paintBanner(); return withEcho(p, hit.data); }
         throw e;
       });
     };
@@ -347,10 +401,12 @@
   function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function enqueue(op) {
     syncOwner();
+    state.seq = (state.seq || 0) + 1;
     var item = {
       id: op.id || uid('op_'), kind: op.kind || 'write', path: op.path, method: op.method || 'POST',
       body: op.body, prefer: op.prefer, at: Date.now(), state: 'pending', label: op.label || '', tries: 0, nextAt: 0, lastError: '',
-      owner: stateOwner
+      owner: stateOwner,
+      group: groupOf(op.kind || 'write'), seq: state.seq, dedupe: op.dedupe || ''
     };
     state.queue.push(item);
     save(); paintBanner();
@@ -375,9 +431,12 @@
     if (flushing || !online() || !global.SUPA || !SUPA.rest) return Promise.resolve({ done: 0, left: pending().length });
     flushing = true;
     var done = 0;
-    var list = pending().slice();
+    /* الترتيب مهم: المريض قبل الموعد، والموعد قبل العلاج، والعلاج قبل الدفعة */
+    var list = pending().slice().sort(function (a, b) {
+      return (a.group || 9) - (b.group || 9) || (a.seq || 0) - (b.seq || 0);
+    });
     function step(i) {
-      if (i >= list.length) { flushing = false; if (done) { state.lastSync = Date.now(); save(); } paintBanner(); return Promise.resolve({ done: done, left: pending().length }); }
+      if (i >= list.length) { flushing = false; paintBanner(); return Promise.resolve({ done: done, left: pending().length }); }
       var it = list[i];
       if (!online()) { flushing = false; return Promise.resolve({ done: done, left: pending().length }); }
       /* محاولة فشلت قبل كده: بنستنى الـbackoff بدل ما نضرب السيرفر كل مرة */
@@ -389,6 +448,7 @@
           it.state = 'conflict'; it.lastError = 'اتغيّر على السيرفر قبل كده';
         } else {
           state.queue = state.queue.filter(function (x) { return x.id !== it.id; });
+          state.lastSyncAt = Date.now();
           if (it.kind === 'appt_status' && state.statusPending) {
             var m = /id=eq\.([^&]+)/.exec(String(it.path || ''));
             if (m) delete state.statusPending[decodeURIComponent(m[1])];
@@ -453,7 +513,7 @@
     if (state.wipeWarn && !state.wipeDismissed) parts.push('⚠ ' + state.wipeWarn.n + ' عملية كانت على الجهاز ومش موجودة');
     if (!online()) parts.push('بدون نت');
     else if (staleAt) parts.push('النت ضعيف — بيانات آخر تحديث ' + fmtTime(staleAt));
-    if (wait) parts.push(wait + ' في انتظار المزامنة');
+    if (wait) parts.push(wait + ' في انتظار المزامنة' + (state.lastSyncAt ? ' · آخر مزامنة ' + fmtTime(state.lastSyncAt) : ''));
     if (conf) parts.push(conf + ' محتاجة مراجعة');
     if (bookingPending) parts.push(bookingPending + ' حجز على الجهاز');
     if (!parts.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
@@ -484,6 +544,8 @@
     if (!App) return;
     wrapRest();
     if (App.store) wrapStore(App.store);
+    syncOwner();
+    ensureBlock();
     var prevAR = App.afterRender;
     App.afterRender = function () {
       if (prevAR) prevAR.apply(this, arguments);
@@ -609,7 +671,6 @@
         App.openSheet('العمليات على الجهاز',
           (rows.length ? rows.join('') : '<p class="hint">مفيش حاجة على الجهاز — كله متزامن.</p>') +
           '<p class="hint">«مستني النت» بيتزامن لوحده أول ما النت يرجع. «محتاج مراجعة» محتاج قرار منك.</p>' +
-          (state.lastSync ? '<p class="hint">آخر مزامنة كاملة: ' + esc(fmtTime(state.lastSync)) + '</p>' : '') +
           (rows.length ? '<p class="hint" style="color:#B45309"><b>متسحش بيانات المتصفح ولا تعمل «مسح كاش» للتطبيق قبل ما العمليات دي تتزامن.</b> لو اتمسحت هتضيع ومش هترجع.</p>' : ''));
       });
     };
@@ -631,13 +692,137 @@
     if (online() && pending().length) setTimeout(flush, 2500);
   }
 
+  /* فاتورة والنت مقطوع: رقم من البلوك المحجوز + العملية على الطابور + نرجّع الصف زي ما السيرفر كان هيرجّعه */
+  function queueInvoiceOffline(path, opts) {
+    syncOwner();
+    var rows = (opts && opts.body) || [];
+    if (!Array.isArray(rows)) rows = [rows];
+    return nextInvoiceNo().then(function (n) {
+      return n;
+    }).catch(function () { return null; }).then(function (n) {
+      var sent = rows.map(function (r) {
+        var c = {};
+        for (var k in r) c[k] = r[k];
+        if (n && !c.number) c.number = n;
+        return c;
+      });
+      enqueue({
+        kind: 'invoice', path: path, method: 'POST', body: sent,
+        prefer: (opts && opts.prefer) || 'resolution=merge-duplicates,return=representation',
+        label: 'فاتورة' + (n ? ' #' + n : '') + ' · ' + (sent[0] && sent[0].patient_id ? sent[0].patient_id : '')
+      });
+      try {
+        if (global.App && App.toast) {
+          App.toast(n ? ('النت مقطوع — الفاتورة اتحفظت على الجهاز برقم #' + n + ' وهتتزامن لوحدها')
+                     : 'النت مقطوع — الفاتورة اتحفظت على الجهاز وهتاخد رقمها وقت المزامنة');
+        }
+      } catch (e) {}
+      return sent;
+    });
+  }
+
+  /* ---------- دمج العمليات اللي لسه ما اتزامنتش في اللي بيقراه الشاشة ---------- */
+  function withEcho(path, data) {
+    if (!Array.isArray(data)) return data;
+    var table = String(path || '').split('?')[0].replace(/^\/+/, '');
+    if (!table) return data;
+    syncOwner();
+    var extra = [];
+    (state.queue || []).forEach(function (it) {
+      if (!it || it.state !== 'pending' || it.method !== 'POST') return;
+      var t = String(it.path || '').split('?')[0];
+      if (t !== table) return;
+      (it.body || []).forEach(function (row) { if (row && row.id) extra.push(row); });
+    });
+    if (!extra.length) return data;
+    var have = {};
+    data.forEach(function (r) { if (r && r.id) have[r.id] = 1; });
+    return data.concat(extra.filter(function (r) { return !have[r.id]; }));
+  }
+
+  /* ---------- هوية الجهاز + بلوك أرقام الفواتير المحجوز من السيرفر ---------- */
+  function deviceId() {
+    var k = 'eyada_device_id', v = '';
+    try { v = global.localStorage.getItem(k) || ''; } catch (e) {}
+    if (!v) {
+      v = 'dev_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try { global.localStorage.setItem(k, v); } catch (e) {}
+    }
+    return v;
+  }
+  function blockKey() { return 'invblock::' + (stateOwner || owner()) + '::' + deviceId(); }
+  function readBlock() {
+    if (!global.OFDB || !OFDB.available()) return Promise.resolve(null);
+    return OFDB.get('blocks', blockKey()).catch(function () { return null; });
+  }
+  function putBlock(rec) {
+    if (!global.OFDB || !OFDB.available()) return Promise.resolve(rec);
+    return OFDB.put('blocks', rec).then(function () { return rec; }).catch(function () { return rec; });
+  }
+  /* حجز بلوك جديد من السيرفر — بيتنادى وقت الدخول وفاضي البلوك */
+  function reserveBlock(size) {
+    if (!online() || !global.SUPA || !SUPA.rest) return Promise.reject(new Error('محتاج نت عشان أحجز أرقام فواتير'));
+    return SUPA.rest('rpc/reserve_invoice_block', { method: 'POST', body: { p_device: deviceId(), p_size: size || 50 } })
+      .then(function (r) {
+        var b = Array.isArray(r) ? r[0] : r;
+        if (!b || !b.start_no || !b.end_no) throw new Error('السيرفر مرجّعش بلوك أرقام');
+        return putBlock({ k: blockKey(), start: Number(b.start_no), end: Number(b.end_no), next: Number(b.start_no), at: Date.now() });
+      });
+  }
+  function blockLeft() {
+    return readBlock().then(function (b) { return b ? Math.max(0, b.end - b.next + 1) : 0; });
+  }
+  /* الرقم اللي الفاتورة الجديدة هتاخده — من البلوك المحلي، ولو خلص بنحجز غيره */
+  function nextInvoiceNo() {
+    return readBlock().then(function (b) {
+      if (b && b.next <= b.end) {
+        var use = b.next;
+        b.next = b.next + 1;
+        return putBlock(b).then(function () { return use; });
+      }
+      return reserveBlock(50).then(function (nb) {
+        var use2 = nb.next;
+        nb.next = nb.next + 1;
+        return putBlock(nb).then(function () { return use2; });
+      });
+    });
+  }
+  function ensureBlock() {
+    if (!online()) return Promise.resolve(0);
+    return blockLeft().then(function (n) {
+      if (n > 5) return n;
+      return reserveBlock(50).then(function () { return blockLeft(); }).catch(function () { return n; });
+    }).catch(function () { return 0; });
+  }
+
+  /* ---------- فاتورة بتتعمل والنت مقطوع: بتتحفظ على الجهاز برقم من البلوك ---------- */
+  function queueInvoice(row) {
+    syncOwner();
+    var item = enqueue({
+      kind: 'invoice',
+      path: 'invoices?on_conflict=id',
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: [row],
+      dedupe: row && row.id ? ('inv:' + row.id) : ''
+    });
+    return item;
+  }
+
+  /* عمليات لازم نت (حذف، استرجاع، أي حاجة السيرفر لازم يقررها) */
+  function needsServer(what) {
+    if (online()) return false;
+    try { if (global.App && App.toast) App.toast((what || 'العملية دي') + ' محتاجة نت — مش هتتعمل على الجهاز', 'bad'); } catch (e) {}
+    return true;
+  }
+
   global.OF = {
     init: init, snapshot: snapshot, restore: restore, enqueue: enqueue, flush: flush,
     pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,
     queueApptStatus: queueApptStatus, statusPendingFor: statusPendingFor,
     online: online, owner: owner, syncOwner: syncOwner, findCachedAppt: findCachedAppt, cachedTable: cachedTable,
-    patchCacheRow: patchCacheRow, queueRow: queueRow,
-    lastSync: function () { syncOwner(); return state.lastSync || 0; },
-    markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); }
+    markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); },
+    deviceId: deviceId, nextInvoiceNo: nextInvoiceNo, reserveBlock: reserveBlock, blockLeft: blockLeft,
+    queueInvoice: queueInvoice, needsServer: needsServer, lastSyncAt: function () { syncOwner(); return state.lastSyncAt || 0; }
   };
 })(window);
