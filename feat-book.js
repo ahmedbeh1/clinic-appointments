@@ -93,6 +93,19 @@ function enqueueBooking(payload) {
 function flushBookings() {
   var q = bookQueue();
   if (!q || !navigator.onLine || !g.SUPA) return Promise.resolve(null);
+  /* المريض الجديد لازم يوصل السيرفر قبل حجزه — وإلا الحجز هيفشل بمفتاح غلط */
+  var patPending = (g.OF && OF.pending ? OF.pending().filter(function (x) { return x.kind === 'patient'; }).length : 0);
+  if (patPending) {
+    return (g.OF && OF.flush ? OF.flush() : Promise.resolve())
+      .then(function () {
+        var still = OF.pending().filter(function (x) { return x.kind === 'patient'; }).length;
+        if (still) return null;          /* المريض لسه معلّق: الحجز يستنى الدورة اللي بعدها */
+        return flushBookingsInner(q);
+      }).catch(function () { return null; });
+  }
+  return flushBookingsInner(q);
+}
+function flushBookingsInner(q) {
   return q.flush(function (op) {
     if (op.kind !== 'booking') return Promise.reject(new Error('نوع غير معروف'));
     var v = op.payload || {};
@@ -337,8 +350,20 @@ App.actions['book.submit']=function(el,ev){
  if(v.date===tk){var nowT=E.timeKeyFromParts(E.cairoParts(new Date()));if(v.time<nowT){App.toast('الوقت ده عدّى','bad');return;}}
  /* بدون نت: الحجز بيدخل طابور على الجهاز ويتسجل لوحده أول ما النت يرجع */
  if (!navigator.onLine) {
-  if (!b.patientId) { App.toast('الحجز بدون نت للمرضى المسجلين — اختار المريض من القائمة، أو استنى النت لو مريض جديد', 'bad'); return; }
-  enqueueBooking({ patientId: b.patientId, doctorId: v.doctorId, typeId: v.typeId, date: v.date, time: v.time }).then(function () {
+  /* مريض جديد وبدون نت: بيتسجل على الجهاز بمعرّف من الجهاز، والحجز بعده في نفس الطابور */
+  var offP = b.patientId ? Promise.resolve({ id: b.patientId }) :
+    App.store.savePatient({ name: v.name.trim(), phone: n.display, phoneKey: key, medicalAlert: alert, notes: '' })
+      .then(function (pat) {
+        try {
+          var list = App.state.patients || (App.state.patients = []);
+          if (pat && pat.id && !list.some(function (x) { return x.id === pat.id; })) list.push(pat);
+        } catch (e) {}
+        return pat;
+      });
+  offP.then(function (pat) {
+   if (!pat || !pat.id) throw new Error('مش عارف أسجل المريض على الجهاز');
+   return enqueueBooking({ patientId: pat.id, doctorId: v.doctorId, typeId: v.typeId, date: v.date, time: v.time });
+  }).then(function () {
    App.pending.book = {}; clearDraft();
    App.toast('الموعد اتحفظ على الجهاز — هيتسجل أول ما النت يرجع');
    App.go('/today');
