@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
   /* ---------- IndexedDB: التخزين الدائم على الجهاز (أكبر من localStorage وبيفضل بعد الريستارت) ---------- */
-  var IDB_NAME = 'clinic-of-v2', IDB_VER = 1, idbOpening = null;
+  var IDB_NAME = 'clinic-of-v2', IDB_VER = 2, idbOpening = null;
   function idbOpen() {
     if (idbOpening) return idbOpening;
     idbOpening = new Promise(function (ok, bad) {
@@ -751,13 +751,24 @@
     return v;
   }
   function blockKey() { return 'invblock::' + (stateOwner || owner()) + '::' + deviceId(); }
+  /* البلوك بيتخزن في IndexedDB، ولو المتصفح رفضه بنحتفظ بيه في localStorage — عشان الرقم ما يضيعش */
   function readBlock() {
-    if (!global.OFDB || !OFDB.available()) return Promise.resolve(null);
-    return OFDB.get('blocks', blockKey()).catch(function () { return null; });
+    var k = blockKey();
+    if (!global.OFDB || !OFDB.available()) return Promise.resolve(lsBlock(k));
+    return OFDB.get('blocks', k).then(function (r) { return r || lsBlock(k); }).catch(function () { return lsBlock(k); });
   }
   function putBlock(rec) {
+    try { global.localStorage.setItem(rec.k, JSON.stringify(rec)); } catch (e) {}
     if (!global.OFDB || !OFDB.available()) return Promise.resolve(rec);
     return OFDB.put('blocks', rec).then(function () { return rec; }).catch(function () { return rec; });
+  }
+  function lsBlock(k) {
+    try {
+      var raw = global.localStorage.getItem(k);
+      if (!raw) return null;
+      var b = JSON.parse(raw);
+      return b && b.end ? b : null;
+    } catch (e) { return null; }
   }
   /* حجز بلوك جديد من السيرفر — بيتنادى وقت الدخول وفاضي البلوك */
   function reserveBlock(size) {
