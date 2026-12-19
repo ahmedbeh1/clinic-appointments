@@ -356,6 +356,12 @@
 
   /* ------------------------------ مين شغال؟ (PIN) ------------------------------ */
   App.actions['who.open'] = function () {
+    /* بنحفظ توكن الموظف الحالي دلوقتي: لو دخل بكلمة السر، الجلسة دي بتاعته وبتبقى متاحة للتبديل بالـPIN */
+    try {
+      var me = (global.SUPA && SUPA.email && SUPA.email()) || '';
+      var rt = localStorage.getItem('eyada_supa_refresh') || '';
+      if (me && rt) sessSave(me, rt);
+    } catch (e) {}
     rest('rpc/staff_list', { method: 'POST', body: {} }).then(function (r) {
       var list = Array.isArray(r) ? r : (r && r.staff_list) || [];
       if (!list.length) return App.toast('مفيش موظفين مسجلين', 'bad');
