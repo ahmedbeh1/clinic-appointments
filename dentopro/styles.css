@@ -409,3 +409,63 @@ ul{margin:0;padding:0;list-style:none}
 .arch-gap::before{content:"";position:absolute;top:50%;left:0;right:0;height:1px;background:linear-gradient(90deg,rgba(0,0,0,0),#DCE4F0,rgba(0,0,0,0))}
 .arch-gap span{position:relative;background:#F7FAFE;padding:0 8px}
 @media(max-width:360px){.tooth .tn{font-size:.44rem}}
+
+/* ===================== الدخول والأدوار ===================== */
+.role-chip{font-size:.64rem;font-weight:700;padding:4px 9px;border-radius:999px;background:rgba(233,180,76,.16);color:var(--gold-2);border:1px solid rgba(233,180,76,.4)}
+body.locked .tabbar,body.locked .fab{display:none}
+body.locked .app{padding-bottom:20px}
+.login-wrap{min-height:calc(100vh - 150px);display:flex;align-items:center;justify-content:center;padding:10px 0}
+.login-card{width:100%;background:#fff;border-radius:24px;padding:22px 18px;box-shadow:var(--shadow-2);border:1px solid var(--line);text-align:center}
+.login-logo{width:76px;height:76px;margin:0 auto 10px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(160deg,#16457F,#0B2A5B);box-shadow:0 12px 26px rgba(11,42,91,.24)}
+.login-title{font-size:1.4rem;font-weight:700;letter-spacing:.3px}
+.login-sub{font-size:.78rem;color:var(--muted);margin-bottom:16px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.role-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:16px;border:1.5px solid var(--line);background:#FBFCFE;text-align:right}
+.role-tile b{font-size:.86rem}
+.role-tile span{font-size:.64rem;color:var(--muted);line-height:1.35}
+.role-tile .rt-ico{width:32px;height:32px;border-radius:11px;background:var(--navy-soft);color:var(--navy-2);display:grid;place-items:center;margin-bottom:2px}
+.role-tile .rt-ico svg{width:17px;height:17px}
+.role-tile.on{border-color:var(--navy);background:var(--navy-soft);box-shadow:0 4px 14px rgba(11,42,91,.10)}
+.role-tile.on .rt-ico{background:#fff}
+.pin-box.hidden{display:none}
+.pin-box{margin-top:4px}
+.pin-role{font-size:.8rem;font-weight:700;margin-bottom:8px;color:var(--navy)}
+.pin-input{width:100%;height:56px;text-align:center;font-size:1.5rem;letter-spacing:12px;border-radius:16px;border:1.6px solid var(--line);background:#FBFCFE;outline:0;margin-bottom:10px}
+.pin-input:focus{border-color:var(--navy-3);background:#fff}
+.pin-err{color:var(--bad);font-size:.76rem;font-weight:600;margin-top:8px;min-height:16px}
+.login-hint{font-size:.66rem;color:var(--muted);margin-top:14px;line-height:1.6;background:#F7F9FC;border:1px dashed var(--line);border-radius:12px;padding:8px}
+
+/* ===================== الطباعة ===================== */
+#print-area{display:none}
+.pr-page{font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;color:#111;padding:6mm}
+.pr-head{display:flex;align-items:flex-start;justify-content:space-between;border-bottom:2.5px solid #0B2A5B;padding-bottom:8px;margin-bottom:12px}
+.pr-brand b{display:block;font-size:1.15rem;color:#0B2A5B}
+.pr-brand span{font-size:.72rem;color:#555}
+.pr-title{text-align:left;font-size:1.1rem;font-weight:700;color:#0B2A5B}
+.pr-title span{display:block;font-size:.72rem;color:#666;font-weight:500}
+.pr-meta{display:flex;justify-content:space-between;gap:16px;font-size:.82rem;margin-bottom:12px}
+.pr-meta b{display:block}
+.pr-meta span{font-size:.72rem;color:#555}
+.pr-meta .c{text-align:left}
+.pr-diag{font-size:.84rem;background:#F4F7FC;border-radius:8px;padding:8px 10px;margin-bottom:10px}
+.pr-table{width:100%;border-collapse:collapse;font-size:.82rem;margin-bottom:10px}
+.pr-table th{background:#0B2A5B;color:#fff;padding:6px 8px;text-align:right;font-size:.74rem}
+.pr-table td{padding:7px 8px;border-bottom:1px solid #E3E8F0}
+.pr-table .c{text-align:left}
+.pr-totals{margin-top:8px;font-size:.85rem}
+.pr-totals div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #E3E8F0}
+.pr-totals .pr-due{border-bottom:0;border-top:2px solid #0B2A5B;margin-top:4px;padding-top:7px;font-weight:700;font-size:.95rem;color:#0B2A5B}
+.pr-pays{margin-top:12px;font-size:.76rem}
+.pr-pay{display:flex;justify-content:space-between;padding:3px 0;color:#444}
+.pr-sign{margin-top:26px;text-align:left;font-size:.8rem}
+.pr-sign span{display:block;color:#666;font-size:.7rem}
+.pr-sign b{font-size:.95rem;color:#0B2A5B}
+.pr-notes{margin-top:10px;font-size:.76rem;color:#444;border-right:3px solid #E9B44C;padding-right:8px}
+.pr-foot{margin-top:22px;text-align:center;font-size:.7rem;color:#777;border-top:1px solid #E3E8F0;padding-top:8px}
+@media print{
+  body{background:#fff!important}
+  body > *{display:none!important}
+  #print-area{display:block!important}
+  .pr-page{padding:0}
+  @page{size:A4;margin:12mm}
+}
