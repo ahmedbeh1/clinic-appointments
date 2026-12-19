@@ -762,6 +762,42 @@
     return data.concat(extra.filter(function (r) { return !have[r.id]; }));
   }
 
+  /* ---------- واجهة متوافقة مع الشاشات اللي بتكتب صف كامل (مريض/فاتورة) ---------- */
+  function queueRow(kind, table, row, label) {
+    if (!row || !row.id) return null;
+    var sep = String(table).indexOf('?') >= 0 ? '&' : '?';
+    return enqueue({
+      kind: kind || 'write',
+      path: table + sep + 'on_conflict=id',
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=representation',
+      body: [row],
+      label: label || kind || ''
+    });
+  }
+  /* تحديث الكاش في الميموري بعد كتابة محلية، عشان الشاشة تشوف الصف فورًا */
+  function patchCacheRow(fnKey, row, mode) {
+    syncOwner();
+    if (!row || !row.id) return false;
+    var changed = false;
+    Object.keys(state.cache || {}).forEach(function (k) {
+      if (k.indexOf(fnKey) !== 0) return;
+      var c = state.cache[k];
+      if (!c || !Array.isArray(c.data)) return;
+      var i = -1;
+      for (var j = 0; j < c.data.length; j++) { if (c.data[j] && c.data[j].id === row.id) { i = j; break; } }
+      if (mode === 'del') {
+        if (i >= 0) { c.data.splice(i, 1); changed = true; }
+      } else if (i >= 0) {
+        c.data[i] = Object.assign({}, c.data[i], row); changed = true;
+      } else {
+        c.data.push(row); changed = true;
+      }
+    });
+    if (changed) save();
+    return changed;
+  }
+
   /* ---------- هوية الجهاز + بلوك أرقام الفواتير المحجوز من السيرفر ---------- */
   function deviceId() {
     var k = 'eyada_device_id', v = '';
@@ -856,6 +892,7 @@
     online: online, owner: owner, syncOwner: syncOwner, findCachedAppt: findCachedAppt, cachedTable: cachedTable,
     markStale: function (ts) { staleAt = ts || Date.now(); paintBanner(); },
     deviceId: deviceId, nextInvoiceNo: nextInvoiceNo, reserveBlock: reserveBlock, blockLeft: blockLeft,
+    queueRow: queueRow, patchCacheRow: patchCacheRow,
     queueInvoice: queueInvoice, needsServer: needsServer, lastSyncAt: function () { syncOwner(); return state.lastSyncAt || 0; }
   };
 })(window);
