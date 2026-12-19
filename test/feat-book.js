@@ -75,16 +75,8 @@ function tokenSubject() {
     var t = g.SUPA && SUPA.token ? SUPA.token() : '';
     var part = String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     var sub = JSON.parse(atob(part)).sub;
-    if (/^[0-9a-f-]{36}$/i.test(sub)) return sub;
-  } catch (e) {}
-  /* جلسة أوفلاين: مفيش توكن سيرفر — بناخد نفس معرّف الحساب من طبقة الأوفلاين */
-  try {
-    if (g.OF && OF.owner) {
-      var o = String(OF.owner() || '');
-      if (/^[0-9a-f-]{36}$/i.test(o)) return o;
-    }
-  } catch (e2) {}
-  return '';
+    return /^[0-9a-f-]{36}$/i.test(sub) ? sub : '';
+  } catch (e) { return ''; }
 }
 function bookQueue() {
   if (!g.ClinicOutbox) return null;
@@ -101,9 +93,20 @@ function enqueueBooking(payload) {
 function flushBookings() {
   var q = bookQueue();
   if (!q || !navigator.onLine || !g.SUPA) return Promise.resolve(null);
-  /* المريض الجديد لازم يتسجل على السيرفر قبل الموعد اللي بيشاور عليه */
-  var pre = (g.OF && g.OF.flush) ? g.OF.flush().catch(function () {}) : Promise.resolve();
-  return pre.then(function () { return q.flush(function (op) {
+  /* المريض الجديد لازم يوصل السيرفر قبل حجزه — وإلا الحجز هيفشل بمفتاح غلط */
+  var patPending = (g.OF && OF.pending ? OF.pending().filter(function (x) { return x.kind === 'patient'; }).length : 0);
+  if (patPending) {
+    return (g.OF && OF.flush ? OF.flush() : Promise.resolve())
+      .then(function () {
+        var still = OF.pending().filter(function (x) { return x.kind === 'patient'; }).length;
+        if (still) return null;          /* المريض لسه معلّق: الحجز يستنى الدورة اللي بعدها */
+        return flushBookingsInner(q);
+      }).catch(function () { return null; });
+  }
+  return flushBookingsInner(q);
+}
+function flushBookingsInner(q) {
+  return q.flush(function (op) {
     if (op.kind !== 'booking') return Promise.reject(new Error('نوع غير معروف'));
     var v = op.payload || {};
     var vt = E.visitTypeById((App.state.settings || {}).visitTypes, v.typeId) || {};
@@ -122,41 +125,8 @@ function flushBookings() {
     });
   }, function () { return tokenSubject(); }).then(function (r) {
     if (r && r.done) { App.toast('حجز كان مستني النت اتسجل على السيرفر'); if (App.render) App.render(); }
-    if (r && r.pending) setTimeout(function () { flushBookings(); }, 30000);
     return r;
   }).catch(function () { return null; });
-  });
-}
-/* الحجز اللي لسه على الجهاز بيظهر كصف باهت في جدول اليوم — عشان محدش يحجز فوقه */
-function paintGhosts() {
-  var list = document.getElementById('today-list');
-  if (!list) return;
-  var q = bookQueue();
-  if (!q) return;
-  var day = (App.state && App.state.date) || E.todayKey();
-  q.personal().then(function (items) {
-    var mine = (items || []).filter(function (x) { return x.state === 'pending' && x.payload && x.payload.date === day; });
-    Array.prototype.slice.call(list.querySelectorAll('.appt.ghost')).forEach(function (n) { n.remove(); });
-    mine.forEach(function (it) {
-      var p = (App.state.patients || []).filter(function (x) { return x.id === it.payload.patientId; })[0] || { name: 'مريض جديد' };
-      var d = (App.state.doctors || []).filter(function (x) { return x.id === it.payload.doctorId; })[0] || { name: '—' };
-      var vt = E.visitTypeById((App.state.settings || {}).visitTypes, it.payload.typeId) || {};
-      var el = document.createElement('article');
-      el.className = 'appt ghost';
-      el.style.opacity = '.55';
-      el.style.borderStyle = 'dashed';
-      el.innerHTML = '<div class="appt-time">' + h(E.formatTimeAr(it.payload.time)) +
-        '<span class="dur">' + (vt.minutes || 30) + 'د</span></div>' +
-        '<div class="appt-main"><div class="appt-name">' + h(p.name) + '</div>' +
-        '<div class="appt-meta">' + h(vt.name || '') + ' · ' + h(d.name) + ' · ' + (vt.price || 0) + ' ج</div>' +
-        '<div class="appt-meta" style="color:#B45309;font-weight:700">لسه على الجهاز — هيتسجل لما النت يرجع</div></div>';
-      list.appendChild(el);
-    });
-  }).catch(function () {});
-}
-if (App && App.afterRender) {
-  var _prevAR = App.afterRender;
-  App.afterRender = function () { if (_prevAR) _prevAR.apply(this, arguments); try { paintGhosts(); } catch (e) {} };
 }
 window.addEventListener('online', function () { setTimeout(flushBookings, 1200); });
 setTimeout(function () { flushBookings(); }, 4000);
@@ -380,19 +350,20 @@ App.actions['book.submit']=function(el,ev){
  if(v.date===tk){var nowT=E.timeKeyFromParts(E.cairoParts(new Date()));if(v.time<nowT){App.toast('الوقت ده عدّى','bad');return;}}
  /* بدون نت: الحجز بيدخل طابور على الجهاز ويتسجل لوحده أول ما النت يرجع */
  if (!navigator.onLine) {
-  var pid = b.patientId;
-  if (!pid) {
-    /* مريض جديد والنت مقطوع: المريض بيتسجل في الطابور الأول، والموعد بعده — بنفس الترتيب */
-    pid = 'pat_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    var row = { id: pid, name: v.name.trim(), phone: n.display || v.phone, phone_key: key, medical_alert: alert, notes: '' };
-    var queued = (g.OF && OF.queueRow) ? OF.queueRow('patient', 'patients', row, 'مريض جديد: ' + row.name) : null;
-    if (!queued) { App.toast('مش قادر أسجل المريض على الجهاز — جرّب تاني', 'bad'); return; }
-    var fresh = { id: pid, name: row.name, phone: row.phone, phoneKey: row.phone_key, medicalAlert: alert, notes: '' };
-    var ps = App.state.patients || (App.state.patients = []);
-    ps.push(fresh);
-    try { if (g.OF && OF.snapshot) OF.snapshot(App.state); } catch (e0) {}
-  }
-  enqueueBooking({ patientId: pid, doctorId: v.doctorId, typeId: v.typeId, date: v.date, time: v.time }).then(function () {
+  /* مريض جديد وبدون نت: بيتسجل على الجهاز بمعرّف من الجهاز، والحجز بعده في نفس الطابور */
+  var offP = b.patientId ? Promise.resolve({ id: b.patientId }) :
+    App.store.savePatient({ name: v.name.trim(), phone: n.display, phoneKey: key, medicalAlert: alert, notes: '' })
+      .then(function (pat) {
+        try {
+          var list = App.state.patients || (App.state.patients = []);
+          if (pat && pat.id && !list.some(function (x) { return x.id === pat.id; })) list.push(pat);
+        } catch (e) {}
+        return pat;
+      });
+  offP.then(function (pat) {
+   if (!pat || !pat.id) throw new Error('مش عارف أسجل المريض على الجهاز');
+   return enqueueBooking({ patientId: pat.id, doctorId: v.doctorId, typeId: v.typeId, date: v.date, time: v.time });
+  }).then(function () {
    App.pending.book = {}; clearDraft();
    App.toast('الموعد اتحفظ على الجهاز — هيتسجل أول ما النت يرجع');
    App.go('/today');
