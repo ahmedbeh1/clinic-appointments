@@ -306,6 +306,47 @@
       .catch(function (e) { if (el) el.disabled = false; App.toast(errText(e, 'مش قادر أحفظ الـPIN'), 'bad'); });
   };
 
+  /* ------------------------------ جلسة الموظف الحقيقية ------------------------------
+     كل موظف بيدخل بكلمة السر مرة واحدة على الجهاز، وبنحفظ الـrefresh token بتاعه.
+     بعد كده الـPIN بيفتح جلسة الموظف نفسه (مش تبديل اسم): السيرفر بيرجع توكن بحساب
+     الموظف ده، فـRLS بيحمي بجده لأن الجلسة جلسة الموظف. */
+  var SESS_KEY = 'eyada_staff_sessions_v1';
+  function sessAll() { try { return JSON.parse(localStorage.getItem(SESS_KEY) || '{}'); } catch (e) { return {}; } }
+  function sessSave(email, refresh) {
+    if (!email || !refresh) return;
+    try { var m = sessAll(); m[String(email).toLowerCase()] = refresh; localStorage.setItem(SESS_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function sessGet(email) { var m = sessAll(); return m[String(email).toLowerCase()] || ''; }
+  function hookTokens() {
+    if (!global.SUPA || SUPA.__sessHooked) return;
+    var orig = SUPA.setTokens;
+    SUPA.setTokens = function (j) {
+      var out = orig.apply(SUPA, arguments);
+      try {
+        var em = (SUPA.email && SUPA.email()) || '';
+        if (em && j && j.refresh_token) sessSave(em, j.refresh_token);
+      } catch (e) {}
+      return out;
+    };
+    SUPA.__sessHooked = true;
+  }
+  function openStaffSession(email) {
+    var rt = sessGet(email);
+    if (!rt) return Promise.reject({ noSession: true });
+    return fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
+      body: JSON.stringify({ refresh_token: rt })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok || !j || !j.access_token) throw new Error('الجلسة انتهت — الموظف يدخل بكلمة السر مرة واحدة');
+        SUPA.setTokens(j);
+        try { localStorage.setItem('eyada_supa_email', email); } catch (e) {}
+        return j;
+      });
+    });
+  }
+
   /* ------------------------------ مين شغال؟ (PIN) ------------------------------ */
   App.actions['who.open'] = function () {
     rest('rpc/staff_list', { method: 'POST', body: {} }).then(function (r) {
@@ -317,7 +358,7 @@
           return '<option value="' + h(s.email) + '">' + h(s.name || s.email) + ' · ' + h(s.role === 'manager' ? 'مدير' : s.role === 'doctor' ? 'دكتور' : 'استقبال') + '</option>';
         }).join('') + '</select></label>' +
         '<label class="field"><span>PIN</span><input id="who-pin" inputmode="numeric" type="password" autocomplete="off"></label>' +
-        '<p class="hint">التبديل بيغيّر مين شغال على الجهاز (الاسم في السجل والصلاحيات المعروضة). الحماية الفعلية بتبقى بحساب كل موظف.</p>',
+        '<p class="hint">الـPIN بيفتح جلسة الموظف نفسه على السيرفر، فالصلاיחيات بتتطبق بحسابه. أول مرة على الجهاز ده الموظف يدخل بكلمة السر مرة واحدة، وبعدها الـPIN يكفي.</p>',
         { footer: '<button class="btn btn-primary btn-block" data-action="who.check">تأكيد</button>' });
     }).catch(function (e) { App.toast(errText(e, 'مش قادر أقرا الموظفين'), 'bad'); });
   };
@@ -333,11 +374,18 @@
         var why = res && res.reason;
         return App.toast(why === 'no_pin' ? 'الموظف ده مفيش له PIN — المدير يحدده' : why === 'inactive' ? 'الموظف موقوف' : 'الـPIN غلط', 'bad');
       }
-      App.state.acting = { email: res.email, name: res.name, role: res.role, permissions: res.permissions || {} };
-      try { localStorage.setItem('eyada_acting_staff', JSON.stringify(App.state.acting)); } catch (e) {}
-      App.closeSheet();
-      App.toast('شغال دلوقتي: ' + (res.name || res.email));
-      if (App.render) App.render();
+      /* الـPIN اتأكد من السيرفر — بنفتح جلسة الموظف نفسه بدل ما نبدّل الاسم بس */
+      App.toast('بيتم فتح جلسة ' + (res.name || res.email) + '…');
+      openStaffSession(res.email).then(function () {
+        App.closeSheet();
+        location.reload();
+      }).catch(function (e) {
+        if (el) el.disabled = false;
+        if (e && e.noSession) {
+          return App.toast('الموظف ده ما دخلش بكلمة السر على الجهاز ده قبل كده — يدخل مرة واحدة وبعدها الـPIN يكفي', 'bad');
+        }
+        App.toast(errText(e, 'مش قادر أفتح جلسة الموظف'), 'bad');
+      });
     }).catch(function (e) { if (el) el.disabled = false; App.toast(errText(e, 'مش قادر أتحقق من الـPIN'), 'bad'); });
   };
 
@@ -353,13 +401,18 @@
       '<section class="card"><h2 class="sec">الوحدات</h2>' +
       '<p class="hint">المخزون والمعمل والتقويم ليهم شاشات لوحدهم.</p>' +
       '<button class="btn btn-ghost btn-block" data-action="go.stock">المخزون</button>' +
+      '<button class="btn btn-ghost btn-block" data-action="go.lab">المعمل</button>' +
+      '<button class="btn btn-ghost btn-block" data-action="go.ortho">التقويم</button>' +
       '<button class="btn btn-ghost btn-block" data-action="who.open">مين شغال دلوقتي؟</button></section>';
     host.appendChild(wrap);
     paintPermCard();
   }
   App.actions['go.stock'] = function () { App.go('/stock'); };
+  App.actions['go.lab'] = function () { App.go('/lab'); };
+  App.actions['go.ortho'] = function () { App.go('/ortho'); };
 
   function boot() {
+    hookTokens();
     loadPerms().then(function () { try { if (App.render) App.render(); } catch (e) {} });
     var prev = App.afterRender;
     App.afterRender = function () {
