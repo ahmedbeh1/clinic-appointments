@@ -324,6 +324,13 @@
       var out = orig.apply(SUPA, arguments);
       try {
         var em = (SUPA.email && SUPA.email()) || '';
+        /* وقت الدخول الإيميل بيتحفظ بعد التوكن، فبنقراه من التوكن نفسه */
+        if (!em && j && j.access_token) {
+          try {
+            var pl = JSON.parse(atob(String(j.access_token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            em = pl.email || '';
+          } catch (e2) {}
+        }
         if (em && j && j.refresh_token) sessSave(em, j.refresh_token);
       } catch (e) {}
       return out;
