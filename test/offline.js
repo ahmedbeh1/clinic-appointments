@@ -328,11 +328,12 @@
       var p = String(path || '');
       if (method !== 'GET' || p.indexOf('rpc/') === 0 || p.indexOf('auth/') === 0) {
         /* الكتابة: الفواتير بس بتتحفظ على الجهاز لو النت قطع — الباقي بيتعامل مع نفسه في مكانه */
-        if (method !== 'POST' || !/^invoices(\?|$)/.test(p)) return orig.apply(SUPA, arguments);
+        var queuedTable = /^invoices(\?|$)/.test(p) ? 'invoice' : (/^payments(\?|$)/.test(p) ? 'payment' : '');
+        if (method !== 'POST' || !queuedTable) return orig.apply(SUPA, arguments);
         return orig.apply(SUPA, arguments).catch(function (e) {
           var network = (!global.navigator || navigator.onLine === false || !e || !e.status);
           if (!network) throw e;
-          return queueInvoiceOffline(p, opts);
+          return queueWriteOffline(queuedTable, p, opts);
         });
       }
       var key = 'rest:' + p;
@@ -693,10 +694,20 @@
   }
 
   /* فاتورة والنت مقطوع: رقم من البلوك المحجوز + العملية على الطابور + نرجّع الصف زي ما السيرفر كان هيرجّعه */
-  function queueInvoiceOffline(path, opts) {
+  function queueWriteOffline(kind, path, opts) {
     syncOwner();
     var rows = (opts && opts.body) || [];
     if (!Array.isArray(rows)) rows = [rows];
+    if (kind !== 'invoice') {
+      /* الدفعة معرّفها من العميل، فإعادة إرسالها مستحيل تكررها */
+      enqueue({
+        kind: 'payment', path: path, method: 'POST', body: rows,
+        prefer: (opts && opts.prefer) || 'resolution=ignore-duplicates,return=minimal',
+        label: 'دفعة ' + ((rows[0] && rows[0].amount) || '') + ' ج'
+      });
+      try { if (global.App && App.toast) App.toast('النت مقطوع — الدفعة اتسجلت على الجهاز وهتتزامن لوحدها'); } catch (e) {}
+      return rows;
+    }
     return nextInvoiceNo().then(function (n) {
       return n;
     }).catch(function () { return null; }).then(function (n) {
