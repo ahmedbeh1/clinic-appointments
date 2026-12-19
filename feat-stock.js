@@ -392,6 +392,15 @@
       /* الـPIN اتأكد من السيرفر — بنفتح جلسة الموظف نفسه بدل ما نبدّل الاسم بس */
       App.toast('بيتم فتح جلسة ' + (res.name || res.email) + '…');
       openStaffSession(res.email).then(function () {
+        /* اسم الموظف في الواجهة لازم يتبع الجلسة الجديدة، مش يفضل اسم اللي قبله */
+        try {
+          var so = JSON.parse(localStorage.getItem('eyada_session_v1') || '{}');
+          if (so && typeof so === 'object') {
+            if (res.name) so.name = res.name;
+            if (res.role) so.role = res.role;
+            localStorage.setItem('eyada_session_v1', JSON.stringify(so));
+          }
+        } catch (e) {}
         App.closeSheet();
         location.reload();
       }).catch(function (e) {
