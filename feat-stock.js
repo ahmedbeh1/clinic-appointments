@@ -348,6 +348,8 @@
       return r.json().then(function (j) {
         if (!r.ok || !j || !j.access_token) throw new Error('الجلسة انتهت — الموظف يدخل بكلمة السر مرة واحدة');
         SUPA.setTokens(j);
+        /* التوكن بيتغير مع كل تجديد — بنحفظ الجديد وإلا التبديل الجاي يفشل */
+        sessSave(email, j.refresh_token);
         try { localStorage.setItem('eyada_supa_email', email); } catch (e) {}
         return j;
       });
@@ -362,8 +364,8 @@
       var rt = localStorage.getItem('eyada_supa_refresh') || '';
       if (me && rt) sessSave(me, rt);
     } catch (e) {}
-    rest('rpc/staff_list', { method: 'POST', body: {} }).then(function (r) {
-      var list = Array.isArray(r) ? r : (r && r.staff_list) || [];
+    rest('rpc/staff_pin_list', { method: 'POST', body: {} }).then(function (r) {
+      var list = Array.isArray(r) ? r : (r && r.staff_pin_list) || [];
       if (!list.length) return App.toast('مفيش موظفين مسجلين', 'bad');
       App.openSheet('مين شغال دلوقتي؟',
         '<label class="field"><span>الموظف</span><select id="who-email">' +
