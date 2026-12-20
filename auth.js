@@ -110,8 +110,9 @@
   /* ------------------------------ الجلسة ------------------------------ */
   function readSession() {
     try {
-      /* مع السيرفر: الجلسة المحلية لوحدها مش كفاية — لازم توكن Supabase كمان */
-      if (global.SUPA && SUPA.enabled && !SUPA.token()) return null;
+      /* مع السيرفر: محتاجين دليل إن الجهاز ده دخل قبل كده — توكن، أو refresh token محفوظ.
+         التوكن بيخلص بعد ساعة وتجديده محتاج نت؛ من غير السطر ده التطبيق يقفل بره أوفلاين. */
+      if (global.SUPA && SUPA.enabled && !SUPA.token() && !localStorage.getItem('eyada_supa_refresh')) return null;
       var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
       if (!s || !s.exp || s.exp < Date.now()) return null;
       return s;
