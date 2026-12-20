@@ -568,6 +568,9 @@
   /* ------------------------------ الربط ------------------------------ */
   function boot() {
     try { injectCss(); } catch (e) {}
+    /* مراقبة ورقة الزيارة من أول ما التطبيق يفتح — الفاتورة بتترسم جوه الورقة
+       من غير أي تنقّل، فمش كفاية نربطها بحدث الرسم */
+    try { watchInvoice(); } catch (e) {}
     var prev = App.afterRender;
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
