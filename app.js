@@ -293,13 +293,18 @@
     var dayLabel = isToday ? 'النهاردة' : E.relativeDayLabel(date);
     var can = function (a) { return E.roleCan(s.role, a); };
     return '' +
-      '<div class="page-head">' +
-        '<div class="page-title">' +
-          '<h1>' + h(dayLabel) + '</h1>' +
-          '<p class="sub">' + h(E.formatDateAr(date, { withYear: true })) + '</p>' +
+      '<section class="td-hero">' +
+        '<div class="td-hero-top">' +
+          '<span class="td-hero-date">' + h(E.formatDateAr(date, { withYear: true })) + '</span>' +
+          '<span class="pill-live" id="clinic-pill">العيادة فاتحة</span>' +
         '</div>' +
-        '<span class="pill-live" id="clinic-pill">العيادة فاتحة</span>' +
-      '</div>' +
+        '<h1 class="td-hero-title">' + h(dayLabel) + '</h1>' +
+        '<div class="td-hero-stats" id="td-hero-stats">' +
+          '<div class="td-hstat"><b>—</b><span>مواعيد ' + (isToday ? 'النهاردة' : 'اليوم') + '</span></div>' +
+          '<div class="td-hstat"><b>—</b><span>في الانتظار</span></div>' +
+          '<div class="td-hstat td-gold"><b>—</b><span>خلصوا</span></div>' +
+        '</div>' +
+      '</section>' +
       '<div class="date-nav">' +
         '<button class="icon-btn" data-action="day.shift" data-days="-1" aria-label="اليوم اللي قبله">‹</button>' +
         '<button class="chip" data-action="day.today">النهاردة</button>' +
@@ -309,6 +314,7 @@
         '<div class="kpi-grid">' + skBlock(4) + '</div>' +
         '<div class="money2">' + skCard() + skCard() + '</div>' +
       '</div>' +
+      '<div id="td-next"></div>' +
       '<div class="sec-head"><h2>جدول ' + h(dayLabel) + '</h2>' +
         (can('book') ? '<button class="link" data-action="book.new">+ حجز</button>' : '') +
       '</div>' +
@@ -390,6 +396,36 @@
     });
     var s = App.state;
     var isToday = s.date === E.todayKey();
+
+    /* هيدر اللوحة: نفس أرقام اليوم في هيرو دنتو برو */
+    var hero = $('#td-hero-stats');
+    if (hero) {
+      var hs = hero.querySelectorAll('.td-hstat b');
+      if (hs[0]) hs[0].textContent = String(counts.total);
+      if (hs[1]) hs[1].textContent = String(counts.waiting);
+      if (hs[2]) hs[2].textContent = String(counts.done);
+    }
+    /* «الجاي حالًا» — أقرب موعد لسه مستني */
+    var nextBox = $('#td-next');
+    if (nextBox) {
+      if (nextUp) {
+        var np = (s.patients || []).filter(function (x) { return x.id === nextUp.patientId; })[0];
+        var nd = (s.doctors || []).filter(function (x) { return x.id === nextUp.doctorId; })[0];
+        var nv = E.visitTypeById(s.settings.visitTypes, nextUp.typeId);
+        var nst = E.statusMeta(nextUp.status);
+        nextBox.innerHTML = '<div class="sec-head"><h2>الجاي حالًا</h2></div>' +
+          '<button class="card td-next" data-action="appt.open" data-id="' + h(nextUp.id) + '">' +
+            '<span class="td-next-main"><b>' + h((np && np.name) || 'مريض') + '</b>' +
+              '<small>' + h((nv && nv.name) || 'زيارة') + ' — ' + h(E.formatTimeAr(nextUp.time)) +
+              (nd ? ' — ' + h(nd.name) : '') + '</small></span>' +
+            '<span class="td-next-side"><span class="badge ' + nst.cls + '">' + h(nst.label) + '</span>' +
+              '<small class="td-price">' + (Number(nextUp.price) || 0) + ' ج</small></span>' +
+          '</button>';
+      } else {
+        nextBox.innerHTML = '';
+      }
+    }
+
     var html = '<div class="kpi-grid">' +
       kpiHtml(counts.total, 'مواعيد ' + (isToday ? 'النهاردة' : 'اليوم'), counts.done ? counts.done + ' خلصوا' : 'لسه محدش خلص') +
       kpiHtml(counts.waiting, 'في الانتظار', nextUp ? 'أقرب موعد ' + E.formatTimeAr(nextUp.time) : 'مفيش مستني') +

@@ -64,3 +64,21 @@
 .pp-family { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: .78rem; color: var(--muted); }
 .pp-panel { padding-bottom: 4px; }
 .pp-panel[hidden] { display: none; }
+
+/* ---- شاشة النهاردة: هيدر دنتو برو + كارت «الجاي حالًا» ---- */
+.td-hero { background: linear-gradient(150deg, #16457F, var(--brand)); color: #fff; border-radius: var(--r-lg); padding: 15px 14px 14px; box-shadow: 0 10px 26px rgba(11, 42, 91, .18); }
+.td-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.td-hero-date { font-size: .74rem; color: rgba(255, 255, 255, .72); }
+.td-hero .pill-live { background: rgba(255, 255, 255, .16); color: #fff; }
+.td-hero-title { margin: 4px 0 0; font-size: 1.28rem; font-weight: 800; }
+.td-hero-stats { display: flex; gap: 8px; margin-top: 12px; }
+.td-hstat { flex: 1; background: rgba(255, 255, 255, .10); border-radius: 14px; padding: 9px 6px; text-align: center; }
+.td-hstat b { display: block; font-size: 1.16rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.td-hstat span { display: block; font-size: .66rem; color: rgba(255, 255, 255, .74); margin-top: 2px; }
+.td-hstat.td-gold b { color: var(--gold); }
+.td-next { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: start; font: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); padding: 12px 14px; cursor: pointer; }
+.td-next-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.td-next-main b { font-size: .92rem; }
+.td-next-main small { color: var(--muted); font-size: .76rem; }
+.td-next-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.td-price { font-size: .74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
