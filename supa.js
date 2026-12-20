@@ -85,18 +85,25 @@
       /* الخروج لازم يلغي الجلسة على السيرفر كمان، مش يمسح التوكن من الجهاز بس —
          وإلا التوكن المحفوظ يفضل شغال ويقدر أي حد يفتح بيه جلسة تاني */
       var tok = SUPA.token(), rt = get(REFRESH_KEY);
+      var done = Promise.resolve(false);
       try {
         if (tok && SUPA.url) {
-          fetch(SUPA.url + '/auth/v1/logout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', apikey: SUPA.key, Authorization: 'Bearer ' + tok },
-            body: JSON.stringify({ refresh_token: rt || undefined }),
-            keepalive: true
-          }).catch(function () {});
+          done = Promise.race([
+            fetch(SUPA.url + '/auth/v1/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: SUPA.key, Authorization: 'Bearer ' + tok },
+              body: JSON.stringify({ refresh_token: rt || undefined }),
+              keepalive: true
+            }).then(function (r) { return r.ok; }).catch(function () { return false; }),
+            new Promise(function (res) { setTimeout(function () { res(false); }, 2500); })
+          ]);
         }
       } catch (e) {}
       set(TOKEN_KEY, ''); set(REFRESH_KEY, ''); set(EXP_KEY, ''); set('eyada_supa_email', '');
       clearCache();
+      /* بيرجّع وعد: الشاشة اللي بتعمل خروج تستناه قبل ما تعمل ريفريش،
+         وإلا الطلب بيتقطع والسيرفر مايلغيش الجلسة */
+      return done;
     },
 
     /* التوكن بيخلص بعد ساعة — بنجدده بالـ refresh_token قبل ما يخلص */
