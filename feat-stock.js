@@ -64,8 +64,14 @@
     return rest('staff?select=role,permissions,active,name&email=eq.' + encodeURIComponent(email)).then(function (rows) {
       var r = (rows || [])[0] || {};
       if (r.active === false) {
+        /* حساب موقوف: الجلسة المحفوظة على الجهاز لازم تتقفل، مش تفضل شغالة */
         App.state.perm = {};
         App.state.inactive = true;
+        try { if (global.OF && OF.drop) {} } catch (e) {}
+        try { localStorage.removeItem('eyada_staff_sessions_v1'); } catch (e) {}
+        try { if (global.SUPA && SUPA.signOut) SUPA.signOut(); } catch (e) {}
+        try { App.toast('حسابك موقوف — كلّم مدير العيادة', 'bad'); } catch (e) {}
+        setTimeout(function () { try { location.reload(); } catch (e) {} }, 1200);
         return {};
       }
       App.state.perm = r.permissions || {};
