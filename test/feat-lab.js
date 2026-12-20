@@ -56,63 +56,6 @@
     if (!can('view')) return '<div class="card"><h2 class="sec">المعمل</h2><p class="hint">المعمل مش من صلاحياتك — كلّم المدير.</p></div>';
     setTimeout(paint, 30);
     return '<section class="card"><h2 class="sec">المعمل</h2>' +
-   -------------------------------------------------------------------------
-   جدول labs (المعامل) و lab_orders (أوامر الشغل). الصلاحيات من has_perm('lab').
-   الملف مستقل: بيضيف شاشة #/lab من غير تعديل ملفات تانية.
-   ========================================================================= */
-(function (global) {
-  'use strict';
-  var E = global.Eyada, App = global.App;
-  if (!E || !App) return;
-  var h = App.h;
-
-  var ST = { orders: [], labs: [], at: 0 };
-  var STATUS = {
-    sent: { ar: 'اتسلّم للمعمل', c: '#B45309' },
-    in_lab: { ar: 'عند المعمل', c: '#7C3AED' },
-    received: { ar: 'وصل العيادة', c: '#1D4ED8' },
-    delivered: { ar: 'اتسلّم للمريض', c: '#0F766E' },
-    remake: { ar: 'تكرار', c: '#B00020' },
-    cancelled: { ar: 'ملغي', c: '#6B7280' }
-  };
-  var WORK = ['تاج', 'جسر', 'تركيبة متحركة', 'حشو عصب', 'تقويم', 'فينير', 'زركونيا'];
-
-  function rest(p, o) { return global.SUPA.rest(p, o || {}); }
-  function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isNaN(n) ? 0 : n; }
-  function money(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
-  function can(l) { return global.ClinicPerm ? ClinicPerm.can('lab', l) : true; }
-  function patientName(id) {
-    var p = (App.state.patients || []).filter(function (x) { return x.id === id; })[0];
-    return (p && p.name) || 'مريض';
-  }
-  function dayAr(d) {
-    if (!d) return '—';
-    try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(String(d).slice(0, 10) + 'T00:00:00')); }
-    catch (e) { return String(d).slice(0, 10); }
-  }
-  function errText(e, fb) {
-    var m = String((e && e.message) || '');
-    var ar = m.match(/[\u0600-\u06FF][\u0600-\u06FF\s0-9%().،:\-]*/);
-    if (ar && ar[0] && ar[0].trim().length > 3) return ar[0].trim();
-    if (e && e.status === 403) return 'مش مسموح بالعملية دي';
-    return fb;
-  }
-
-  function load(fresh) {
-    if (!fresh && ST.at && (Date.now() - ST.at) < 15000) return Promise.resolve(ST);
-    return Promise.all([
-      rest('lab_orders?select=*&order=created_at.desc&limit=200'),
-      rest('labs?select=*&order=name.asc')
-    ]).then(function (r) {
-      ST.orders = r[0] || []; ST.labs = r[1] || []; ST.at = Date.now();
-      return ST;
-    });
-  }
-
-  App.views.lab = function () {
-    if (!can('view')) return '<div class="card"><h2 class="sec">المعمل</h2><p class="hint">المعمل مش من صلاحياتك — كلّم المدير.</p></div>';
-    setTimeout(paint, 30);
-    return '<section class="card"><h2 class="sec">المعمل</h2>' +
       '<p class="hint">كل أمر شغل مربوط بمريض ومعمل، وله حالة من التسليم للمعمل لحد التسليم للمريض. التكرار بيتسجل بسبب.</p>' +
       '<div id="lab-list"><p class="hint">بيتحمّل…</p></div>' +
       (can('manage') ? '<button class="btn btn-primary btn-block" data-action="lab.new">+ أمر شغل جديد</button>' : '') +
