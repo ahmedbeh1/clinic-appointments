@@ -1,5 +1,5 @@
 /* sw.js — التطبيق يفتح من غير نت: كل الملفات بتتخزن بعد أول زيارة */
-var VERSION = 'stars-v122';
+var VERSION = 'stars-v123';
 var SHELL = [
   './',
   './index.html',
@@ -10,7 +10,7 @@ var SHELL = [
   './supa-config.js', './supa.js', './storage.js', './offline.js', './offline-queue.js', './core.js', './app.js', './views.js',
   './feat-book.js', './feat-settings.js',
   './feat-msg.js', './feat-followup.js', './feat-review.js', './feat-reply.js', './feat-clinical.js', './feat-money.js', './feat-cash.js', './feat-reminders.js', './feat-chart.js', './rx-pdf.js', './rx-library.js', './feat-rx.js', './wa-fix.js',
-  './auth.js',
+  './auth.js', './ofboot.js',
   './manifest.webmanifest',
   './icon.svg', './icon-maskable.svg', './mark-white.svg'
 ];
