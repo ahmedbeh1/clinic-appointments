@@ -203,7 +203,7 @@
       '<div class="rep-cards">' +
         '<div class="rep-card"><span>' + money(c.revenue) + ' ج</span><small>إيراد الشهر</small></div>' +
         (mgr ? '<div class="rep-card bad"><span>' + money(c.expenses) + ' ج</span><small>المصاريف</small></div>' +
-          '<div class="rep-card ' + (c.net >= 0 ? 'good' : 'bad') + '"><span>' + money(c.net) + ' ج</span><small>الصافي</small></div>' : '') +
+          '<div class="rep-card ' + (c.net >= 0 ? 'good' : 'bad') + '"><span>\u2066' + money(c.net) + '\u2069 ج</span><small>الصافي</small></div>' : '') +
         '<div class="rep-card"><span>' + c.payCount + '</span><small>عدد الدفعات</small></div>' +
       '</div>' +
 
@@ -468,8 +468,7 @@
     b.textContent = 'فاتورة بالبنود للطباعة';
     anchor.parentNode.insertBefore(b, anchor.nextSibling);
   }
-  function watchInvoice() {
-    var box = document.getElementById('visit-money');
+  function watchBox(box) {
     if (!box) return;
     if (!box._repWatch) {
       box._repWatch = true;
@@ -479,6 +478,22 @@
       } catch (e) {}
     }
     addInvoiceBtn(box);
+  }
+  /* الفاتورة بتترسم جوه ورقة الزيارة بعد ما تفتح — فبنراقب الورقة نفسها،
+     مش الصفحة كلها، عشان الزرار يظهر أول ما الفاتورة تتحمّل */
+  function watchInvoice() {
+    var sheet = document.getElementById('sheet');
+    if (sheet && !sheet._repWatchSheet) {
+      sheet._repWatchSheet = true;
+      try {
+        var mo = new MutationObserver(function () {
+          var b = document.getElementById('visit-money');
+          if (b) watchBox(b);
+        });
+        mo.observe(sheet, { childList: true, subtree: true });
+      } catch (e) {}
+    }
+    watchBox(document.getElementById('visit-money'));
   }
 
   /* ------------------------------ فلاتر المرضى السريعة ------------------------------ */
