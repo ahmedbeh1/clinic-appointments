@@ -179,10 +179,16 @@
       var can = function (a) { return E.roleCan(s.role, a); };
       var canMoney = (s.role === 'manager' || s.role === 'reception');
 
-      var doneAppts = appts.filter(function (a) { return a.status === 'done'; });
+      /* الزيارة اللي حصلت فعلًا: خلص أو وصل */
+      var doneAppts = appts.filter(function (a) { return a.status === 'done' || a.status === 'arrived'; });
       var lastVisit = doneAppts.slice().sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? 1 : -1; })[0] || null;
+      /* الموعد الجاي لازم يكون في المستقبل — اللي فات مش «جاي» */
+      var nowMs = Date.now();
       var upcoming = appts.filter(function (a) {
-        return a.status !== 'done' && a.status !== 'cancelled' && a.status !== 'no_show';
+        if (a.status === 'done' || a.status === 'cancelled' || a.status === 'no_show') return false;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.date || ''))) return false;
+        var at = +E.cairoToInstant(a.date, String(a.time || '00:00').slice(0, 5));
+        return at >= nowMs;
       }).sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
       var nextSlot = upcoming[0] || null;
 
@@ -251,7 +257,7 @@
             '<div class="pp-grid2">' +
               '<div class="pp-mini"><b>' + doneAppts.length + '</b><span>زيارة مسجلة</span></div>' +
               '<div class="pp-mini"><b>' + (lastVisit ? h(ppDayMonth(lastVisit.date)) : '—') + '</b><span>آخر زيارة</span></div>' +
-              '<div class="pp-mini"><b>' + ppMoney(total) + '</b><span>إجمالي خطة العلاج</span></div>' +
+              '<div class="pp-mini"><b>' + ppMoney(total) + '</b><span>' + (planActive.length ? 'إجمالي خطة العلاج' : 'إجمالي العلاج') + '</span></div>' +
               '<div class="pp-mini"><b>' + ppMoney(paid) + '</b><span>المدفوع</span></div>' +
             '</div>' +
             '<div class="pp-hr"></div>' +
