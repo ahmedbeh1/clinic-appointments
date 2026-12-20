@@ -59,6 +59,11 @@
     return (m && /^\d{4}-\d{2}$/.test(m)) ? m : E.todayKey().slice(0, 7);
   }
 
+  function routeName() {
+    var raw = String(location.hash || '').replace(/^#\/?/, '');
+    return (raw.split('/')[0] || 'today');
+  }
+
   function injectCss() {
     if (document.getElementById('feat-reports-css')) return;
     var st = document.createElement('style');
@@ -478,7 +483,7 @@
 
   /* ------------------------------ فلاتر المرضى السريعة ------------------------------ */
   function injectPatientFilters() {
-    if (String(location.hash || '').indexOf('#/patients') !== 0) return;
+    if (routeName() !== 'patients') return;
     var list = document.getElementById('patients-list');
     if (!list || !list.parentNode || document.getElementById('pat-filters')) return;
     var box = document.createElement('div');
