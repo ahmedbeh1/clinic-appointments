@@ -1,0 +1,66 @@
+/* =========================================================================
+   patient.css — ملف المريض بترتيب Dento Pro (أزرق ملكي + ذهبي)
+   بيتحمّل بعد theme.css، وكل الكلاسات بادئتها pp- عشان ماتلمسش حاجة موجودة
+   ========================================================================= */
+
+.pp-headbar { display: flex; align-items: center; gap: 10px; margin: 0 2px 10px; }
+.pp-headbar-t { flex: 1; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.pp-edit { border: 0; background: var(--brand-soft); color: var(--brand); border-radius: 11px; padding: 8px 14px; font: inherit; font-size: .78rem; font-weight: 700; }
+
+.pp-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1); padding: 14px; }
+.pp-card + .pp-card { margin-top: 10px; }
+
+.pp-head { padding: 15px 14px 14px; }
+.pp-idrow { display: flex; align-items: flex-start; gap: 12px; }
+.pp-avatar { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 18px; background: var(--gold-soft); color: var(--gold-ink); display: flex; align-items: center; justify-content: center; font-size: 1.05rem; font-weight: 800; }
+.pp-idmain { flex: 1; min-width: 0; }
+.pp-name { margin: 0; font-size: .99rem; font-weight: 800; color: var(--ink); line-height: 1.45; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.pp-meta { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.pp-phone { display: inline-block; margin-top: 3px; font-size: .86rem; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; text-decoration: none; }
+.pp-due { flex: 0 0 auto; font-size: .7rem; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+.pp-due-bad { background: var(--bad-soft); color: var(--bad); }
+.pp-due-ok { background: var(--ok-soft); color: var(--ok); }
+.pp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pp-tag { font-size: .72rem; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+.pp-tag-alert { background: var(--bad-soft); color: var(--bad); }
+.pp-hr { height: 1px; background: var(--line); margin: 12px 0; border: 0; }
+
+.pp-quick { display: flex; gap: 8px; }
+.pp-quick + .pp-quick { margin-top: 8px; }
+.pp-qbtn { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; border: 0; border-radius: 13px; font: inherit; font-size: .8rem; font-weight: 700; background: var(--brand-soft); color: var(--brand); cursor: pointer; padding: 6px 8px; text-decoration: none; }
+.pp-qbtn:active { transform: scale(.985); }
+.pp-qbtn-line { background: var(--surface); border: 1.4px solid var(--line); color: var(--brand); }
+.pp-qbtn-off { color: var(--muted); opacity: .55; }
+.pp-qbtn-gold { background: linear-gradient(160deg, #F0C36A, var(--gold-600)); color: #3A2A05; box-shadow: 0 6px 16px rgba(217, 162, 63, .25); }
+.pp-block { width: 100%; flex: none; margin-top: 10px; }
+
+.pp-tabs { display: flex; gap: 2px; background: #E9EFF7; border-radius: 14px; padding: 4px; margin: 14px 0 12px; overflow-x: auto; scrollbar-width: none; }
+.pp-tabs::-webkit-scrollbar { display: none; }
+.pp-tab { flex: 1 0 auto; border: 0; background: none; font: inherit; font-size: .74rem; font-weight: 700; color: var(--muted); padding: 8px 10px; border-radius: 11px; white-space: nowrap; cursor: pointer; }
+.pp-tab.on { background: var(--surface); color: var(--brand); box-shadow: 0 2px 8px rgba(11, 42, 91, .10); }
+
+.pp-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.pp-mini { background: var(--surface-2); border: 1px solid var(--line); border-radius: 13px; padding: 10px; text-align: center; }
+.pp-mini b { display: block; font-size: .95rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pp-mini span { display: block; font-size: .7rem; color: var(--muted); margin-top: 2px; }
+.pp-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pp-soft { color: var(--muted); font-size: .8rem; }
+.pp-red { color: var(--bad); }
+.pp-green { color: var(--ok); }
+
+.pp-sect { display: flex; align-items: center; gap: 8px; margin: 18px 2px 9px; font-size: .8rem; font-weight: 700; color: var(--ink-2); }
+.pp-sect i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+.pp-sect-link { margin-inline-start: auto; font-size: .7rem; font-weight: 700; color: var(--brand); background: var(--brand-soft); padding: 3px 9px; border-radius: 999px; }
+
+.pp-note-line { font-size: .84rem; padding: 6px 0; }
+.pp-note-line + .pp-note-line { border-top: 1px dashed var(--line); }
+.pp-progress { height: 8px; border-radius: 999px; background: #EDF1F7; overflow: hidden; margin: 8px 0 6px; }
+.pp-progress i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2E5C9A, var(--brand)); }
+.pp-stat { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: .84rem; }
+.pp-stat:last-child { border-bottom: 0; }
+.pp-stat b { font-variant-numeric: tabular-nums; }
+.pp-empty { text-align: center; color: var(--muted); font-size: .82rem; padding: 18px 10px; }
+.pp-more { padding: 4px 12px; }
+.pp-family { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0; font-size: .78rem; color: var(--muted); }
+.pp-panel { padding-bottom: 4px; }
+.pp-panel[hidden] { display: none; }

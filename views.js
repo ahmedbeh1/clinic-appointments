@@ -106,68 +106,213 @@
     return '<div id="patient-page" data-id="' + h(params[0] || '') + '"><div class="skeleton">لحظة…</div></div>';
   };
 
+  /* ------------------------------ ملف المريض ------------------------------ */
+  /* الترتيب زي Dento Pro: هيدر بالمريض + أزرار سريعة + تابات + كروت أرقام.
+     الوظائف كلها زي ما هي، والبيانات من Supabase الحقيقي. */
+  function ppRest(path) {
+    var S = global.SUPA;
+    if (!S || !S.rest) return Promise.resolve(null);
+    return S.rest(path).catch(function () { return null; });
+  }
+  function ppSum(rows, f) {
+    return (rows || []).reduce(function (t, x) { return t + (Number(f(x)) || 0); }, 0);
+  }
+  function ppMoney(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
+  function ppInitials(name) {
+    var w = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '؟';
+    return w[0].charAt(0) + (w.length > 1 ? w[1].charAt(0) : '');
+  }
+  /* «20 ديسمبر» من غير اسم اليوم */
+  function ppDayMonth(key) {
+    var txt = String(key || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(txt)) return '—';
+    var parts = E.formatDateAr(txt).split(' ');
+    return parts.length > 2 ? parts.slice(1).join(' ') : E.formatDateAr(txt);
+  }
+  function ppWaHref(p, appt) {
+    var html = (App.patientWhatsApp && App.patientWhatsApp(p, appt)) || '';
+    var m = html.match(/href="([^"]+)"/);
+    return m ? m[1] : '';
+  }
+  /* مخطط الأسنان وخطة العلاج بيحقنوا نفسهم قبل #pt-timeline — بننقلهم لتابهم */
+  function ppAdopt() {
+    var pairs = [['dc-sec', 'pp-host-chart'], ['pt-chart', 'pp-host-chart'], ['tp-sec', 'pp-host-plan']];
+    for (var i = 0; i < pairs.length; i++) {
+      var inner = document.getElementById(pairs[i][0]);
+      var host = document.getElementById(pairs[i][1]);
+      if (!inner || !host || host.contains(inner)) continue;
+      var sec = inner.parentNode;
+      if (!sec || sec === host) continue;
+      var ttl = sec.querySelector('h2');
+      if (ttl && ttl.parentNode === sec) sec.removeChild(ttl);
+      host.appendChild(sec);
+    }
+  }
+  function ppAdoptSoon() {
+    [80, 260, 700, 1400, 2600, 4200, 6000].forEach(function (ms) { setTimeout(ppAdopt, ms); });
+  }
   global.paintPatient = function (id) {
     var box = document.getElementById('patient-page');
     if (!box || !id) return;
     var s = App.state;
+    var enc = encodeURIComponent(id);
     Promise.all([
       App.store.getPatient(id),
       App.store.listAppointments({ patientId: id }),
-      App.store.listMessages({ patientId: id })
+      ppRest('invoices?select=id,total,paid,status,created_at&patient_id=eq.' + enc + '&order=created_at.desc'),
+      ppRest('payments?select=id,amount,paid_at&patient_id=eq.' + enc + '&order=paid_at.desc'),
+      ppRest('prescriptions?select=id,created_at&patient_id=eq.' + enc),
+      ppRest('lab_orders?select=id,status&patient_id=eq.' + enc),
+      ppRest('treatment_plan_items?select=id,price,status&patient_id=eq.' + enc)
     ]).then(function (res) {
       var p = res[0];
       if (!p) { box.innerHTML = '<div class="empty">المريض مش موجود.</div>'; return; }
-      var appts = res[1];
-      var msgs = res[2];
-      var family = s.patients.filter(function (x) { return x.phoneKey === p.phoneKey && x.id !== p.id; });
-      var lastMsg = msgs[0];
-      var upcoming = appts.filter(function (a) { return a.status !== 'done' && a.status !== 'cancelled'; });
-      var past = appts.filter(function (a) { return a.status === 'done' || a.status === 'cancelled'; });
-      var now = Date.now();
-      var nextSlot = null;
-      var nextAt = Infinity;
-      appts.forEach(function (a) {
-        if (a.patientId !== p.id || (a.status !== 'booked' && a.status !== 'confirmed')) return;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date) || !/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(a.time)) return;
-        var at = +E.cairoToInstant(a.date, a.time.slice(0, 5));
-        if (at >= now && at < nextAt) { nextAt = at; nextSlot = a; }
-      });
+      var appts = res[1] || [];
+      var invs = res[2] || [];
+      var pays = res[3] || [];
+      var rxRows = res[4] || [];
+      var labRows = res[5] || [];
+      var planRows = res[6] || [];
+
+      var family = s.patients.filter(function (x) { return x.phoneKey && x.phoneKey === p.phoneKey && x.id !== p.id; });
       var can = function (a) { return E.roleCan(s.role, a); };
+      var canMoney = (s.role === 'manager' || s.role === 'reception');
+
+      var doneAppts = appts.filter(function (a) { return a.status === 'done'; });
+      var lastVisit = doneAppts.slice().sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? 1 : -1; })[0] || null;
+      var upcoming = appts.filter(function (a) {
+        return a.status !== 'done' && a.status !== 'cancelled' && a.status !== 'no_show';
+      }).sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
+      var nextSlot = upcoming[0] || null;
+
+      /* الفلوس: خطة العلاج هي إجمالي الشغل، والمدفوع من سجل الدفعات */
+      var planActive = planRows.filter(function (x) { return x.status !== 'cancelled'; });
+      var planTotal = ppSum(planActive, function (x) { return x.price; });
+      var planDoneCount = planRows.filter(function (x) { return x.status === 'done'; }).length;
+      var billed = ppSum(invs, function (i) { return i.total; });
+      var paid = pays.length ? ppSum(pays, function (x) { return x.amount; }) : ppSum(invs, function (i) { return i.paid; });
+      var total = planTotal > 0 ? planTotal : billed;
+      var left = Math.max(0, total - paid);
+      var planPct = planActive.length ? Math.round(planDoneCount / planActive.length * 100) : 0;
+
+      var nextType = nextSlot ? E.visitTypeById(s.settings.visitTypes, nextSlot.typeId) : null;
+      var nextSt = nextSlot ? E.statusMeta(nextSlot.status) : null;
+      var waHref = ppWaHref(p, nextSlot);
+
+      var quick1 = '';
+      if (can('book')) quick1 += '<button class="pp-qbtn" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>';
+      if (canMoney) quick1 += '<button class="pp-qbtn" data-action="money.collect" data-patient="' + p.id + '">دفعة</button>';
+      if (can('clinicalNotes')) quick1 += '<button class="pp-qbtn" data-action="rx.fromVisit" data-patient="' + p.id + '">روشتة</button>';
+
+      var quick2 = waHref
+        ? '<a class="pp-qbtn pp-qbtn-line" href="' + h(waHref) + '" rel="noopener">واتساب متابعة</a>'
+        : '<span class="pp-qbtn pp-qbtn-line pp-qbtn-off">واتساب متابعة</span>';
+      if (canMoney) quick2 += '<button class="pp-qbtn pp-qbtn-line" data-action="cash.stmtprint" data-patient="' + p.id + '">فاتورة PDF</button>';
 
       box.innerHTML = '' +
-        '<div class="page-head">' +
-          '<div class="page-title"><h1>' + h(p.name) + seqBadge(p) + '</h1>' +
-            '<div class="patient-contact"><p class="sub" dir="ltr">' + (p.phone ? ('<a class="tel" href="tel:' + h(E.phoneKey(p.phone)) + '">' + h(p.phone) + '</a>') : 'بدون رقم') + '</p>' + App.patientWhatsApp(p, nextSlot) + '</div></div>' +
+        '<div class="pp-headbar">' +
           '<button class="icon-btn" data-action="back" aria-label="رجوع">‹</button>' +
+          '<span class="pp-headbar-t">ملف المريض</span>' +
+          (can('editPatients') ? '<button class="pp-edit" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
         '</div>' +
-        '<div class="quick-row">' +
-          '<a class="btn btn-ghost" href="tel:' + h(E.phoneKey(p.phone)) + '">اتصال</a>' +
-          (can('clinicalNotes') ? '<button class="btn btn-ghost" data-action="rx.fromVisit" data-patient="' + p.id + '">روشتة</button>' : '') +
-          ((s.role === 'manager' || s.role === 'reception') ? '<button class="btn btn-ghost" data-action="money.collect" data-patient="' + p.id + '">تحصيل</button>' : '') +
-          (can('book') ? '<button class="btn btn-primary" data-action="book.patient" data-id="' + p.id + '">حجز موعد</button>' : '') +
-          (can('editPatients') ? '<button class="btn btn-ghost" data-action="patient.edit" data-id="' + p.id + '">تعديل</button>' : '') +
 
+        '<section class="pp-card pp-head">' +
+          '<div class="pp-idrow">' +
+            '<div class="pp-avatar">' + h(ppInitials(p.name)) + '</div>' +
+            '<div class="pp-idmain">' +
+              '<h1 class="pp-name">' + h(p.name) + seqBadge(p) + '</h1>' +
+              (p.age ? '<div class="pp-meta">' + h(p.age) + ' سنة' +
+                (p.gender ? ' · ' + (p.gender === 'f' ? 'أنثى' : 'ذكر') : '') +
+                (p.area ? ' · ' + h(p.area) : '') + '</div>' : '') +
+              (p.phone
+                ? '<a class="pp-phone" dir="ltr" href="tel:' + h(E.phoneKey(p.phone)) + '">' + h(p.phone) + '</a>'
+                : '<span class="pp-phone pp-soft">بدون رقم</span>') +
+            '</div>' +
+            '<span class="pp-due ' + (left > 0 ? 'pp-due-bad' : 'pp-due-ok') + '">' +
+              (left > 0 ? ppMoney(left) + ' ج.م متبقي' : 'حسابه مسدد') + '</span>' +
+          '</div>' +
+          (p.medicalAlert ? '<div class="pp-tags"><span class="pp-tag pp-tag-alert">⚠ تنبيه طبي: ' + h(p.medicalAlert) + '</span></div>' : '') +
+          (quick1 || quick2 ? '<div class="pp-hr"></div>' : '') +
+          (quick1 ? '<div class="pp-quick">' + quick1 + '</div>' : '') +
+          (quick2 ? '<div class="pp-quick">' + quick2 + '</div>' : '') +
+        '</section>' +
+
+        '<div class="pp-tabs" role="tablist">' +
+          '<button class="pp-tab on" data-action="patient.tab" data-tab="overview">نظرة عامة</button>' +
+          '<button class="pp-tab" data-action="patient.tab" data-tab="chart">خريطة الأسنان</button>' +
+          '<button class="pp-tab" data-action="patient.tab" data-tab="plan">خطة العلاج</button>' +
+          '<button class="pp-tab" data-action="patient.tab" data-tab="money">المدفوعات</button>' +
+          '<button class="pp-tab" data-action="patient.tab" data-tab="rx">الروشتات</button>' +
         '</div>' +
-        (p.medicalAlert ? '<div class="alert-box">⚠ تنبيه طبي: ' + h(p.medicalAlert) + '</div>' : '') +
-        (p.notes ? '<div class="note-box">' + h(p.notes) + '</div>' : '') +
-        (family.length ? '<div class="family-inline">على نفس الرقم: ' +
-          family.map(function (f) {
-            return '<button class="chip" data-action="patient.open" data-id="' + f.id + '">' + h(f.name) + '</button>';
-          }).join('') + '</div>' : '') +
-        '<h2 class="sec">المواعيد الجاية</h2>' +
-        (upcoming.length ? upcoming.map(function (a) { return apptLine(a, true); }).join('') :
-          '<p class="hint">مفيش مواعيد جاية.</p>') +
-        '<div class="sec-head"><h2>الروشتات</h2>' +
-          (can('clinicalNotes') ? '<button class="link" data-action="rx.fromVisit" data-patient="' + p.id + '">+ روشتة</button>' : '') +
-        '</div><div id="pt-rx"><p class="hint">بيتحمّل…</p></div>' +
-        '<h2 class="sec">الفلوس</h2><div id="pt-money"></div>' +
-        '<h2 class="sec">الملف الزمني</h2>' +
-        '<div id="pt-timeline" class="tl-wrap"><p class="hint">بيتحمّل…</p></div>' +
-        (can('clinicalNotes')
-          ? '<h2 class="sec">الصور والأشعة</h2><div id="pt-media" class="media-wrap"></div>'
-          : '') +
-        /* حذف المريض بعيد عن أزرار الشغل اليومي — لينك صغير في آخر الصفحة */
-        (can('deletePatient') ? '<p class="foot-note"><button class="link danger" data-action="patient.delete" data-id="' + p.id + '">حذف ملف المريض</button></p>' : '');
+
+        '<div class="pp-panel" data-panel="overview">' +
+          '<div class="pp-card">' +
+            '<div class="pp-grid2">' +
+              '<div class="pp-mini"><b>' + doneAppts.length + '</b><span>زيارة مسجلة</span></div>' +
+              '<div class="pp-mini"><b>' + (lastVisit ? h(ppDayMonth(lastVisit.date)) : '—') + '</b><span>آخر زيارة</span></div>' +
+              '<div class="pp-mini"><b>' + ppMoney(total) + '</b><span>إجمالي خطة العلاج</span></div>' +
+              '<div class="pp-mini"><b>' + ppMoney(paid) + '</b><span>المدفوع</span></div>' +
+            '</div>' +
+            '<div class="pp-hr"></div>' +
+            '<div class="pp-between"><span class="pp-soft">المتبقي على المريض</span>' +
+              '<b class="' + (left > 0 ? 'pp-red' : 'pp-green') + '">' + ppMoney(left) + ' ج.م</b></div>' +
+          '</div>' +
+
+          '<div class="pp-sect"><i></i>الموعد الجاي</div>' +
+          (nextSlot
+            ? '<div class="pp-card"><div class="pp-between"><div>' +
+                '<b>' + h(E.formatDateAr(nextSlot.date, { withYear: true })) + '</b>' +
+                '<div class="pp-soft">' + h(E.formatTimeAr(nextSlot.time)) + ' — ' + h((nextType && nextType.name) || 'زيارة') + '</div>' +
+              '</div><span class="badge ' + nextSt.cls + '">' + h(nextSt.label) + '</span></div></div>'
+            : '<div class="pp-card pp-empty">مفيش موعد جاي.</div>') +
+          (upcoming.length > 1 ? '<div class="pp-card pp-more">' +
+            upcoming.slice(1).map(function (a) { return apptLine(a, true); }).join('') + '</div>' : '') +
+
+          '<div class="pp-sect"><i></i>ملاحظات طبية</div>' +
+          '<div class="pp-card">' +
+            (p.medicalAlert ? '<div class="pp-note-line"><span class="pp-tag pp-tag-alert">تنبيه</span> ' + h(p.medicalAlert) + '</div>' : '') +
+            (p.notes ? '<div class="pp-note-line">' + h(p.notes) + '</div>' : '') +
+            (!p.medicalAlert && !p.notes ? '<div class="pp-soft">مفيش ملاحظات طبية مسجلة</div>' : '') +
+          '</div>' +
+
+          '<div class="pp-sect"><i></i>نشاط سريع<span class="pp-sect-link">' + planActive.length + ' بند علاج</span></div>' +
+          '<div class="pp-card">' +
+            '<div class="pp-between"><span class="pp-soft">بنود خطة العلاج</span>' +
+              '<b>' + planDoneCount + ' / ' + planActive.length + ' مكتمل</b></div>' +
+            '<div class="pp-progress"><i style="width:' + planPct + '%"></i></div>' +
+            '<div class="pp-stat"><span>روشتات</span><b>' + rxRows.length + '</b></div>' +
+            '<div class="pp-stat"><span>حالات معمل</span><b>' + labRows.length + '</b></div>' +
+            '<div class="pp-stat"><span>مدفوعات</span><b>' + pays.length + '</b></div>' +
+          '</div>' +
+
+          (family.length ? '<div class="pp-family">على نفس الرقم: ' +
+            family.map(function (f) {
+              return '<button class="chip" data-action="patient.open" data-id="' + f.id + '">' + h(f.name) + '</button>';
+            }).join('') + '</div>' : '') +
+          '<h2 class="sec">الملف الزمني</h2>' +
+          '<div id="pt-timeline" class="tl-wrap"><p class="hint">بيتحمّل…</p></div>' +
+          (can('clinicalNotes')
+            ? '<h2 class="sec">الصور والأشعة</h2><div id="pt-media" class="media-wrap"></div>'
+            : '') +
+          (can('deletePatient') ? '<p class="foot-note"><button class="link danger" data-action="patient.delete" data-id="' + p.id + '">حذف ملف المريض</button></p>' : '') +
+        '</div>' +
+
+        '<div class="pp-panel" data-panel="chart" hidden><div id="pp-host-chart"></div></div>' +
+        '<div class="pp-panel" data-panel="plan" hidden><div id="pp-host-plan"></div></div>' +
+
+        '<div class="pp-panel" data-panel="money" hidden>' +
+          '<div class="pp-card"><div id="pt-money"></div></div>' +
+          (canMoney ? '<button class="pp-qbtn pp-qbtn-gold pp-block" data-action="money.collect" data-patient="' + p.id + '">+ تسجيل دفعة</button>' : '') +
+          (canMoney ? '<button class="pp-qbtn pp-qbtn-line pp-block" data-action="cash.stmt" data-patient="' + p.id + '">كشف حساب المريض</button>' : '') +
+        '</div>' +
+
+        '<div class="pp-panel" data-panel="rx" hidden>' +
+          '<div class="pp-card"><div id="pt-rx"><p class="hint">بيتحمّل…</p></div></div>' +
+          (can('clinicalNotes') ? '<button class="pp-qbtn pp-qbtn-line pp-block" data-action="rx.fromVisit" data-patient="' + p.id + '">+ روشتة جديدة</button>' : '') +
+        '</div>';
+
+      ppAdoptSoon();
       /* الملف الزمني بيتجمع في feat-clinical.js — الزيارات والملاحظات والصور
          والرسايل والتقييمات والمتابعات في ترتيب واحد */
       if (global.paintClinical) global.paintClinical(id);
@@ -180,6 +325,22 @@
         '<small>اتأكد من النت وجرّب تاني.</small><br>' +
         '<button class="btn btn-ghost" data-action="patient.retry" data-id="' + h(id) + '">جرّب تاني</button></div>';
     });
+  };
+
+  /* تابات ملف المريض */
+  App.actions['patient.tab'] = function (el) {
+    var tab = el.getAttribute('data-tab') || 'overview';
+    var box = document.getElementById('patient-page');
+    if (!box) return;
+    var tabs = box.querySelectorAll('.pp-tab');
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i] === el);
+    var panels = box.querySelectorAll('.pp-panel');
+    for (var j = 0; j < panels.length; j++) {
+      if (panels[j].getAttribute('data-panel') === tab) panels[j].removeAttribute('hidden');
+      else panels[j].setAttribute('hidden', '');
+    }
+    ppAdopt();
+    if (global.scrollTo) global.scrollTo(0, 0);
   };
 
   App.actions['patient.retry'] = function (el) {
