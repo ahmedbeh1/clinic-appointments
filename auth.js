@@ -376,9 +376,11 @@
   }
 
   function logout() {
+    /* بنلغي الجلسة على السيرفر الأول، وبعدين نمسح ونعمل ريفريش —
+       لو عملنا الريفريش بدري الطلب بيتقطع والتوكن يفضل شغال */
+    var out = null;
+    try { if (global.SUPA && SUPA.signOut) out = SUPA.signOut(); } catch (e) {}
     clearSession();
-    /* الخروج لازم يمسح التوكن والكاش كمان — وإلا بيانات المرضى تفضل على الجهاز */
-    try { if (global.SUPA && SUPA.signOut) SUPA.signOut(); } catch (e) {}
     try { localStorage.removeItem(ACCOUNTS_KEY); } catch (e) {}
     try {
       for (var i = localStorage.length - 1; i >= 0; i--) {
@@ -386,8 +388,9 @@
         if (k && k.indexOf('eyada_cache_') === 0) localStorage.removeItem(k);
       }
     } catch (e) {}
-    global.location.hash = '#/today';
-    global.location.reload();
+    var go = function () { global.location.hash = '#/today'; global.location.reload(); };
+    if (out && out.then) { Promise.race([out, new Promise(function (r) { setTimeout(r, 2600); })]).then(go).catch(go); }
+    else go();
   }
 
   /* ------------------------------ الدور من الحساب بس ------------------------------ */
