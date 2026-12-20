@@ -56,10 +56,68 @@
     if (!can('view')) return '<div class="card"><h2 class="sec">المعمل</h2><p class="hint">المعمل مش من صلاحياتك — كلّم المدير.</p></div>';
     setTimeout(paint, 30);
     return '<section class="card"><h2 class="sec">المعمل</h2>' +
+   -------------------------------------------------------------------------
+   جدول labs (المعامل) و lab_orders (أوامر الشغل). الصلاحيات من has_perm('lab').
+   الملف مستقل: بيضيف شاشة #/lab من غير تعديل ملفات تانية.
+   ========================================================================= */
+(function (global) {
+  'use strict';
+  var E = global.Eyada, App = global.App;
+  if (!E || !App) return;
+  var h = App.h;
+
+  var ST = { orders: [], labs: [], at: 0 };
+  var STATUS = {
+    sent: { ar: 'اتسلّم للمعمل', c: '#B45309' },
+    in_lab: { ar: 'عند المعمل', c: '#7C3AED' },
+    received: { ar: 'وصل العيادة', c: '#1D4ED8' },
+    delivered: { ar: 'اتسلّم للمريض', c: '#0F766E' },
+    remake: { ar: 'تكرار', c: '#B00020' },
+    cancelled: { ar: 'ملغي', c: '#6B7280' }
+  };
+  var WORK = ['تاج', 'جسر', 'تركيبة متحركة', 'حشو عصب', 'تقويم', 'فينير', 'زركونيا'];
+
+  function rest(p, o) { return global.SUPA.rest(p, o || {}); }
+  function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.-]/g, '')); return isNaN(n) ? 0 : n; }
+  function money(n) { return (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US'); }
+  function can(l) { return global.ClinicPerm ? ClinicPerm.can('lab', l) : true; }
+  function patientName(id) {
+    var p = (App.state.patients || []).filter(function (x) { return x.id === id; })[0];
+    return (p && p.name) || 'مريض';
+  }
+  function dayAr(d) {
+    if (!d) return '—';
+    try { return new Intl.DateTimeFormat('ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(String(d).slice(0, 10) + 'T00:00:00')); }
+    catch (e) { return String(d).slice(0, 10); }
+  }
+  function errText(e, fb) {
+    var m = String((e && e.message) || '');
+    var ar = m.match(/[\u0600-\u06FF][\u0600-\u06FF\s0-9%().،:\-]*/);
+    if (ar && ar[0] && ar[0].trim().length > 3) return ar[0].trim();
+    if (e && e.status === 403) return 'مش مسموح بالعملية دي';
+    return fb;
+  }
+
+  function load(fresh) {
+    if (!fresh && ST.at && (Date.now() - ST.at) < 15000) return Promise.resolve(ST);
+    return Promise.all([
+      rest('lab_orders?select=*&order=created_at.desc&limit=200'),
+      rest('labs?select=*&order=name.asc')
+    ]).then(function (r) {
+      ST.orders = r[0] || []; ST.labs = r[1] || []; ST.at = Date.now();
+      return ST;
+    });
+  }
+
+  App.views.lab = function () {
+    if (!can('view')) return '<div class="card"><h2 class="sec">المعمل</h2><p class="hint">المعمل مش من صلاحياتك — كلّم المدير.</p></div>';
+    setTimeout(paint, 30);
+    return '<section class="card"><h2 class="sec">المعمل</h2>' +
       '<p class="hint">كل أمر شغل مربوط بمريض ومعمل، وله حالة من التسليم للمعمل لحد التسليم للمريض. التكرار بيتسجل بسبب.</p>' +
       '<div id="lab-list"><p class="hint">بيتحمّل…</p></div>' +
-      (can('manage') ? '<button class="btn btn-primary btn-block" data-action="lab.new">+ أمر شغل جديد</button>' +
-        '<button class="btn btn-ghost btn-block" data-action="lab.newLab">+ معمل جديد</button>' : '') +
+      (can('manage') ? '<button class="btn btn-primary btn-block" data-action="lab.new">+ أمر شغل جديد</button>' : '') +
+      '<button class="btn btn-ghost btn-block" data-action="lab.report">تقرير المعمل</button>' +
+      (can('manage') ? '<button class="btn btn-ghost btn-block" data-action="lab.labs">المعامل</button>' : '') +
       '</section>';
   };
 
@@ -114,9 +172,13 @@
   App.actions['lab.saveLab'] = function (el) {
     var name = String((document.getElementById('lab-name') || {}).value || '').trim();
     if (!name) return App.toast('اكتب اسم المعمل', 'bad');
+    var id = el && el.getAttribute('data-id');
+    var row = { name: name, phone: (document.getElementById('lab-phone') || {}).value || '' };
     if (el) el.disabled = true;
-    rest('labs', { method: 'POST', body: [{ name: name, phone: (document.getElementById('lab-phone') || {}).value || '' }], prefer: 'return=representation' })
-      .then(function () { App.closeSheet(); App.toast('المعمل اتضاف'); ST.at = 0; paint(); })
+    var req = id
+      ? rest('labs?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: row, prefer: 'return=representation' })
+      : rest('labs', { method: 'POST', body: [row], prefer: 'return=representation' });
+    req.then(function () { App.closeSheet(); App.toast(id ? 'المعمل اتعدّل' : 'المعمل اتضاف'); ST.at = 0; paint(); })
       .catch(function (e) { if (el) el.disabled = false; App.toast(errText(e, 'مش قادر أحفظ المعمل'), 'bad'); });
   };
 
@@ -158,6 +220,8 @@
           '<button class="btn btn-ghost" data-action="lab.status" data-id="' + h(id) + '" data-st="received">وصل العيادة</button>' +
           '<button class="btn btn-ghost" data-action="lab.status" data-id="' + h(id) + '" data-st="delivered">اتسلّم للمريض</button>' +
           '<button class="btn btn-ghost" data-action="lab.remake" data-id="' + h(id) + '">تكرار</button>' +
+          '<button class="btn btn-ghost" data-action="lab.edit" data-id="' + h(id) + '">تعديل الأمر</button>' +
+          '<button class="btn btn-ghost" data-action="lab.cancelOrder" data-id="' + h(id) + '">إلغاء الأمر</button>' +
           '</div>' : ''));
     });
   };
@@ -188,6 +252,135 @@
       prefer: 'return=representation'
     }).then(function () { App.closeSheet(); App.toast('التكرار اتسجل'); ST.at = 0; paint(); })
       .catch(function (e) { App.toast(errText(e, 'مش قادر أسجل التكرار'), 'bad'); });
+  };
+
+  /* ------------------------------ تعديل وإلغاء أمر الشغل ------------------------------ */
+  App.actions['lab.edit'] = function (el) {
+    if (!can('manage')) return App.toast('مش مسموح', 'bad');
+    var id = el.getAttribute('data-id');
+    load().then(function (d) {
+      var o = d.orders.filter(function (x) { return x.id === id; })[0];
+      if (!o) return App.toast('الأمر مش موجود', 'bad');
+      App.openSheet('تعديل أمر شغل · ' + patientName(o.patient_id),
+        '<label class="field"><span>نوع الشغل</span><select id="le-work">' +
+          WORK.map(function (w) { return '<option' + (o.work_type === w ? ' selected' : '') + '>' + h(w) + '</option>'; }).join('') +
+          (o.work_type && WORK.indexOf(o.work_type) < 0 ? '<option selected>' + h(o.work_type) + '</option>' : '') + '</select></label>' +
+        '<label class="field"><span>المعمل</span><select id="le-lab"><option value="">— بدون —</option>' +
+          d.labs.map(function (l) { return '<option value="' + h(l.id) + '"' + (o.lab_id === l.id ? ' selected' : '') + '>' + h(l.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field"><span>الأسنان</span><input id="le-teeth" value="' + h((o.teeth || []).join(', ')) + '"></label>' +
+        '<label class="field"><span>المادة</span><input id="le-material" value="' + h(o.material || '') + '"></label>' +
+        '<label class="field"><span>اللون</span><input id="le-shade" value="' + h(o.shade || '') + '"></label>' +
+        '<label class="field"><span>التكلفة (ج)</span><input id="le-cost" type="number" inputmode="decimal" min="0" step="1" value="' + (o.cost || 0) + '"></label>' +
+        '<label class="field"><span>متوقع وصوله</span><input id="le-expected" type="date" value="' + h(String(o.expected_at || '').slice(0, 10)) + '"></label>' +
+        '<label class="field"><span>ملاحظات المعمل</span><input id="le-notes" value="' + h(o.technician_notes || '') + '"></label>',
+        { footer: '<button class="btn btn-primary btn-block" data-action="lab.editSave" data-id="' + h(id) + '">حفظ التعديل</button>' });
+    });
+  };
+
+  App.actions['lab.editSave'] = function (el) {
+    if (!can('manage')) return App.toast('مش مسموح', 'bad');
+    var id = el.getAttribute('data-id');
+    var teethRaw = String((document.getElementById('le-teeth') || {}).value || '').trim();
+    var patch = {
+      work_type: (document.getElementById('le-work') || {}).value || '',
+      lab_id: (document.getElementById('le-lab') || {}).value || null,
+      teeth: teethRaw ? teethRaw.split(/[,\s]+/).filter(Boolean) : null,
+      material: String((document.getElementById('le-material') || {}).value || '').trim() || null,
+      shade: String((document.getElementById('le-shade') || {}).value || '').trim() || null,
+      cost: num((document.getElementById('le-cost') || {}).value),
+      expected_at: (document.getElementById('le-expected') || {}).value || null,
+      technician_notes: String((document.getElementById('le-notes') || {}).value || '').trim() || null,
+      updated_at: new Date().toISOString()
+    };
+    if (el) el.disabled = true;
+    rest('lab_orders?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: patch, prefer: 'return=representation' })
+      .then(function () { App.closeSheet(); App.toast('الأمر اتعدّل'); ST.at = 0; paint(); })
+      .catch(function (e) { if (el) el.disabled = false; App.toast(errText(e, 'مش قادر أعدّل الأمر'), 'bad'); });
+  };
+
+  App.actions['lab.cancelOrder'] = function (el) {
+    if (!can('manage')) return App.toast('مش مسموح', 'bad');
+    var id = el.getAttribute('data-id');
+    App.openSheet('إلغاء أمر شغل',
+      '<p class="hint">الأمر هيتشال من الشغال ويفضل في السجل كملغي. مش بيتحذف.</p>' +
+      '<label class="field"><span>السبب (اختياري)</span><input id="lc-why" placeholder="المريض غيّر رأيه"></label>',
+      { footer: '<button class="btn btn-primary btn-block" data-action="lab.cancelSave" data-id="' + h(id) + '">أكّد الإلغاء</button>' });
+  };
+  App.actions['lab.cancelSave'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var why = String((document.getElementById('lc-why') || {}).value || '').trim();
+    rest('lab_orders?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: { status: 'cancelled', technician_notes: why || null, updated_at: new Date().toISOString() },
+      prefer: 'return=representation'
+    }).then(function () { App.closeSheet(); App.toast('الأمر اتلغى'); ST.at = 0; paint(); })
+      .catch(function (e) { App.toast(errText(e, 'مش قادر ألغي الأمر'), 'bad'); });
+  };
+
+  /* ------------------------------ إدارة المعامل ------------------------------ */
+  App.actions['lab.labs'] = function () {
+    if (!can('manage')) return App.toast('مش مسموح', 'bad');
+    load(true).then(function (d) {
+      App.openSheet('المعامل',
+        (d.labs.length ? d.labs.map(function (l) {
+          var n = d.orders.filter(function (o) { return o.lab_id === l.id; }).length;
+          return '<div class="pay-row"><span>' + h(l.name) + '</span>' +
+            '<small>' + h(l.phone || 'بدون تليفون') + ' · ' + n + ' أمر</small>' +
+            '<button class="mini" data-action="lab.editLab" data-id="' + h(l.id) + '">تعديل</button>' +
+            '<button class="mini" data-action="lab.delLab" data-id="' + h(l.id) + '">حذف</button></div>';
+        }).join('') : '<p class="hint">مفيش معامل مسجلة.</p>'),
+        { footer: '<button class="btn btn-primary btn-block" data-action="lab.newLab">+ معمل جديد</button>' });
+    });
+  };
+  App.actions['lab.editLab'] = function (el) {
+    var id = el.getAttribute('data-id');
+    load().then(function (d) {
+      var l = d.labs.filter(function (x) { return x.id === id; })[0];
+      if (!l) return App.toast('المعمل مش موجود', 'bad');
+      App.openSheet('تعديل معمل',
+        '<label class="field"><span>الاسم</span><input id="lab-name" value="' + h(l.name || '') + '"></label>' +
+        '<label class="field"><span>التليفون</span><input id="lab-phone" inputmode="tel" value="' + h(l.phone || '') + '"></label>',
+        { footer: '<button class="btn btn-primary btn-block" data-action="lab.saveLab" data-id="' + h(id) + '">حفظ</button>' });
+    });
+  };
+  App.actions['lab.delLab'] = function (el) {
+    if (!can('manage')) return App.toast('مش مسموح', 'bad');
+    var id = el.getAttribute('data-id');
+    rest('labs?id=eq.' + encodeURIComponent(id), { method: 'DELETE', prefer: 'return=minimal' })
+      .then(function () { App.toast('المعمل اتحذف'); ST.at = 0; App.actions['lab.labs'](); })
+      .catch(function (e) { App.toast(errText(e, 'مش قادر أحذف المعمل'), 'bad'); });
+  };
+
+  /* ------------------------------ تقرير المعمل ------------------------------ */
+  App.actions['lab.report'] = function () {
+    if (!can('view')) return App.toast('مش مسموح', 'bad');
+    load(true).then(function (d) {
+      var monthKey = E.todayKey().slice(0, 7);
+      var open = d.orders.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; });
+      var late = open.filter(function (o) { return o.expected_at && String(o.expected_at) < E.todayKey(); });
+      var monthCost = d.orders.filter(function (o) { return String(o.sent_at || '').slice(0, 7) === monthKey; })
+        .reduce(function (a, o) { return a + (Number(o.cost) || 0); }, 0);
+      var byLab = d.labs.map(function (l) {
+        var os = d.orders.filter(function (o) { return o.lab_id === l.id; });
+        var openN = os.filter(function (o) { return o.status !== 'delivered' && o.status !== 'cancelled'; }).length;
+        var cost = os.reduce(function (a, o) { return a + (Number(o.cost) || 0); }, 0);
+        return { name: l.name, n: os.length, openN: openN, cost: cost };
+      }).filter(function (x) { return x.n > 0; });
+      var noLab = d.orders.filter(function (o) { return !o.lab_id; }).length;
+      App.openSheet('تقرير المعمل',
+        '<h3 class="sec">نظرة عامة</h3>' +
+        '<p class="hint">أوامر شغالة ' + open.length + ' · متأخرة ' + late.length + ' · إجمالي الأوامر ' + d.orders.length + '</p>' +
+        '<p class="hint">تكلفة أوامر الشهر ده ' + money(monthCost) + ' ج</p>' +
+        (late.length ? '<h3 class="sec">متأخرة (' + late.length + ')</h3>' + late.map(function (o) {
+          return '<div class="pay-row"><span>' + h(patientName(o.patient_id)) + ' · ' + h(o.work_type || '') + '</span>' +
+            '<small>متوقع ' + h(dayAr(o.expected_at)) + '</small></div>';
+        }).join('') : '') +
+        '<h3 class="sec">حسب المعمل</h3>' +
+        (byLab.length ? byLab.map(function (x) {
+          return '<div class="pay-row"><span>' + h(x.name) + '</span><small>' + x.n + ' أمر · شغال ' + x.openN + ' · ' + money(x.cost) + ' ج</small></div>';
+        }).join('') : '<p class="hint">مفيش أوامر مربوطة بمعامل.</p>') +
+        (noLab ? '<p class="hint">فيه ' + noLab + ' أمر بدون معمل.</p>' : ''));
+    }).catch(function (e) { App.toast(errText(e, 'مش قادر أعمل التقرير'), 'bad'); });
   };
 
   global.ClinicLab = { load: load };
