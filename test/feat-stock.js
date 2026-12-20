@@ -379,7 +379,7 @@
   };
   App.actions['stock.supSave'] = function (el) {
     if (!can('inventory', 'manage')) return App.toast('مش مسموح', 'bad');
-    var id = el.getAttribute('data-id');
+    var id = el && el.getAttribute('data-id');
     var name = String((document.getElementById('sup-name') || {}).value || '').trim();
     if (!name) return App.toast('اكتب اسم المورد', 'bad');
     var row = { name: name, phone: String((document.getElementById('sup-phone') || {}).value || '').trim(), notes: String((document.getElementById('sup-notes') || {}).value || '').trim() };
