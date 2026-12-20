@@ -299,6 +299,322 @@
               return SUPA.refreshNow().then(function (tok2) { return attempt(tok2); })
                 .catch(function (re) {
                   /* بنطرد بس لو السيرفر قال إن الجلسة خلصت — مش لو النت قطع */
+   supa.js — طبقة السيرفر (Supabase): تسجيل دخول الموظفين + قراءة/كتابة البيانات
+   المفتاح المستخدم هو publishable (بيتوزع في الصفحة عادي)، والحماية على RLS:
+   مفيش قراءة ولا كتابة غير لمستخدم مسجّل دخول.
+   ========================================================================= */
+(function (global) {
+  'use strict';
+
+  var CFG = global.EYADA_SUPA || {};
+  var TOKEN_KEY = 'eyada_supa_token';
+  var REFRESH_KEY = 'eyada_supa_refresh';
+  var EXP_KEY = 'eyada_supa_exp';
+  var CACHE_PREFIX = 'eyada_cache_';
+  var RF_LOCK = 'eyada_rf_lock';
+
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
+
+  function httpErr(msg, status) { var e = new Error(msg); e.status = status; return e; }
+
+  /* كاش القراءة: بيتفضى مع الخروج، ومفتاحه بيوصف الطلب بالظبط */
+  /* الأرقام والتنبيهات الطبية مش بتتخزن على الجهاز — الكاش للقراءة السريعة مش لبيانات حساسة */
+  function stripSensitive(key, val) {
+    if (!val) return val;
+    if (key.indexOf('patients') === 0 && Array.isArray(val)) {
+      return val.map(function (p) {
+        var c = Object.assign({}, p);
+        delete c.medical_alert; delete c.medicalAlert;
+        if (c.phone) c.phone = '•••••';
+        if (c.phoneKey) c.phoneKey = '';
+        return c;
+      });
+    }
+    return val;
+  }
+  /* المواعيد والإعدادات والأطباء ماتتخزنش على الجهاز خالص — كاش في الذاكرة بس،
+     والمرضى بتتخزن من غير أرقام ولا تنبيهات طبية */
+  var MEM_CACHE = {};
+  function cachePut(key, val) {
+    if (key.indexOf('patients') !== 0) { MEM_CACHE[key] = { at: Date.now(), val: val }; return; }
+    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify({ at: Date.now(), val: stripSensitive(key, val) })); } catch (e) {}
+  }
+  function cacheGet(key) {
+    if (key.indexOf('patients') !== 0) {
+      var m = MEM_CACHE[key];
+      return m ? m.val : null;
+    }
+    try {
+      var raw = localStorage.getItem(CACHE_PREFIX + key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      return o ? o.val : null;
+    } catch (e) { return null; }
+  }
+  function invalidate(prefix) {
+    Object.keys(MEM_CACHE).forEach(function (k) { if (k.indexOf(prefix) === 0) delete MEM_CACHE[k]; });
+  }
+  function clearCache() {
+    MEM_CACHE = {};
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf(CACHE_PREFIX) === 0) localStorage.removeItem(k);
+      });
+    } catch (e) {}
+  }
+
+  var SUPA = {
+    enabled: !!CFG.enabled && !!CFG.url && !!CFG.key,
+    url: String(CFG.url || '').replace(/\/+$/, ''),
+    key: String(CFG.key || ''),
+    domain: CFG.emailDomain || 'starsdental.app',
+
+    token: function () { return get(TOKEN_KEY); },
+    email: function () { return get('eyada_supa_email'); },
+
+    setTokens: function (j) {
+      set(TOKEN_KEY, j.access_token);
+      /* ممنوع نمسح refresh_token لو الرد مش فيه واحد — مسحه بيقتل الجلسة كلها */
+      set(REFRESH_KEY, j.refresh_token || get(REFRESH_KEY) || '');
+      var ttl = Number(j.expires_in) || 3600;
+      set(EXP_KEY, String(Date.now() + Math.max(30, ttl - 120) * 1000));
+    },
+
+    signOut: function () {
+      var tok = SUPA.token(), rt = get(REFRESH_KEY);
+      var done = Promise.resolve(false);
+      try {
+        if (tok && SUPA.url) {
+          done = Promise.race([
+            fetch(SUPA.url + '/auth/v1/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: SUPA.key, Authorization: 'Bearer ' + tok },
+              body: JSON.stringify({ refresh_token: rt || undefined }),
+              keepalive: true
+            }).then(function (r) { return r.ok; }).catch(function () { return false; }),
+            new Promise(function (res) { setTimeout(function () { res(false); }, 2500); })
+          ]);
+        }
+      } catch (e) {}
+      set(TOKEN_KEY, ''); set(REFRESH_KEY, ''); set(EXP_KEY, ''); set('eyada_supa_email', '');
+      clearCache();
+      return done;
+    },
+
+    /* التوكن بيخلص بعد ساعة — بنجدده بالـ refresh_token قبل ما يخلص */
+    refreshNow: function () {
+      if (SUPA._refreshing) return SUPA._refreshing;
+      /* قفل بين التابات: لو تاب تاني بيجدد دلوقت، نستنى التوكن الجديد بدل ما نحرق الـrefresh_token */
+      var before = SUPA.token();
+      var held = Number(get(RF_LOCK) || 0);
+      if (held && (Date.now() - held) < 15000) {
+        return new Promise(function (resolve) {
+          var n = 0;
+          var iv = setInterval(function () {
+            n++;
+            var t = SUPA.token();
+            if (t && t !== before) { clearInterval(iv); resolve(t); return; }
+            if (n > 40) { clearInterval(iv); set(RF_LOCK, '0'); resolve(SUPA.refreshNow()); }
+          }, 400);
+        });
+      }
+      set(RF_LOCK, String(Date.now()));
+      var r = get(REFRESH_KEY);
+      /* مفيش refresh_token = الجلسة ميتة: نرجع لشاشة الدخول، مش لشاشة خطأ */
+      if (!r) { set(RF_LOCK, '0'); SUPA.sessionExpired(); return Promise.reject(httpErr('no_refresh', 401)); }
+      SUPA._refreshing = fetch(SUPA.url + '/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
+        body: JSON.stringify({ refresh_token: r })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          if (res.ok && j && j.access_token) {
+            SUPA.setTokens(j);
+            if (j.user && j.user.email) set('eyada_supa_email', j.user.email);
+            return j.access_token;
+          }
+          /* 400/401/403 = السيرفر رفض الـrefresh token نفسه.
+             أي رد تاني (5xx، رد مش مفهوم) مش معناه إن الجلسة خلصت */
+          var st = Number(res.status) || 0;
+          throw httpErr('refresh_failed', (st === 400 || st === 401 || st === 403) ? st : 0);
+        });
+      }).then(function (t) { SUPA._refreshing = null; SUPA._rfail = 0; set(RF_LOCK, '0'); return t; }, function (e) {
+        SUPA._refreshing = null;
+        set(RF_LOCK, '0');
+        SUPA._rfail = (SUPA._rfail || 0) + 1;
+        /* الجلسة تنتهي بس لما السيرفر يرفض صريح. فشل شبكة = نكمل من الكاش ونحاول تاني */
+        if (e && (e.status === 400 || e.status === 401 || e.status === 403)) SUPA.sessionExpired();
+        throw e;
+      });
+      return SUPA._refreshing;
+    },
+
+    invalidate: invalidate,
+    ensureToken: function () {
+      var t = get(TOKEN_KEY);
+      if (!t) return Promise.reject(httpErr('no_session', 401));
+      var exp = Number(get(EXP_KEY) || 0);
+      if (!exp || exp - Date.now() > 60000) return Promise.resolve(t);
+      return SUPA.refreshNow();
+    },
+
+    /* الجلسة خلصت فعلاً: بنطرد لشاشة الدخول، وده مش «مفيش نت» */
+    sessionExpired: function () {
+      SUPA.signOut();
+      /* كل كاش التطبيق بيتشال مع الجلسة — زي الخروج بالظبط */
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('eyada_cache_') === 0) localStorage.removeItem(k);
+        }
+      } catch (e) {}
+      /* جلسة التطبيق نفسها بتتشال كمان — وإلا الصفحة تفتح تاني على نفس الجلسة الميتة */
+      try { localStorage.removeItem('eyada_session_v1'); localStorage.removeItem('eyada_role'); } catch (e) {}
+      try { sessionStorage.setItem('eyada_signed_out', '1'); } catch (e) {}
+      if (!SUPA._leaving) { SUPA._leaving = true; location.reload(); }
+    },
+
+    /* دخول: اسم المستخدم + كلمة السر → توكن من Supabase Auth */
+    signIn: function (username, password) {
+      var email = String(username || '').trim().toLowerCase();
+      if (email.indexOf('@') < 0) email = email + '@' + SUPA.domain;
+      return fetch(SUPA.url + '/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPA.key },
+        body: JSON.stringify({ email: email, password: password })
+      }).then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) {
+            var msg = (j && (j.error_description || j.msg || j.error)) || '';
+            throw new Error(/invalid/i.test(msg) ? 'بيانات الدخول غلط' : (msg || 'مش عارف أدخل'));
+          }
+          SUPA.setTokens(j);
+          set('eyada_supa_email', email);
+          return { email: email, token: j.access_token };
+        });
+      });
+    },
+
+    /* تغيير كلمة السر للحساب الحالي */
+    changePassword: function (newPass) {
+      return SUPA.ensureToken().then(function () {
+      return fetch(SUPA.url + '/auth/v1/user', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: SUPA.key,
+          Authorization: 'Bearer ' + SUPA.token()
+        },
+        body: JSON.stringify({ password: newPass })
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = t ? JSON.parse(t) : null; } catch (e) { j = null; }
+          if (!r.ok) {
+            var m = (j && (j.msg || j.message || j.error_description)) || '';
+            if (/should be different/i.test(m)) throw new Error('كلمة السر الجديدة لازم تكون مختلفة عن القديمة');
+            if (/weak|password/i.test(m) && r.status === 422) throw new Error('كلمة السر ضعيفة — جرّب واحدة أقوى');
+            throw new Error(m || 'مش عارف أغير كلمة السر');
+          }
+          return true;
+        });
+      });
+      });
+    },
+
+    /* ======================= ملفات (Supabase Storage) =======================
+       البكت خاص (private): مفيش لينك عام. الرفع والتنزيل بالتوكن، والقراءة
+       متاحة للمدير والدكتور بس — نفس صلاحية الملاحظات السريرية. */
+    uploadObject: function (bucket, path, blob, contentType) {
+      return SUPA.ensureToken().then(function (tok) {
+        return fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
+          method: 'POST',
+          headers: {
+            apikey: SUPA.key,
+            Authorization: 'Bearer ' + tok,
+            'Content-Type': contentType || 'application/octet-stream',
+            'x-upsert': 'true'
+          },
+          body: blob
+        }).then(function (r) {
+          if (r.ok) return true;
+          return r.text().then(function (t) {
+            var m = 'HTTP ' + r.status;
+            try { var j = JSON.parse(t); m = j.message || j.error || m; } catch (e) {}
+            throw httpErr(m, r.status);
+          });
+        });
+      });
+    },
+
+    deleteObject: function (bucket, path) {
+      return SUPA.ensureToken().then(function (tok) {
+        return fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
+          method: 'DELETE',
+          headers: { apikey: SUPA.key, Authorization: 'Bearer ' + tok }
+        }).then(function (r) {
+          if (r.ok || r.status === 404) return true;
+          return r.text().then(function (t) { throw httpErr('HTTP ' + r.status, r.status); });
+        });
+      });
+    },
+
+    /* الصورة بترجع كـ blob URL على الجهاز — مفيش لينك بيتخزن ولا بيتشارك */
+    objectUrl: function (bucket, path) {
+      return SUPA.ensureToken().then(function (tok) {
+        return fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
+          headers: { apikey: SUPA.key, Authorization: 'Bearer ' + tok }
+        }).then(function (r) {
+          if (!r.ok) throw httpErr('HTTP ' + r.status, r.status);
+          return r.blob();
+        });
+      }).then(function (blob) {
+        return URL.createObjectURL(blob);
+      });
+    },
+
+    /* REST على PostgREST — بيجدد التوكن لو 401 وبيحاول تاني مرة واحدة */
+    rest: function (path, opts) {
+      opts = opts || {};
+      function attempt(token) {
+        var headers = {
+          apikey: SUPA.key,
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        };
+        if (opts.headers) Object.assign(headers, opts.headers);
+        if (opts.prefer) headers.Prefer = opts.prefer;
+        return fetch(SUPA.url + '/rest/v1/' + path, {
+          method: opts.method || 'GET',
+          headers: headers,
+          body: opts.body ? JSON.stringify(opts.body) : undefined
+        }).then(function (r) {
+          if (r.status === 204) return null;
+          return r.text().then(function (t) {
+            var data = null;
+            try { data = t ? JSON.parse(t) : null; } catch (e) { data = t; }
+            if (!r.ok) {
+              var m = (data && (data.message || data.hint)) || ('HTTP ' + r.status);
+              throw httpErr(m, r.status);
+            }
+            return data;
+          });
+        });
+      }
+      return SUPA.ensureToken().then(function (tok) {
+        return attempt(tok).catch(function (e) {
+          if (e && e.status === 401) {
+            /* ممكن تاب تاني جدّد التوكن قبلنا — بنجرّب التوكن المحفوظ دلوقتي قبل ما نجدّد */
+            var cur = get(TOKEN_KEY);
+            var retrySame = (cur && cur !== tok)
+              ? attempt(cur).then(function (v) { return { v: v }; }, function () { return null; })
+              : Promise.resolve(null);
+            return retrySame.then(function (hit) {
+              if (hit) return hit.v;
+              return SUPA.refreshNow().then(function (tok2) { return attempt(tok2); })
+                .catch(function (re) {
+                  /* بنطرد بس لو السيرفر قال إن الجلسة خلصت — مش لو النت قطع */
                   if (re && (re.status === 401 || re.status === 403)) SUPA.sessionExpired();
                   throw re;
                 });
