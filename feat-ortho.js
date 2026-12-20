@@ -51,7 +51,7 @@
   }
 
   App.views.ortho = function () {
-    if (!can('view')) return '<div class="card"><h2 class="sec">التقويم</h2><p class="hint">التقويم مش من صلاحياتك — كلّم المدير.</p></div>';
+    if (!can('view')) return (global.OFFLINE_MSG ? OFFLINE_MSG.cardIf('التقويم') : '') || '<div class="card"><h2 class="sec">التقويم</h2><p class="hint">التقويم مش من صلاحياتك — كلّم المدير.</p></div>';
     setTimeout(paint, 30);
     return '<section class="card"><h2 class="sec">التقويم</h2>' +
       '<p class="hint">الحالة بتسجل الجهاز والسلك والمدة والتكلفة. الدفعات بتتسجل على الحالة: مقدمة ٣٠٪ والباقي شهري.</p>' +
@@ -79,7 +79,7 @@
             '<button class="mini" data-action="ortho.visit" data-id="' + h(c.id) + '">جلسة</button>' : '') +
           '</div>';
       }).join('');
-    }).catch(function (e) { box.innerHTML = '<p class="hint hint-bad">' + h(errText(e, 'مش قادر أقرا حالات التقويم')) + '</p>'; });
+    }).catch(function (e) { box.innerHTML = '<p class="hint hint-bad">' + h((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : errText(e, 'مش قادر أقرا حالات التقويم')) + '</p>'; });
   }
 
   App.actions['ortho.new'] = function () {

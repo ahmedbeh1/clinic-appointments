@@ -53,7 +53,7 @@
   }
 
   App.views.lab = function () {
-    if (!can('view')) return '<div class="card"><h2 class="sec">المعمل</h2><p class="hint">المعمل مش من صلاحياتك — كلّم المدير.</p></div>';
+    if (!can('view')) return (global.OFFLINE_MSG ? OFFLINE_MSG.cardIf('المعمل') : '') || '<div class="card"><h2 class="sec">المعمل</h2><p class="hint">المعمل مش من صلاحياتك — كلّم المدير.</p></div>';
     setTimeout(paint, 30);
     return '<section class="card"><h2 class="sec">المعمل</h2>' +
       '<p class="hint">كل أمر شغل مربوط بمريض ومعمل، وله حالة من التسليم للمعمل لحد التسليم للمريض. التكرار بيتسجل بسبب.</p>' +
@@ -85,7 +85,7 @@
       }
       box.innerHTML = (open.length ? open.map(row).join('') : '<p class="hint">مفيش أوامر شغالة.</p>') +
         (done.length ? '<p class="hint" style="margin-top:10px">خلصت (' + done.length + ')</p>' + done.slice(0, 10).map(row).join('') : '');
-    }).catch(function (e) { box.innerHTML = '<p class="hint hint-bad">' + h(errText(e, 'مش قادر أقرا أوامر المعمل')) + '</p>'; });
+    }).catch(function (e) { box.innerHTML = '<p class="hint hint-bad">' + h((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : errText(e, 'مش قادر أقرا أوامر المعمل')) + '</p>'; });
   }
 
   App.actions['lab.new'] = function () {

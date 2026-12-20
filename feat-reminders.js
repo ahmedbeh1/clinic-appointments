@@ -155,7 +155,7 @@
         })
         .catch(function () { render(box, rows, names, tab); });
     }).catch(function (e) {
-      box.innerHTML = '<div class="rem-empty">' + errText(e, 'مش عارف أقرا التذكيرات') + '</div>';
+      box.innerHTML = '<div class="rem-empty">' + ((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : errText(e, 'مش عارف أقرا التذكيرات')) + '</div>';
     });
   }
 

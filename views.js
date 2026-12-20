@@ -48,8 +48,8 @@
     /* لسه بنحمّل: منقولش «مفيش مرضى» قبل ما البيانات توصل فعلاً */
     if (!s.dataReady) {
       box.innerHTML = '<div class="empty">' + (s.lastError
-        ? 'مش عارف أحمّل المرضى دلوقتي — اتأكد من النت وجرب تاني.'
-        : 'بنجهّز قائمة المرضى…') + '</div>';
+        ? ((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : 'مش عارف أحمّل المرضى دلوقتي — اتأكد من النت وجرب تاني.')
+        : ((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : 'بنجهّز قائمة المرضى…')) + '</div>';
       return;
     }
     var q = (s.query || '').trim();

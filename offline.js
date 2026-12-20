@@ -885,6 +885,26 @@
     return true;
   }
 
+  /* ------------------------- رسالة واحدة لما نبقى أوفلاين -------------------------
+     لو الجهاز أوفلاين ولسه معندوش بيانات محفوظة (أول تثبيت، أو أول فتح من غير نت)،
+     الشاشات ماينفعش تقول «مش من صلاحياتك» ولا تفضل واقفة على «بيتحمّل…» —
+     رسالة واحدة صريحة بدل كده. */
+  function offNow() {
+    try { if (global.OFBOOT && OFBOOT.netDown && OFBOOT.netDown()) return true; } catch (e) {}
+    try { if (global.navigator && global.navigator.onLine === false) return true; } catch (e) {}
+    return false;
+  }
+  global.OFFLINE_MSG = {
+    on: offNow,
+    text: function () { return 'محتاج نت أول مرة — افتح التطبيق والنت شغال مرة واحدة.'; },
+    card: function (title) {
+      return '<section class="card"><h2 class="sec">' + (title || '') + '</h2>' +
+        '<p class="hint">محتاج نت أول مرة.</p>' +
+        '<p class="hint">افتح التطبيق والنت شغال مرة واحدة وسجّل دخول، وبعد كده هيشتغل من غير نت.</p></section>';
+    },
+    cardIf: function (title) { return offNow() ? global.OFFLINE_MSG.card(title) : ''; }
+  };
+
   global.OF = {
     init: init, snapshot: snapshot, restore: restore, enqueue: enqueue, flush: flush,
     pending: pending, conflicts: conflicts, drop: drop, paintBanner: paintBanner,

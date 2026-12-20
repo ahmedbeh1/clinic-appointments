@@ -299,7 +299,7 @@
     }).catch(function () {
       if (!document.getElementById('rep-body')) return;
       document.getElementById('rep-body').innerHTML =
-        '<p class="hint">' + (hasServer() ? 'مش عارف أحمّل أرقام الشهر — اتأكد من النت وجرّب تاني.' : 'التقارير محتاجة السيرفر.') + '</p>' +
+        '<p class="hint">' + ((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : (hasServer() ? 'مش عارف أحمّل أرقام الشهر — اتأكد من النت وجرّب تاني.' : 'التقارير محتاجة السيرفر.')) + '</p>' +
         '<button class="btn btn-ghost btn-block" data-action="rep.retry">جرّب تاني</button>';
     });
   }
@@ -308,7 +308,7 @@
     injectCss();
     if (!canReports()) {
       return '<div class="page-head"><div class="page-title"><h1>التقارير</h1></div></div>' +
-        '<div class="card"><p class="hint">التقارير مش من صلاحياتك — كلّم مدير العيادة.</p></div>';
+        ((global.OFFLINE_MSG ? OFFLINE_MSG.cardIf('التقارير') : '') || '<div class="card"><p class="hint">التقارير مش من صلاحياتك — كلّم مدير العيادة.</p></div>');
     }
     var mk = curMonth();
     setTimeout(paint, 20);

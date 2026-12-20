@@ -101,7 +101,7 @@
   }
 
   App.views.stock = function () {
-    if (!can('inventory', 'view')) return '<div class="card"><h2 class="sec">المخزون</h2><p class="hint">المخزون مش من صلاحياتك — كلّم المدير.</p></div>';
+    if (!can('inventory', 'view')) return (global.OFFLINE_MSG ? OFFLINE_MSG.cardIf('المخزون') : '') || '<div class="card"><h2 class="sec">المخزون</h2><p class="hint">المخزون مش من صلاحياتك — كلّم المدير.</p></div>';
     var box = '<section class="card"><h2 class="sec">المخزون</h2>' +
       '<p class="hint">الرصيد = مجموع الدفعات − الصادر. كل صرف بيتسجل حركة باسم اللي عملها، فمفيش رصيد بيتعدل بالإيد.</p>' +
       '<div id="stock-list"><p class="hint">بيتحمّل…</p></div>' +
@@ -136,7 +136,7 @@
           '</div>';
       }).join('');
     }).catch(function (e) {
-      box.innerHTML = '<p class="hint hint-bad">' + h(errText(e, 'مش قادر أقرا المخزون')) + '</p>';
+      box.innerHTML = '<p class="hint hint-bad">' + h((global.OFFLINE_MSG && OFFLINE_MSG.on()) ? OFFLINE_MSG.text() : errText(e, 'مش قادر أقرا المخزون')) + '</p>';
     });
   }
 
