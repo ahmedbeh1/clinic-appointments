@@ -92,7 +92,8 @@
           '<a class="mini" href="tel:' + h(E.phoneKey(first.phone)) + '">اتصال</a>' +
         '</div>' +
         members.map(function (p) {
-          return '<button class="row-link" data-action="patient.open" data-id="' + p.id + '">' +
+          return '<button class="row-link pp-prow" data-action="patient.open" data-id="' + p.id + '">' +
+            '<span class="pp-av-sm">' + h(ppInitials(p.name)) + '</span>' +
             '<span class="row-main"><b>' + h(p.name) + '</b>' + seqBadge(p) +
               (p.medicalAlert ? '<small class="bad">⚠ ' + h(p.medicalAlert) + '</small>' : '') + '</span>' +
             '<span class="row-side">‹</span></button>';
