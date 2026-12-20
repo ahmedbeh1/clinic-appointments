@@ -306,6 +306,12 @@
 
   App.views.reports = function () {
     injectCss();
+    /* التقارير بتحسب من السيرفر مباشرة — مفيش كاش ليها. أوفلاين معناها أصفار كدب،
+       فبنقول للمستخدم الحقيقة بدل ما نعرض 0 ج كأنه إيراد حقيقي. */
+    if (global.OFFLINE_MSG && OFFLINE_MSG.on()) {
+      return '<div class="page-head"><div class="page-title"><h1>التقارير</h1>' +
+        '<p class="sub">ملخّص شهري للعيادة</p></div></div>' + OFFLINE_MSG.card('التقارير');
+    }
     if (!canReports()) {
       return '<div class="page-head"><div class="page-title"><h1>التقارير</h1></div></div>' +
         ((global.OFFLINE_MSG ? OFFLINE_MSG.cardIf('التقارير') : '') || '<div class="card"><p class="hint">التقارير مش من صلاحياتك — كلّم مدير العيادة.</p></div>');
