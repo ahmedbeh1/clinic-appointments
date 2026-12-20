@@ -802,6 +802,15 @@
       var outstanding = due.reduce(function (s, i) { return s + Math.max(0, (Number(i.total) || 0) - (Number(i.paid) || 0)); }, 0);
       box.innerHTML =
         closedBanner(res[6]) +
+        /* هيرو دنتو برو: تحصيل الفترة + عدد الدفعات + المستحق */
+        '<div class="td-hero" style="margin-bottom:12px">' +
+          '<div class="td-hero-top"><span class="td-hero-date">' + (tab === 'today' ? 'تحصيل النهاردة' : 'تحصيل الشهر') + '</span></div>' +
+          '<div class="td-hero-big">' + money(collected) + '<span>ج.م</span></div>' +
+          '<div class="td-hero-stats">' +
+            '<div class="td-hstat"><b>' + pays.length + '</b><span>عدد الدفعات</span></div>' +
+            '<div class="td-hstat td-gold"><b>' + money(outstanding) + '</b><span>مستحق على المرضى</span></div>' +
+          '</div>' +
+        '</div>' +
         '<div class="money-cards">' +
           '<div class="money-big" role="button" tabindex="0" data-action="money.collected" style="cursor:pointer"><span>' + money(collected) + ' ج</span><small>المحصّل</small></div>' +
           '<div class="money-big money-warn"><span>' + money(outstanding) + ' ج</span><small>إجمالي المستحق</small>' +

@@ -87,3 +87,5 @@
 .pp-prow { display: flex; align-items: center; gap: 10px; }
 .pp-prow .row-main { flex: 1; text-align: start; }
 .pp-av-sm { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 11px; background: var(--gold-soft); color: var(--gold-ink); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: .78rem; }
+.td-hero-big { font-size: 1.72rem; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.td-hero-big span { font-size: .8rem; font-weight: 700; color: var(--gold); margin-inline-start: 4px; }
