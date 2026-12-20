@@ -46,6 +46,11 @@
     return (t && t.name) || '';
   }
 
+  function routeName() {
+    var raw = String(location.hash || '').replace(/^#\/?/, '');
+    return (raw.split('/')[0] || 'today');
+  }
+
   function injectCss() {
     if (document.getElementById('feat-calendar-css')) return;
     var st = document.createElement('style');
@@ -267,7 +272,7 @@
   }
 
   function injectToday() {
-    if (String(location.hash || '').indexOf('#/today') !== 0) return;
+    if (routeName() !== 'today') return;
     var old = document.getElementById('day-alerts');
     if (old) old.parentNode.removeChild(old);
     var kpis = document.getElementById('today-kpis');
@@ -290,8 +295,8 @@
 
   /* ------------------------------ مداخل الشاشات ------------------------------ */
   function injectNav() {
-    var hash = String(location.hash || '');
-    if (hash.indexOf('#/today') === 0) {
+    var route = routeName();
+    if (route === 'today') {
       var nav = document.querySelector('.date-nav');
       if (nav && nav.parentNode && !document.getElementById('today-quicklinks')) {
         var box = document.createElement('div');
@@ -302,7 +307,7 @@
         nav.parentNode.insertBefore(box, nav.nextSibling);
       }
     }
-    if (hash.indexOf('#/money') === 0 && canReports()) {
+    if (route === 'money' && canReports()) {
       var head = document.querySelector('#app .page-head');
       if (head && !document.getElementById('money-report-link')) {
         var b = document.createElement('a');
@@ -313,7 +318,7 @@
         head.appendChild(b);
       }
     }
-    if (hash.indexOf('#/settings') === 0 && !document.getElementById('screens-card')) {
+    if (route === 'settings' && !document.getElementById('screens-card')) {
       var main = document.querySelector('#app');
       if (main) {
         var card = document.createElement('section');
@@ -336,8 +341,7 @@
     App.afterRender = function () {
       if (prev) { try { prev.apply(App, arguments); } catch (e) {} }
       try {
-        if (String(location.hash || '').indexOf('#/calendar') === 0 &&
-            MON.key === selMonth() && MON.rows) paintCalendar();
+        if (routeName() === 'calendar' && MON.key === selMonth() && MON.rows) paintCalendar();
       } catch (e) {}
       try { injectToday(); } catch (e) {}
       try { injectNav(); } catch (e) {}
