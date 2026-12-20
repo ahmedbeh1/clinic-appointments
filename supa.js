@@ -82,6 +82,19 @@
     },
 
     signOut: function () {
+      /* الخروج لازم يلغي الجلسة على السيرفر كمان، مش يمسح التوكن من الجهاز بس —
+         وإلا التوكن المحفوظ يفضل شغال ويقدر أي حد يفتح بيه جلسة تاني */
+      var tok = SUPA.token(), rt = get(REFRESH_KEY);
+      try {
+        if (tok && SUPA.url) {
+          fetch(SUPA.url + '/auth/v1/logout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: SUPA.key, Authorization: 'Bearer ' + tok },
+            body: JSON.stringify({ refresh_token: rt || undefined }),
+            keepalive: true
+          }).catch(function () {});
+        }
+      } catch (e) {}
       set(TOKEN_KEY, ''); set(REFRESH_KEY, ''); set(EXP_KEY, ''); set('eyada_supa_email', '');
       clearCache();
     },
